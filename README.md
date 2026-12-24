@@ -135,6 +135,24 @@ cargo build --release -p findex
 .\target\release\findex.exe context "who calls parse_config"
 ```
 
+**Finding a file in a large workspace**
+
+```powershell
+findex context "billing index.ts"
+findex context "src/checkout.ts:42:7"
+findex context --json "tests for invoice parsing"
+```
+
+Exact project-relative paths take priority. For duplicate basenames, add a
+directory name to the question. A pasted location selects a five-line window
+around the one-based line, ignoring the optional column. CLI and MCP JSON
+both expose the ordered `ranked` paths separately from budgeted snippets.
+For an error report naming an exception, a single file with a matching
+`raise` or `throw` in the verified candidates can move to first place within
+the top three. This is a lexical hint. Use an explicit definition query for
+the declaration. The overview spreads its limited entry points and manifests
+across modules so one package cannot occupy all slots by alphabetical order.
+
 **Compiler-backed identity lookup** (Rust example; installed rust-analyzer required)
 
 ```powershell

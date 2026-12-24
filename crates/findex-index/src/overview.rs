@@ -1,6 +1,6 @@
 //! Bounded, deterministic first-contact map. It is a file *inventory*, not
 //! an LLM-generated architectural conclusion or a resolved call graph.
-use super::{connect, live_source, synchronize, Result, SyncStats};
+use super::{connect, context::is_test_path, live_source, synchronize, Result, SyncStats};
 use findex_core::storage_dir;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -108,24 +108,6 @@ fn landmarks(path: &str) -> (bool, bool) {
     (manifest, entry)
 }
 
-fn is_test(path: &str) -> bool {
-    let lower = path.to_ascii_lowercase();
-    let name = lower.rsplit('/').next().unwrap_or_default();
-    // `FooTest.java`, `FooTests.cs`: case-sensitive so `latest.rs` is not one.
-    let stem = path.rsplit('/').next().unwrap_or_default();
-    let stem = stem.split('.').next().unwrap_or_default();
-    ["tests/", "test/"].iter().any(|dir| lower.starts_with(dir))
-        || ["/tests/", "/test/", "/__tests__/"]
-            .iter()
-            .any(|dir| lower.contains(dir))
-        || name.starts_with("test_")
-        || ["_test.", "_tests.", "_spec.", ".test.", ".spec."]
-            .iter()
-            .any(|part| name.contains(part))
-        || stem.ends_with("Test")
-        || stem.ends_with("Tests")
-}
-
 fn top(counts: BTreeMap<String, usize>, cap: usize) -> (Vec<InventoryCount>, bool) {
     let truncated = counts.len() > cap;
     let mut ordered: Vec<_> = counts
@@ -166,7 +148,7 @@ pub(crate) fn overview_in_db(
         total += 1;
         *languages.entry(language(&path).to_string()).or_default() += 1;
         *modules.entry(module(&path)).or_default() += 1;
-        if is_test(&path) {
+        if is_test_path(&path) {
             tests += 1;
         }
         let (manifest, entry) = landmarks(&path);
@@ -182,9 +164,19 @@ pub(crate) fn overview_in_db(
     let (top_level_modules, module_cut) = top(modules, MAX_MODULES);
     let mut manifest_candidates = Vec::new();
     let mut entrypoint_candidates = Vec::new();
+    // Prefer shallow landmarks and give each module a turn before repeating one.
+    candidates.sort_by_key(|(path, ..)| path.matches('/').count());
+    let mut seen = BTreeMap::new();
+    let mut ordered = Vec::with_capacity(candidates.len());
+    for candidate in candidates {
+        let count = seen.entry((module(&candidate.0), candidate.2)).or_insert(0);
+        ordered.push((*count, candidate));
+        *count += 1;
+    }
+    ordered.sort_by_key(|(round, _)| *round);
     let mut stale = 0;
     let mut truncated = language_cut || module_cut;
-    for (path, digest, manifest, entry) in candidates {
+    for (_, (path, digest, manifest, entry)) in ordered {
         if manifest && manifest_candidates.len() >= MAX_LANDMARKS
             || entry && entrypoint_candidates.len() >= MAX_LANDMARKS
         {
@@ -236,11 +228,33 @@ mod tests {
             "src/a.test.ts",
             "test/helper.js",
         ] {
-            assert!(is_test(path), "{path}");
+            assert!(is_test_path(path), "{path}");
         }
         for path in ["src/latest.rs", "src/contest.go", "src/attestation.py"] {
-            assert!(!is_test(path), "{path}");
+            assert!(!is_test_path(path), "{path}");
         }
+    }
+
+    #[test]
+    fn a_single_large_package_cannot_hide_workspace_entrypoints() {
+        let project = tempdir().expect("project");
+        let state = tempdir().expect("state");
+        let db = state.path().join("db.sqlite3");
+        for dir in (0..MAX_LANDMARKS)
+            .map(|n| format!("packages/a/src/{n}"))
+            .chain(["packages/z/src".into(), "src".into()])
+        {
+            let folder = project.path().join(dir);
+            fs::create_dir_all(&folder).expect("mkdir");
+            fs::write(folder.join("index.ts"), "export const x = 1;").expect("write");
+        }
+        synchronize_into(project.path(), &db).expect("sync");
+        let report = overview_in_db(project.path(), &db, SyncStats::default()).expect("overview");
+        assert_eq!(report.entrypoint_candidates[0], "src/index.ts");
+        assert!(report
+            .entrypoint_candidates
+            .contains(&"packages/z/src/index.ts".into()));
+        assert!(report.truncated);
     }
 
     #[test]

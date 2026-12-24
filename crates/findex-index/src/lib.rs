@@ -647,16 +647,28 @@ pub fn search_in_db(
     limit: usize,
     sync: SyncStats,
 ) -> Result<SearchReport> {
-    search_ranked_in_db(project, database, query, limit, sync, false)
+    search_ranked_in_db(project, database, query, limit, sync, SearchMode::Lexical)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum SearchMode {
+    Lexical,
+    Concept,
+    Tests,
 }
 
 pub(crate) fn search_concept_in_db(
     project: &Path,
     database: &Path,
     query: &str,
-    limit: usize,
+    tests_first: bool,
 ) -> Result<SearchReport> {
-    search_ranked_in_db(project, database, query, limit, SyncStats::default(), true)
+    let mode = if tests_first {
+        SearchMode::Tests
+    } else {
+        SearchMode::Concept
+    };
+    search_ranked_in_db(project, database, query, 32, SyncStats::default(), mode)
 }
 
 fn search_ranked_in_db(
@@ -665,8 +677,9 @@ fn search_ranked_in_db(
     query: &str,
     limit: usize,
     sync: SyncStats,
-    concept: bool,
+    mode: SearchMode,
 ) -> Result<SearchReport> {
+    let concept = mode != SearchMode::Lexical;
     let mut report = SearchReport {
         hits: Vec::new(),
         sync,
@@ -893,7 +906,12 @@ fn search_ranked_in_db(
     // File coverage first, then same-line co-occurrence (proximity), then BM25.
     candidates.sort_by(|left, right| {
         if concept {
-            let role = |path: &str| (!context::is_code_path(path), context::is_test_path(path));
+            let role = |path: &str| {
+                (
+                    !context::is_code_path(path),
+                    context::is_test_path(path) != (mode == SearchMode::Tests),
+                )
+            };
             // BM25 is negative: a factor below 1 makes a hit less relevant.
             let weight = |path: &str| {
                 if context::is_vendored_path(path) {
