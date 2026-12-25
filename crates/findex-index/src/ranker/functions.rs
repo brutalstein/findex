@@ -395,7 +395,9 @@ pub(crate) fn candidates(
 ) -> Result<Vec<Function>> {
     let query = &ranking.query;
     let clues = Clues::read(task, query);
-    let names: Vec<&String> = clues.written.keys().collect();
+    // In order, so that sums over them do not change from run to run.
+    let mut names: Vec<&String> = clues.written.keys().collect();
+    names.sort_unstable();
     let name_index: HashMap<&str, u32> = names
         .iter()
         .enumerate()

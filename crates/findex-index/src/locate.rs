@@ -257,7 +257,9 @@ mod tests {
     }
 
     fn find(root: &Path, report: &str) -> Located {
-        let database = root.join("index.sqlite3");
+        // Outside the project, or the next index would count the database among its files.
+        let place = tempfile::tempdir().expect("place");
+        let database = place.path().join("index.sqlite3");
         synchronize_into(root, &database).expect("index");
         let conn = crate::connect(&database).expect("connect");
         let ranking = ranker::rank_report(&conn, report).expect("rank");
@@ -316,6 +318,31 @@ mod tests {
         let found = located(root.path(), &database, &conn, &ranking, REPORT, 10).expect("located");
         assert!(found.functions.iter().all(|f| f.path != "app/store.py"));
         assert!(found.stale_results_discarded > 0);
+    }
+
+    #[test]
+    fn the_same_question_gets_the_same_scores() {
+        let root = project();
+        // Names of many different weights used in one body, so that the order of a sum shows.
+        let names: Vec<String> = (0..40).map(|i| format!("setting_{i}")).collect();
+        let mut body = String::new();
+        for from in 0..40 {
+            let used = names[from..].join(", ");
+            body.push_str(&format!("def merge_{from}(path):\n    return [{used}]\n\n"));
+        }
+        fs::write(root.path().join("app/merge.py"), body).expect("write");
+        let mut report = String::from("Settings are lost when merged\n\n");
+        for (i, name) in names.iter().enumerate() {
+            report.push_str(&format!("{name} ").repeat(1 + i % 7));
+        }
+        let scores = |found: Located| -> Vec<(String, u32)> {
+            let all = found.functions.into_iter();
+            all.map(|s| (s.name, s.score.to_bits())).collect()
+        };
+        let first = scores(find(root.path(), &report));
+        for _ in 0..8 {
+            assert_eq!(scores(find(root.path(), &report)), first);
+        }
     }
 
     #[test]
