@@ -3,7 +3,7 @@
 | Need | Used by | Notes |
 |---|---|---|
 | Windows 10 or 11, x64 | all | Tests in `crates/findex-index/tests/windows_fs.rs` are `cfg(windows)` |
-| Rust toolchain >= 1.85 (MSRV) via rustup, `x86_64-pc-windows-msvc` host, `cargo fmt`, `cargo clippy` | unit | `CARGO_TARGET_DIR` defaults to `%LOCALAPPDATA%\findex-build\target` (outside OneDrive). The scripts put `%USERPROFILE%\.cargo\bin` first on `PATH`: a standalone `gnullvm` Rust install earlier on `PATH` bypasses `rust-toolchain.toml` and yields a `findex.exe` that needs `libunwind.dll`, which fails when launched without that directory on `PATH` (observed: exit `0xC0000135`) |
+| Rust toolchain >= 1.89 (MSRV) via rustup, `x86_64-pc-windows-msvc` host, `cargo fmt`, `cargo clippy` | unit | `CARGO_TARGET_DIR` defaults to `%LOCALAPPDATA%\findex-build\target` (outside OneDrive). The scripts put `%USERPROFILE%\.cargo\bin` first on `PATH`: a standalone `gnullvm` Rust install earlier on `PATH` bypasses `rust-toolchain.toml` and yields a `findex.exe` that needs `libunwind.dll`, which fails when launched without that directory on `PATH` (observed: exit `0xC0000135`) |
 | `cargo-audit` | unit | Optional; step is `SKIPPED` without it |
 | Git | corpora, retrieval baseline (`git grep`), A/B workspaces | |
 | Python 3.12 + `psutil` | harness | `py -3.12 -m pip install psutil` |

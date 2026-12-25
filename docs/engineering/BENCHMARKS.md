@@ -41,6 +41,7 @@ preserved.
 | FX-BM-023 | working tree on 5a074e6 (exe sha256 8c8b59bb) | Semble benchmark, 42 held-out repositories, 832 questions, original and agent-phrased | Windows x64 | Measured 2026-12-25, second use of the split | Semble 0.9.2: NDCG@10 0.865 original, 0.814 agent-phrased | with model 0.897 / 0.887; without 0.878 / 0.868 | original +0.032 [+0.012, +0.054], +0.013 [−0.009, +0.036]; agent-phrased +0.073 [+0.049, +0.098], +0.054 [+0.028, +0.082] | validation/results/20261225-round2/ |
 | FX-BM-024 | same | 120 issue titles; 109 commit subjects (zod, ripgrep) | Windows x64 | Measured 2026-12-25 | Semble hit@1 / hit@10: 0.483 / 0.900; 0.385 / 0.954 | with model 0.517 / 0.925; 0.440 / 1.000. Without 0.458 / 0.942; 0.459 / 0.963 | hit@1 with model +0.033 [−0.042, +0.108]; +0.055 [−0.018, +0.128] | validation/results/20261225-round2/issues/, validation/results/20261225-round2/commits/ |
 | FX-BM-025 | same | 419 development questions, one worker | Windows x64 | Measured 2026-12-25 | 17.9 ms median before; Semble 2.2 ms | 6.1 ms median, 54.3 ms p95 | about 2.9 times faster than before | validation/results/20261225-round2/dev-speed-one-worker/ |
+| FX-BM-026 | SQLite 3.54.1 upgrade (RUSTSEC-2026-0459) | same 419 development questions, one worker, no model, two runs each | Windows x64 | Measured 2026-12-25 | 5.8 and 5.7 ms median before | 6.3 and 6.2 ms median | about 0.5 ms slower; ranking scores identical | validation/results/20261225-sqlite-354 |
 
 ## Notes
 

@@ -26,7 +26,7 @@ that instead. An agent that knows the list is complete can stop looking.
 
 ## Install
 
-There is no signed release yet, so you build it. You need Windows 10 or 11 on x64 and the Rust MSVC toolchain.
+There is no signed release yet, so you build it. You need Windows 10 or 11 on x64 and Rust 1.89 or newer (MSVC).
 
 ```powershell
 cargo build --release -p findex
@@ -90,7 +90,8 @@ the two are too close to call.
 </picture>
 
 Semble is still faster. Some of the gap is a choice: before Findex shows a line, it reads that file again and
-checks that the line is still there.
+checks that the line is still there. A security update to SQLite, made after this chart, adds about half a
+millisecond.
 
 ### Looking up a name
 

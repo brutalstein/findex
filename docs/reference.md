@@ -198,7 +198,7 @@ periodically. Syntax definitions do **not** guarantee semantic references.
 
 The tracked `Cargo.lock` fixes the resolved Rust dependency graph. Windows
 CI enforces `--locked` for dependency resolution, Clippy, tests and native
-Release builds. A separate runner checks the declared minimum Rust 1.85.0
+Release builds. A separate runner checks the declared minimum Rust 1.89.0
 compatibility. Release CI provides `findex-windows-x64.zip` alongside its
 SHA-256 checksum file; the ZIP includes the build compiler versions and lock
 file. This is **not** a cryptographically signed or bit-for-bit reproducible

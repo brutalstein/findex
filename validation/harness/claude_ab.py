@@ -156,7 +156,7 @@ def make_tasks() -> dict:
         return cargo_check(repo, "sensitive_filename_rules", target)
 
     def judge_rust_version(text, repo, target):
-        return "1.85" in text, "expects rust-version 1.85 from Cargo.toml"
+        return "1.89" in text, "expects rust-version 1.89 from Cargo.toml"
 
     def judge_trait_object(text, repo, target):
         ok = bool(re.search(r"dyn|dynamic dispatch|vtable", text, re.I))

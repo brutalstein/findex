@@ -10,6 +10,11 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 First release candidate. No earlier version was published.
 
+### Dependencies (2026-12-25)
+- Bundled SQLite moves to 3.54.1 (`rusqlite` 0.41), which fixes RUSTSEC-2026-0459. The minimum Rust version
+  is now 1.89, up from 1.85. Ranking is unchanged; the median question takes about 0.5 ms longer (FX-BM-026).
+- `serde_json` 1.0.157 and `rustix` 1.1.7 fix RUSTSEC-2026-0649, -0650, -0659 and -0486.
+
 ### Plain-language ranking (2026-12-25)
 - `findex_context` and `findex_rank` share a new ranker with fitted weights in place of the hand-tuned
   multipliers described below. On 42 benchmark repositories never used for fitting: NDCG@10 0.878 without a
