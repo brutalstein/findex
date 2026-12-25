@@ -434,6 +434,16 @@ impl Program {
         all.into_iter().map(|(link, _)| link).collect()
     }
 
+    /// The links of several files, in order, until `steps` are spent on them. What is not reached is left out. Counting
+    /// steps and not time gives the same answer on every machine.
+    pub fn links_within(&mut self, paths: &[String], steps: u64) -> Vec<Link> {
+        self.patience = self.worked.saturating_add(steps);
+        let all = paths.iter().flat_map(|path| self.links(path, &|_| true));
+        let all = all.collect();
+        self.patience = u64::MAX;
+        all
+    }
+
     /// The same with the declarations themselves.
     pub(crate) fn resolved(
         &mut self,
@@ -448,6 +458,9 @@ impl Program {
         for site in &f.sites {
             if !keep(&self.names.text(site.name)) {
                 continue;
+            }
+            if self.worked >= self.patience {
+                return out;
             }
             let answer = self.answer(file, site);
             let kind = match site.role {

@@ -13,6 +13,9 @@ const SEEDS: usize = 80;
 const FILES: usize = 24;
 const MAX_FILE: usize = 400_000;
 const MAX_BYTES: usize = 1_500_000;
+/// Questions the resolver may ask itself for all of them. 95% of 299 development reports need fewer than 180,000; the few
+/// that need millions took up to nine seconds.
+const RESOLVING: u64 = 300_000;
 /// Definitions one use may be bound to before it says nothing.
 const TARGETS: usize = 4;
 
@@ -70,8 +73,9 @@ pub(crate) fn between(
         return Ok(Links::default());
     }
     let links = semantic::ask(project, database, None, move |program| {
-        let all = files.iter().flat_map(|path| program.links(path, &|_| true));
-        all.filter(|l| !l.to.is_empty() || l.kind == LinkKind::Call)
+        let all = program.links_within(&files, RESOLVING);
+        all.into_iter()
+            .filter(|l| !l.to.is_empty() || l.kind == LinkKind::Call)
             .collect::<Vec<Link>>()
     })?;
     let mut by_path: HashMap<&str, Vec<usize>> = HashMap::new();

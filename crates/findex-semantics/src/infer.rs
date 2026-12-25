@@ -130,6 +130,9 @@ pub struct Program {
     pub(crate) active: HashMap<Ask, usize>,
     pub(crate) low: usize,
     pub(crate) steps: u32,
+    /// Steps of all finished questions, and where `links_within` stops asking.
+    pub(crate) worked: u64,
+    pub(crate) patience: u64,
     /// Conditional and mapped types being worked out.
     pub(crate) forcing: Vec<(FileId, TypeId)>,
     /// Sites whose budget ran out.
@@ -299,6 +302,8 @@ impl Program {
             active: HashMap::new(),
             low: usize::MAX,
             steps: 0,
+            worked: 0,
+            patience: u64::MAX,
             forcing: Vec::new(),
             exhausted: 0,
             futile: HashMap::new(),
@@ -435,6 +440,7 @@ impl Program {
         if self.steps >= MAX_STEPS {
             self.exhausted += 1;
         }
+        self.worked += u64::from(self.steps);
         self.steps = 0;
         self.active.clear();
         self.forcing.clear();

@@ -3,8 +3,8 @@
 
     python validation/harness/fit_functions.py mine  --home DIR --out DIR --findex EXE --signals EXAMPLE [--split train]
     python validation/harness/fit_functions.py alone --out DIR [--write]     # then rebuild and mine again: ALONE decides which files are resolved
-    python validation/harness/fit_functions.py together --out DIR [--write]  # the final order, with cross-validation by repository
-    python validation/harness/fit_functions.py control --name plain          # writes the weights of a control instead; git restores the real ones
+    python validation/harness/fit_functions.py together --out DIR            # the final order, with cross-validation by repository
+    python validation/harness/fit_functions.py write --out DIR [--name full] # writes what `together` fitted, or a control for the benchmark
 
 `mine` fetches a snapshot, indexes it, keeps the signals that the Rust code computes and deletes the snapshot again; no code of it is run.
 ALONE is a linear model of a function's own signals. TOGETHER adds what its callers, callees and file say, as a linear model plus small
@@ -212,8 +212,13 @@ def write(alone=None, together=None, forest=None) -> None:
     print("wrote", path, path.stat().st_size, "bytes")
 
 
-def control(name: str) -> None:
-    """`plain`: words and file rank with weights set by hand, no training. `graph`: that and what a walk along uses adds to it."""
+def control(out: Path, name: str) -> None:
+    """`full` is what ships; `linear` is without trees; `unrelated` learned without callers, callees and file. `plain`: words and file rank
+    with weights set by hand, no training; `graph`: that and what a walk along uses adds to it."""
+    if name not in ("plain", "graph"):
+        weights, (roots, nodes, leaves) = json.loads((out / "fits.json").read_text())[name]
+        write(together=np.array(weights), forest=(roots, [(f, np.float32(l), a, b) for f, l, a, b in nodes], leaves))
+        return
     alone = np.zeros(len(OWN))
     for signal, weight in {"own_text": 4, "file_share": 2, "name_written": 1, "role_sample": -2, "role_built": -2, "role_declared": -2}.items():
         alone[OWN.index(signal)] = weight
@@ -224,9 +229,9 @@ def control(name: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("mine", "alone", "together", "control"))
+    parser.add_argument("command", choices=("mine", "alone", "together", "write"))
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--name", choices=("plain", "graph", "unrelated", "linear"), default="plain", help="for `control`; for `together --write`, `unrelated` learns without callers, callees and file, `linear` without trees")
+    parser.add_argument("--name", choices=("full", "linear", "unrelated", "plain", "graph"), default="full")
     parser.add_argument("--home", type=Path)
     parser.add_argument("--findex")
     parser.add_argument("--signals")
@@ -234,8 +239,8 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
-    if args.command == "control":
-        control(args.name)
+    if args.command == "write":
+        control(args.out, args.name)
         return 0
     if args.command == "mine":
         home = args.home.resolve()
@@ -274,13 +279,14 @@ def main() -> int:
         if not alone:
             print("  links add"), paired(where, graded["all, both models"], graded["own signals, both models"])
             print("  over ALONE"), paired(where, graded["all, both models"], graded["own signals"])
-    if args.write:
-        if alone:
+    if alone:
+        if args.write:
             write(alone=fitted["own signals"])
-        elif args.name == "unrelated":
-            write(together=np.r_[fitted["own signals"], np.zeros(len(NEAR))], forest=flat(fitted["own, trees"]))
-        else:
-            write(together=fitted["own + links"], forest=([], [], []) if args.name == "linear" else flat(fitted["all, trees"]))
+        return 0
+    nothing = np.zeros(len(NEAR))
+    fits = {"full": (fitted["own + links"], flat(fitted["all, trees"])), "linear": (fitted["own + links"], ([], [], [])),
+            "unrelated": (np.r_[fitted["own signals"], nothing], flat(fitted["own, trees"]))}
+    (args.out / "fits.json").write_text(json.dumps({n: [w.tolist(), [r, [(int(f), float(l), a, b) for f, l, a, b in nodes], leaves]] for n, (w, (r, nodes, leaves)) in fits.items()}))
     return 0
 
 
