@@ -135,7 +135,7 @@ fn innermost<'a>(
     })
 }
 
-/// Signals a function gets from the others, in the order of the weights.
+/// Places of the signals a function gets from the others, in the order of the weights.
 pub(crate) mod near {
     crate::ranker::signals! { ALL:
         CALLEE_OF_BEST,
@@ -172,7 +172,7 @@ const STEPS: usize = 15;
 const MOVES: f32 = 0.4;
 
 /// Signals a function gets from the others: from those it uses, those that use it and those in
-/// its file. `scores` come from the functions alone; `named` tells whom the report names.
+/// its file. `scores` come from the functions alone.
 pub(crate) fn signals(functions: &[Function], scores: &[f32], edges: &[Edge]) -> Vec<LinkSignals> {
     let count = functions.len();
     let mut out = vec![[0.0; near::ALL.len()]; count];
@@ -275,7 +275,10 @@ fn from_uses(
         if named(a) {
             raise(&mut out[b][near::CALLEE_OF_NAMED], share);
             for c in called.get(&b).into_iter().flatten().filter(|c| **c != a) {
-                raise(&mut out[*c][13], share / uses[b].sqrt());
+                raise(
+                    &mut out[*c][near::CALLEE_TWICE_REMOVED],
+                    share / uses[b].sqrt(),
+                );
             }
         }
         if named(b) {
@@ -331,9 +334,79 @@ fn from_file(functions: &[Function], scores: &[f32], best: f32, out: &mut [LinkS
         }
         start = end;
     }
-    for index in 0..functions.len() {
-        let near = |i: Option<usize>| i.and_then(|i| scores.get(i)).map_or(-9.0, |s| s - best);
-        let beside = near(index.checked_sub(1)).max(near(Some(index + 1)));
-        out[index][near::BESIDE] = beside.max(-9.0);
+    for (index, s) in out.iter_mut().enumerate() {
+        let score = |i: Option<usize>| i.and_then(|i| scores.get(i)).map_or(-9.0, |s| s - best);
+        let beside = score(index.checked_sub(1)).max(score(Some(index + 1)));
+        s[near::BESIDE] = beside.max(-9.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn function(file: usize, name: &str) -> Function {
+        Function {
+            file,
+            path: format!("{file}.py"),
+            hash: String::new(),
+            file_bytes: 0,
+            name: name.to_owned(),
+            kind: "function".to_owned(),
+            container: None,
+            first: 1,
+            last: 9,
+            signals: [0.0; own::ALL.len()],
+        }
+    }
+
+    fn call(from: usize, to: usize) -> Edge {
+        Edge {
+            from,
+            to,
+            kind: Use::Call,
+            weight: 1.0,
+            line: 1,
+        }
+    }
+
+    #[test]
+    fn what_a_likely_function_calls_gains_and_a_helper_of_everyone_gains_less() {
+        // 0 is likely and calls 1, its own helper; 3 to 7 all call 2.
+        let functions: Vec<Function> = (0..8).map(|i| function(i, "f")).collect();
+        let mut scores = vec![0.0; 8];
+        scores[0] = 4.0;
+        let mut edges = vec![call(0, 1), call(0, 2)];
+        edges.extend((3..8).map(|i| call(i, 2)));
+        let out = signals(&functions, &scores, &edges);
+        assert_eq!(out[1][near::CALLEE_OF_FIRST], 1.0);
+        assert!(out[1][near::CALLEE_OF_BEST] > 0.0);
+        assert_eq!(out[1][near::CALLER_OF_BEST], 0.0);
+        assert!(out[0][near::CALLER_OF_BEST] > 0.0);
+        assert!(out[2][near::USED_BY] > out[1][near::USED_BY]);
+        // The caller of a function that many use learns less from it than the caller of a private one.
+        let mut other = scores.clone();
+        other[1] = 4.0;
+        other[2] = 4.0;
+        other[0] = 0.0;
+        let out = signals(&functions, &other, &[call(3, 1), call(4, 2), call(5, 2)]);
+        assert!(out[3][near::CALLER_SUM] > out[4][near::CALLER_SUM]);
+    }
+
+    #[test]
+    fn a_use_with_many_possible_targets_counts_less_and_no_use_counts_nothing() {
+        let functions: Vec<Function> = (0..3).map(|i| function(i, "f")).collect();
+        let sure = signals(&functions, &[3.0, 0.0, 0.0], &[call(0, 1)]);
+        let open = Edge {
+            weight: 0.25,
+            ..call(0, 1)
+        };
+        let open = signals(&functions, &[3.0, 0.0, 0.0], &[open]);
+        assert!(sure[1][near::CALLEE_OF_BEST] > open[1][near::CALLEE_OF_BEST]);
+        let none = signals(&functions, &[3.0, 0.0, 0.0], &[]);
+        assert!(none
+            .iter()
+            .all(|s| s[..near::FILE_BEST].iter().all(|v| *v == 0.0)));
+        assert!(signals(&[], &[], &[]).is_empty());
     }
 }

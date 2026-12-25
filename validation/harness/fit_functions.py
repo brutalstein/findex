@@ -4,6 +4,7 @@
     python validation/harness/fit_functions.py mine  --home DIR --out DIR --findex EXE --signals EXAMPLE [--split train]
     python validation/harness/fit_functions.py alone --out DIR [--write]     # then rebuild and mine again: ALONE decides which files are resolved
     python validation/harness/fit_functions.py together --out DIR [--write]  # the final order, with cross-validation by repository
+    python validation/harness/fit_functions.py control --name plain          # writes the weights of a control instead; git restores the real ones
 
 `mine` fetches a snapshot, indexes it, keeps the signals that the Rust code computes and deletes the snapshot again; no code of it is run.
 ALONE is a linear model of a function's own signals. TOGETHER adds what its callers, callees and file say, as a linear model plus small
@@ -211,10 +212,21 @@ def write(alone=None, together=None, forest=None) -> None:
     print("wrote", path, path.stat().st_size, "bytes")
 
 
+def control(name: str) -> None:
+    """`plain`: words and file rank with weights set by hand, no training. `graph`: that and what a walk along uses adds to it."""
+    alone = np.zeros(len(OWN))
+    for signal, weight in {"own_text": 4, "file_share": 2, "name_written": 1, "role_sample": -2, "role_built": -2, "role_declared": -2}.items():
+        alone[OWN.index(signal)] = weight
+    near = np.zeros(len(NEAR))
+    near[NEAR.index("walk")] = 1.0 if name == "graph" else 0.0
+    write(alone=alone, together=np.r_[alone, near], forest=([], [], []))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("mine", "alone", "together"))
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("command", choices=("mine", "alone", "together", "control"))
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--name", choices=("plain", "graph", "unrelated", "linear"), default="plain", help="for `control`; for `together --write`, `unrelated` learns without callers, callees and file, `linear` without trees")
     parser.add_argument("--home", type=Path)
     parser.add_argument("--findex")
     parser.add_argument("--signals")
@@ -222,6 +234,9 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
+    if args.command == "control":
+        control(args.name)
+        return 0
     if args.command == "mine":
         home = args.home.resolve()
         for split in args.split or ["train", "dev"]:
@@ -260,7 +275,12 @@ def main() -> int:
             print("  links add"), paired(where, graded["all, both models"], graded["own signals, both models"])
             print("  over ALONE"), paired(where, graded["all, both models"], graded["own signals"])
     if args.write:
-        write(alone=fitted["own signals"]) if alone else write(together=fitted["own + links"], forest=flat(fitted["all, trees"]))
+        if alone:
+            write(alone=fitted["own signals"])
+        elif args.name == "unrelated":
+            write(together=np.r_[fitted["own signals"], np.zeros(len(NEAR))], forest=flat(fitted["own, trees"]))
+        else:
+            write(together=fitted["own + links"], forest=([], [], []) if args.name == "linear" else flat(fitted["all, trees"]))
     return 0
 
 

@@ -21,11 +21,12 @@ from tokenizers import Tokenizer
 import torch
 import torch.nn.functional as F
 
-from fault_bench import KEEP, bodies
+from fault_bench import bodies
 from fault_corpus import key, load
 
 PREFIX = "Represent this query for searching relevant code: "
 LIMIT = 1024
+KEEP = 500  # the pool SpIDER explores
 
 
 class Encoder:

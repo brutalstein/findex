@@ -90,6 +90,29 @@ def locate(tree: Path, row: dict, exe: str, env: dict) -> tuple[list, dict]:
     return matched(found, row["units"]), {"ms": round(1000 * (time.perf_counter() - started), 1), "raw": found[:20]}
 
 
+def shown(tree: Path, row: dict, exe: str, env: dict) -> tuple[list, dict]:
+    """A build without `locate`: the functions its `context` answer shows, region by region, at the largest budget."""
+    subprocess.run([exe, "index"], cwd=tree, env=env, check=True, capture_output=True)
+    # A command line has a limit; no report of the corpus is cut by this one.
+    got = subprocess.run([exe, "context", "--json", "--budget", "8000", row["issue"][:120_000]], cwd=tree, env=env, check=True, capture_output=True)
+    answer, out, seen = json.loads(got.stdout), [], set()
+    for region in answer["evidence"]:
+        for u in row["units"].get(region["path"], []):
+            if u[0] <= region["end_line"] and region["line"] <= u[1] and (region["path"], u[0]) not in seen:
+                seen.add((region["path"], u[0]))
+                out.append([region["path"], *u[:3], 0])
+    return out, {"files": answer["ranked"], "intent": answer["intent"]}
+
+
+def in_files(home: Path, tree: Path, row: dict, split: str, tag: str) -> list:
+    """The files another build ranks, in its order, and inside each the functions by BM25."""
+    files = json.loads((home / "runs" / split / tag / (key(row["id"]) + ".json")).read_text()).get("files", [])
+    within = lambda path: bm25(tree, {"issue": row["issue"], "units": {path: row["units"][path]}}, None)
+    ranked = [within(path) for path in files if path in row["units"]]
+    # The best of every file first, then the second of every file.
+    return [group[i] for i in range(KEEP) for group in ranked if i < len(group)][:KEEP]
+
+
 def one(job: tuple) -> str:
     home, split, row, system, exe, tag = job
     out = home / "runs" / split / tag / (key(row["id"]) + ".json")
@@ -100,6 +123,10 @@ def one(job: tuple) -> str:
     try:
         if system == "bm25":
             ranked = bm25(tree, row, exe)
+        elif system == "shown":
+            ranked, more = shown(tree, row, exe, environment(home, tag, split, row["id"]))
+        elif system == "files":
+            ranked = in_files(home, tree, row, split, exe)
         else:
             ranked, more = locate(tree, row, exe, environment(home, tag, split, row["id"]))
     except Exception as error:  # noqa: BLE001 - an issue a system fails on scores zero and is reported
@@ -129,6 +156,26 @@ def grade(ranked: list, wanted: set) -> dict:
     return out
 
 
+def explored(ranked: list, wanted: set) -> list:
+    """The most SpIDER's published configuration (K = L = 20, N = 500, C = 5, `contains` within 4 hops, one round) can make of a dense
+    ranking: a judge that picks exactly the neighbours that the fix changes. Its real judge is a language model, called five times."""
+    def chain(unit: list) -> list:
+        return [*unit[0].split("/"), *unit[3].split(".")]
+
+    def hops(a: list, b: list) -> int:
+        same = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        return len(a) + len(b) - 2 * same
+
+    window, rest, out = ranked[:20], ranked[20:500], []
+    for place, unit in enumerate(window):
+        out.append(unit)
+        if place < 5:
+            picked = [u for u in rest if tuple(u[:3]) in wanted and hops(chain(unit), chain(u)) <= 4]
+            out += picked
+            rest = [u for u in rest if u not in picked]
+    return out[:20]
+
+
 def mean(rows: list[dict], name: str) -> float:
     return sum(r[name] for r in rows) / max(1, len(rows))
 
@@ -155,7 +202,7 @@ def main() -> int:
     parser.add_argument("command", choices=("run", "score"))
     parser.add_argument("--home", type=Path, required=True)
     parser.add_argument("--split", action="append", required=True)
-    parser.add_argument("--system", action="append", required=True, help="NAME, or NAME=PATH of a Findex executable")
+    parser.add_argument("--system", action="append", required=True, help="bm25; NAME=PATH of a Findex executable; NAME=shown:PATH of one without `locate`; NAME=files:SHOWN for functions inside its files")
     parser.add_argument("--against")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--workers", type=int, default=4)
@@ -165,12 +212,14 @@ def main() -> int:
     systems = [(s.split("=", 1) + [None])[:2] for s in args.system]
     if args.command == "run":
         for split in args.split:
-            jobs = [(home, split, row, "bm25" if name == "bm25" else "findex", exe and str(Path(exe).resolve()), name)
-                    for name, exe in systems for row in load(home, split)[:args.limit]]
-            with ProcessPoolExecutor(args.workers) as pool:
-                for line in pool.map(one, jobs):
-                    if line:
-                        print(line)
+            rows = [row for row in load(home, split)[:args.limit] if row["truth"]["functions"]]
+            for name, exe in systems:
+                kind, _, value = (exe or "bm25:").partition(":") if exe is None or exe.startswith(("shown:", "files:")) else ("findex", "", exe)
+                value = value if kind == "files" else value and str(Path(value).resolve())
+                with ProcessPoolExecutor(args.workers) as pool:
+                    for line in pool.map(one, [(home, split, row, kind, value, name) for row in rows]):
+                        if line:
+                            print(line)
         return 0
     results, repo, language, left = defaultdict(dict), {}, {}, Counter()
     for split in args.split:
@@ -184,8 +233,12 @@ def main() -> int:
                 if not path.exists():
                     left[f"{name} not run"] += 1
                     continue
-                results[name][row["id"]] = grade(json.loads(path.read_text())["ranked"], wanted)
+                ranked = json.loads(path.read_text())["ranked"]
+                results[name][row["id"]] = grade(ranked, wanted)
+                if name == "swerank":
+                    results["spider-bound"][row["id"]] = grade(explored(ranked, wanted), wanted)
             repo[row["id"]], language[row["id"]] = row["repo"].lower(), row["language"]
+    systems += [("spider-bound", None)] if "spider-bound" in results else []
     common = set.intersection(*(set(r) for r in results.values()))
     print("scored", len(common), "issues of", len({repo[i] for i in common}), "repositories; left out:", dict(left))
     out: dict = {"issues": len(common), "left_out": dict(left), "systems": {}, "differences": {}, "rows": {n: {i: r[i] for i in sorted(common)} for n, r in results.items()}}

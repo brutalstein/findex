@@ -547,7 +547,7 @@ pub(crate) fn candidates(
             signals[own::NAMED_LINE] = file
                 .lines
                 .iter()
-                .position(|l| inside(l))
+                .position(inside)
                 .map_or(0.0, |at| 1.0 / (1.0 + at as f32));
             signals[own::IN_FRAME] = clues.frames.get(&name).map_or(0.0, |at| {
                 let sure = if file.signals[POINTED] > 0.0 {
@@ -928,9 +928,29 @@ pub(crate) fn reasons(function: &Function) -> Vec<String> {
     say(s[own::USES_CODE] >= 0.4, "uses names of the report");
     say(s[own::OWN_TEXT] >= 0.6, "among the closest in words");
     say(s[own::FILE_SHARE] >= 0.3, "in the likeliest file");
-    drop(say);
     if out.is_empty() {
         out.push("shares words with the report".to_owned());
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ranker::links::near;
+
+    #[test]
+    fn every_step_of_a_tree_leads_on_or_to_a_leaf() {
+        assert!(ROOTS.iter().all(|r| usize::from(*r) < NODES.len()));
+        for (at, (feature, limit, low, high)) in NODES.iter().enumerate() {
+            assert!(usize::from(*feature) < own::ALL.len() + near::ALL.len());
+            assert!(limit.is_finite());
+            for next in [*low, *high] {
+                match usize::try_from(next) {
+                    Ok(node) => assert!(node > at && node < NODES.len()),
+                    Err(_) => assert!((!next as usize) < LEAVES.len()),
+                }
+            }
+        }
+    }
 }
