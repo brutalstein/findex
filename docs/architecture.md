@@ -142,6 +142,19 @@ file. Without the model, or above 20,000 files, ranking uses its lexical weights
 Similarity is evidence of topic, not of a compiler-resolved relation. Imported semantic identities remain
 an explicit separate lookup; live harness SCIP preparation is opt-in.
 
+## Suspect functions (2026-12-25)
+
+For a report, functions compete as well as files. Each step adds to the one before:
+
+| Module in `findex-index/src` | What it does |
+|---|---|
+| `ranker/functions.rs` | Collects the functions of the likeliest files and what speaks for each; computes both orders |
+| `ranker/links.rs` | Resolves the files of the leading functions with `findex-semantics`, within a fixed number of steps, and turns uses into signals |
+| `ranker/function_weights.rs` | Fitted weights and small trees, written by `validation/harness/fit_functions.py`. Refit after changing a signal |
+| `locate.rs` | Checks hashes, words the reasons, adds relations and open questions |
+
+`findex locate` and the suspects in `findex_context` come from the same code. Reasons and choices: `docs/adr/0009-learned-order-of-suspect-functions.md`.
+
 ## Relationships (2026-12-25)
 
 `findex-semantics` decides what a written name refers to in TypeScript, JavaScript and Python: scopes, imports, project settings and light
