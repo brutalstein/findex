@@ -99,6 +99,17 @@ fn main() {
         wanted += truth.len();
         found += truth.intersection(&sites).count();
         extra += sites.difference(truth).count();
+        if let Some(more) = sites.difference(truth).next() {
+            println!("more {key:?} at {more:?}");
+        }
+        if answer.capped {
+            println!(
+                "capped {key:?} {} of {} under {:?}",
+                truth.intersection(&sites).count(),
+                truth.len(),
+                answer.names
+            );
+        }
         if let (Some(lost), false) = (truth.difference(&sites).next(), answer.capped) {
             println!("lost {key:?} at {lost:?}");
         }

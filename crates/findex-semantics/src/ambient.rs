@@ -112,7 +112,7 @@ impl Program {
     }
 
     /// A name of a package that the project describes. What the blocks leave out is the package's own.
-    pub(crate) fn from_package(
+    pub(crate) fn of_package(
         &mut self,
         block: At,
         name: Sym,

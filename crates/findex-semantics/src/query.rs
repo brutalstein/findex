@@ -8,9 +8,9 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
 /// Files one question may read, names a definition may go by, and places that may be resolved for it.
-const MAX_FILES: usize = 400;
+const MAX_FILES: usize = 1_500;
 const MAX_NAMES: usize = 24;
-const MAX_PLACES: usize = 6000;
+const MAX_PLACES: usize = 20_000;
 
 /// How sure a relationship is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, PartialOrd, Ord, Hash)]
@@ -188,6 +188,8 @@ impl Program {
         let mut capped = false;
         let mut queue: VecDeque<Sym> = self.def(target).name.into_iter().collect();
         let own = self.file(target.0);
+        let own_name = self.def(target).name;
+        let goal: Vec<At> = [target].into_iter().chain(self.twin(target)).collect();
         files.insert(own.path.to_string());
         let mut modules: BTreeSet<String> = BTreeSet::new();
         if self.def(target).name.is_none() {
@@ -195,7 +197,7 @@ impl Program {
         }
         loop {
             while let Some(name) = queue.pop_front() {
-                if names.contains(&name) || name == self.s.default {
+                if names.contains(&name) || name == self.s.default && Some(name) != own_name {
                     continue;
                 }
                 if names.len() >= MAX_NAMES {
@@ -213,8 +215,7 @@ impl Program {
                         files.insert(path);
                         continue;
                     };
-                    let f = self.file(file);
-                    if self.renamed(&f, name, &mut queue) {
+                    if self.renamed(file, name, &goal, &mut queue) {
                         modules.insert(path.clone());
                     }
                     files.insert(path);
@@ -256,17 +257,20 @@ impl Program {
         (names, files, capped)
     }
 
-    /// Collects the other names a file gives to `name`; `true` when it is what the file exports as a whole.
-    fn renamed(&self, f: &File, name: Sym, queue: &mut VecDeque<Sym>) -> bool {
-        let is = |e: ExprId| last_name(f, e) == Some(name);
-        for import in &f.imports {
-            if import.name == name && import.local != name {
-                queue.push_back(import.local);
-            }
+    /// Collects the other names a file gives to `name`; `true` when it is what the file exports as a whole. Only
+    /// names that are known to stand for it: of `const a = A.create; const b = B.create` one is meant, and what cannot be
+    /// resolved here cannot be resolved where it is used either.
+    fn renamed(&mut self, file: FileId, name: Sym, goal: &[At], queue: &mut VecDeque<Sym>) -> bool {
+        enum Way {
+            Bound(ScopeId),
+            Value(ExprId),
+            Export,
         }
-        let mut found: BTreeSet<Sym> = BTreeSet::new();
-        for scope in &f.scopes {
-            for (local, bindings) in &scope.names {
+        let f = self.file(file);
+        let is = |e: ExprId| last_name(&f, e) == Some(name);
+        let mut found: BTreeMap<Sym, Vec<Way>> = BTreeMap::new();
+        for (scope, one) in f.scopes.iter().enumerate() {
+            for (local, bindings) in &one.names {
                 let same = |b: &Binding| match &b.kind {
                     Bind::Import(_, Some(n), _) => *n == name,
                     Bind::Var(var) => match var.path[..] {
@@ -277,7 +281,8 @@ impl Program {
                     _ => false,
                 };
                 if *local != name && bindings.iter().any(same) {
-                    found.insert(*local);
+                    let way = Way::Bound(scope as ScopeId);
+                    found.entry(*local).or_default().push(way);
                 }
             }
         }
@@ -285,13 +290,14 @@ impl Program {
             if let Expr::Object(props) = &expr.kind {
                 for prop in props {
                     if let Some(key) = prop.name.filter(|k| *k != name && is(prop.value)) {
-                        found.insert(key);
+                        found.entry(key).or_default().push(Way::Value(prop.value));
                     }
                 }
             }
         }
         for added in f.added.iter().filter(|a| a.name != name && is(a.value)) {
-            found.insert(added.name);
+            let way = Way::Value(added.value);
+            found.entry(added.name).or_default().push(way);
         }
         let mut whole = f.export_equals.is_some_and(|e| {
             is(e) || matches!(f.literal(e), Some(d) if f.defs[d as usize].name == Some(name))
@@ -309,11 +315,26 @@ impl Program {
                 if *as_name == self.s.default {
                     whole = true;
                 } else if *as_name != name {
-                    found.insert(*as_name);
+                    found.entry(*as_name).or_default().push(Way::Export);
                 }
             }
         }
-        queue.extend(found);
+        for (other, ways) in found {
+            let leads = ways.into_iter().any(|way| {
+                self.begin();
+                let seen = &mut HashSet::new();
+                let hits = match way {
+                    Way::Bound(scope) => self.named(file, scope, other, Space::Any, u32::MAX, seen),
+                    Way::Value(value) => self.expr_hits(file, value),
+                    Way::Export => self.exported(file, other, Space::Any, seen),
+                };
+                let to = self.leads_to(&hits);
+                to.iter().any(|t| goal.contains(&self.whole(*t)))
+            });
+            if leads {
+                queue.push_back(other);
+            }
+        }
         whole
     }
 
@@ -474,17 +495,24 @@ impl Program {
             ..Incoming::default()
         };
         let mut places = 0;
-        for path in files {
-            if self.load(&path).is_none() {
-                out.unread += 1;
+        // Its own names first: an alias as common as `parse` must not use up what the question may cost.
+        let passes = [true, false].into_iter();
+        let work = passes.flat_map(|first| files.iter().map(move |path| (first, path)));
+        for (first, path) in work {
+            if !first && out.names.is_empty() {
+                break;
+            }
+            if self.load(path).is_none() {
+                out.unread += usize::from(first);
                 continue;
             }
-            out.files += 1;
+            out.files += usize::from(first);
             if places > MAX_PLACES {
                 capped = true;
                 break;
             }
-            for (link, to) in self.resolved(&path, &|name| words.contains(name)) {
+            let asked = |name: &str| words.contains(name) && own.contains(name) == first;
+            for (link, to) in self.resolved(path, &asked) {
                 places += 1;
                 let hit = |all: &[(At, usize)]| {
                     to.iter().find_map(|t| {

@@ -286,7 +286,7 @@ impl Program {
         let own = hits.iter().any(|h| match &h.slot {
             Slot::Outside => false,
             Slot::Module(at) => !self.is_lib(*at),
-            _ => !self.from_library(h),
+            _ => !self.is_from_library(h),
         });
         if !own {
             if let Some(ty) = self.special_type(f.lang, &text, &args, (file, node), env) {
@@ -395,7 +395,7 @@ impl Program {
                 }
                 Slot::Def(at) if self.is_package_block(*at) => {
                     let seen = &mut HashSet::new();
-                    out.extend(self.from_package(*at, *name, Space::Type, seen));
+                    out.extend(self.of_package(*at, *name, Space::Type, seen));
                 }
                 Slot::Def(at) => match self.def(*at).kind {
                     DefKind::Namespace => {

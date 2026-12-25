@@ -324,7 +324,7 @@ impl Program {
                     if self.expr_type(at.0, added.object) == own {
                         let ty = self.expr_type(at.0, added.value);
                         let found = self.find(&ty, name);
-                        out.extend(found.into_iter().filter(|h| !self.from_library(h)));
+                        out.extend(found.into_iter().filter(|h| !self.is_from_library(h)));
                     }
                 }
                 Expr::Name(_) if added.prototype == instance => {
@@ -332,10 +332,14 @@ impl Program {
                         out.push(self.plain(value_slot(f, at.0, added.value)));
                     }
                 }
-                Expr::This if instance && f.is_js && !whole => {
-                    if self.this_type(f, at.0, object.scope) == Ty::Inst(at, self.empty.clone()) {
-                        out.push(self.plain(value_slot(f, at.0, added.value)));
-                    }
+                Expr::This
+                    if instance
+                        && f.is_js
+                        && !whole
+                        && self.this_type(f, at.0, object.scope)
+                            == Ty::Inst(at, self.empty.clone()) =>
+                {
+                    out.push(self.plain(value_slot(f, at.0, added.value)));
                 }
                 _ => {}
             }
@@ -365,7 +369,7 @@ impl Program {
                 self.library_member(Lang::Ts, "Object", name)
             }
             Ty::Class(at, _) if self.is_package_block(*at) => {
-                self.from_package(*at, name, Space::Any, &mut HashSet::new())
+                self.of_package(*at, name, Space::Any, &mut HashSet::new())
             }
             Ty::Class(at, env) => {
                 let python = self.is_py(at.0);
@@ -439,7 +443,7 @@ impl Program {
                             slot: Slot::Outside,
                             ..
                         }) => outside = true,
-                        Some(hit) if self.from_library(hit) => general = found,
+                        Some(hit) if self.is_from_library(hit) => general = found,
                         _ => return found,
                     }
                 }
@@ -538,7 +542,7 @@ impl Program {
                 let found = self.find(&inner, name);
                 if found
                     .iter()
-                    .any(|h| !matches!(h.slot, Slot::Outside) && !self.from_library(h))
+                    .any(|h| !matches!(h.slot, Slot::Outside) && !self.is_from_library(h))
                 {
                     return found;
                 }

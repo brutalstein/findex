@@ -132,7 +132,7 @@ fn trace_call(
         return Some(error(
             id,
             -32602,
-            "symbol and relationship are required; from is required for path and only taken there; depth 1-8, limit 1-200",
+            "symbol and relationship are required; from is required for path and only taken there; depth 1-8, limit 1-5000",
         ));
     };
     Some(match run(&question) {
@@ -493,7 +493,7 @@ where
                             "relationship":{"type":"string","enum":["callers","callees","references","implementations","impact","path"]},
                             "from":{"type":"string","minLength":1,"maxLength":500,"description":"path only: where the chain of calls starts; symbol is where it ends"},
                             "depth":{"type":"integer","minimum":1,"maximum":8,"description":"Steps for callers, impact (default 1) and path (default 8)"},
-                            "limit":{"type":"integer","minimum":1,"maximum":200,"default":40},
+                            "limit":{"type":"integer","minimum":1,"maximum":5000,"default":40},
                             "compiled":{"type":"boolean","default":false,"description":"Prefer answers of an imported SCIP/LSP snapshot where files are unchanged"},
                             "format":{"type":"string","enum":["text","json"],"default":"text"}
                         },

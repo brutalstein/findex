@@ -20,7 +20,7 @@ use std::rc::Rc;
 
 const MAX_DEFINITIONS: usize = 12;
 pub const MAX_STEPS: usize = 8;
-pub const MAX_ROWS: usize = 200;
+pub const MAX_ROWS: usize = 5000;
 /// Definitions followed while looking for a path between two.
 const MAX_FOLLOWED: usize = 400;
 const MAX_LINE: usize = 160;
@@ -310,7 +310,7 @@ fn uses(program: &mut Program, wanted: &[At], limit: usize, answer: &mut Answer)
         if relation.tier == Tier::Unresolved {
             answer.unresolved += 1;
         }
-        if answer.rows.len() >= MAX_ROWS * 4 {
+        if answer.rows.len() >= MAX_ROWS {
             answer.truncated = true;
             continue;
         }
@@ -318,7 +318,9 @@ fn uses(program: &mut Program, wanted: &[At], limit: usize, answer: &mut Answer)
         answer.rows.push(row);
     }
     // What is known comes first: a cut must not hide it behind guesses.
-    answer.rows.sort_by_key(|r| r.tier);
+    answer
+        .rows
+        .sort_by(|a, b| (a.tier, &a.path, a.line).cmp(&(b.tier, &b.path, b.line)));
     if answer.unresolved > MAX_UNRESOLVED {
         let known = answer
             .rows

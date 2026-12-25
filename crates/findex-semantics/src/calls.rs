@@ -708,21 +708,19 @@ impl Program {
             (Func(..), Obj(..) | Prim(_) | Str(_) | Int(_) | Tuple(_)) => Some(false),
             (Inst(at, _), Tuple(_)) => {
                 let name = self.def(*at).name.map(|n| self.text(n));
-                self.is_lib(at.0).then(|| {
-                    matches!(
-                        name.as_deref(),
-                        Some(
-                            "Array"
-                                | "Iterable"
-                                | "ReadonlyArray"
-                                | "ArrayLike"
-                                | "tuple"
-                                | "object"
-                                | "Sequence"
-                                | "Collection"
-                        )
+                self.is_lib(at.0).then_some(matches!(
+                    name.as_deref(),
+                    Some(
+                        "Array"
+                            | "Iterable"
+                            | "ReadonlyArray"
+                            | "ArrayLike"
+                            | "tuple"
+                            | "object"
+                            | "Sequence"
+                            | "Collection"
                     )
-                })
+                ))
             }
             (Inst(at, _), Func(..)) => {
                 let (class, lib) = (self.def(*at).kind == DefKind::Class, self.is_lib(at.0));

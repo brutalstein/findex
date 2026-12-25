@@ -593,7 +593,7 @@ impl Program {
         let library = self
             .expr_hits(file, callee)
             .iter()
-            .any(|h| self.from_library(h));
+            .any(|h| self.is_from_library(h));
         let first = args.first().filter(|_| library)?.value;
         match &*name {
             "type" if args.len() == 1 => {

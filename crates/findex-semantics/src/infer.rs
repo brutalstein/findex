@@ -564,7 +564,13 @@ impl Program {
             || f.source.matches("__all__").count() > 1
     }
 
-    fn from_stars(&mut self, file: FileId, name: Sym, space: Space, seen: &mut Seen) -> Vec<Hit> {
+    fn through_stars(
+        &mut self,
+        file: FileId,
+        name: Sym,
+        space: Space,
+        seen: &mut Seen,
+    ) -> Vec<Hit> {
         let f = self.file(file);
         let mut outside = false;
         for star in f.stars.iter().rev() {
@@ -617,7 +623,7 @@ impl Program {
                     }
                 }
             }
-            let found = self.from_stars(file, name, space, seen);
+            let found = self.through_stars(file, name, space, seen);
             if found.is_empty() {
                 // A stub that leaves the name out: the module beside it.
                 if let Some(real) = f.path.strip_suffix('i').filter(|p| self.project.has(p)) {
@@ -636,7 +642,7 @@ impl Program {
                 }
                 Export::From(module, from) => match self.module(file, module) {
                     Slot::Module(target) => found.extend(self.exported(target, from, space, seen)),
-                    Slot::Def(block) => found.extend(self.from_package(block, from, space, seen)),
+                    Slot::Def(block) => found.extend(self.of_package(block, from, space, seen)),
                     other => found.push(self.plain(other)),
                 },
                 Export::Namespace(module) => {
@@ -667,7 +673,7 @@ impl Program {
             }
             let ty = self.expr_type(file, value);
             let members = self.find(&ty, name);
-            if members.iter().any(|h| !self.from_library(h)) {
+            if members.iter().any(|h| !self.is_from_library(h)) {
                 return members;
             }
         }
@@ -686,7 +692,7 @@ impl Program {
             return found;
         }
         if name != self.s.default {
-            return self.from_stars(file, name, space, seen);
+            return self.through_stars(file, name, space, seen);
         }
         if f.is_js && f.exports.is_empty() {
             return vec![self.plain(Slot::Module(file))];
@@ -694,7 +700,7 @@ impl Program {
         Vec::new()
     }
 
-    pub(crate) fn from_library(&self, hit: &Hit) -> bool {
+    pub(crate) fn is_from_library(&self, hit: &Hit) -> bool {
         match &hit.slot {
             Slot::Def(at) => self.is_lib(at.0),
             Slot::Var(file, ..) => self.is_lib(*file),
@@ -762,7 +768,7 @@ impl Program {
             here = one.parent;
         }
         if python {
-            let found = self.from_stars(file, name, space, seen);
+            let found = self.through_stars(file, name, space, seen);
             if !found.is_empty() {
                 return found;
             }
@@ -856,7 +862,7 @@ impl Program {
                             out.extend(self.submodule(&dir, *name));
                         }
                         Slot::Def(block) => {
-                            out.extend(self.from_package(block, *name, space, seen));
+                            out.extend(self.of_package(block, *name, space, seen));
                         }
                         other => out.push(self.plain(other)),
                     }

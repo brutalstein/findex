@@ -233,6 +233,22 @@ impl Bindings {
     }
 }
 
+/// Definitions the resolver knows by a name, such as `const create = ((…) => …) as Create`: path, first and last line, kind.
+pub(crate) fn declared(
+    project: &Path,
+    database: &Path,
+    name: &str,
+) -> Result<Vec<(String, usize, usize, &'static str)>> {
+    let name = name.to_owned();
+    ask(project, database, None, move |program| {
+        let all = program.definitions_of(&name, None, None);
+        let places = all.into_iter().take(16).map(|at| program.place(at));
+        places
+            .map(|p| (p.path, p.line as usize, p.end_line as usize, p.kind))
+            .collect()
+    })
+}
+
 /// Binds every use of `name` to one of its definitions, given as (path, first line, last line). `None` when the resolver
 /// knows none of them. With `all`, a use of a definition that is not listed still counts as one asked for.
 pub(crate) fn bindings(

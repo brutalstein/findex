@@ -126,8 +126,76 @@ def findex(exe: Path, tree: Path, state: Path) -> dict:
     return {**json.loads((state / "out.json").read_text()), "note": done.stdout[-300:]}
 
 
-BUILDERS = {"codegraph": codegraph, "repowise": repowise, "cbm": codebase_memory, "findex": findex}
-CALLS = {"codegraph": {"call"}, "repowise": {"calls"}, "cbm": {"CALLS", "DECORATES"}, "findex": {"call"}}
+def ask(exe: Path, tree: Path, state: Path, questions) -> tuple[list, list[float]]:
+    """Asks a running `findex mcp` about every definition in its own index; answers as JSON, with the time each took."""
+    sys.path.insert(0, str(HERE))
+    from mcp_client import McpProcess
+    env = {**os.environ, "XDG_CACHE_HOME": str(state), "LOCALAPPDATA": str(state)}
+    subprocess.run([str(exe), "index"], cwd=tree, env=env, check=True, capture_output=True)
+    db = sqlite3.connect(next(state.rglob("index.sqlite3")))
+    server, answers, times = McpProcess(exe, tree, env), [], []
+    try:
+        for tool, arguments in questions(db):
+            began = time.perf_counter()
+            reply = server.request("tools/call", {"name": tool, "arguments": arguments})
+            times.append(time.perf_counter() - began)
+            content = reply[0]["result"]
+            answers.append(json.loads(content["content"][0]["text"]) if not content.get("isError") else {})
+    finally:
+        server.proc.stdin.close()
+        server.proc.wait(20)
+    return answers, times
+
+
+DEFINED = "from symbols where kind in ('function', 'method', 'class', 'type') and (path like '%.py' or path like '%.pyi' or path like '%.%ts%' or path like '%.%js%')"
+
+
+def product(exe: Path, tree: Path, state: Path) -> dict:
+    """The shipped tool: `findex_trace callers` for every definition of the index. Only what it calls inferred is a link."""
+    engine = tree.parent.parent / "graphs" / "findex" / (tree.name + ".json")
+
+    def questions(db):
+        # The index names no `const f = (() => …) as F`; the engine's own graph, where it was built, does.
+        places = {tuple(row) for row in db.execute(f"select path, start_line {DEFINED}")}
+        if engine.exists():
+            places |= {(link[6], link[7]) for link in json.loads(engine.read_text())["links"] if link[0] == "call"}
+        for path, line in sorted(places):
+            yield "findex_trace", {"symbol": f"{path}:{line}", "relationship": "callers", "limit": 5000, "format": "json"}
+    answers, times = ask(exe, tree, state, questions)
+    links = {}
+    for answer in answers:
+        for row in answer.get("rows", ()):
+            if row["tier"] == "inferred":
+                to, caller = row["to"][0], row["from"]
+                name = to["name"].split(".")[-1]
+                links[row["path"], row["line"], to["path"], to["line"], caller and caller["line"]] = ["call", row["path"], row["line"], None, name, caller["line"] if caller else 0, to["path"], to["line"], to["end_line"], name, "inferred"]
+    return {"links": list(links.values()), "times": times, "cut": sum(a.get("truncated", False) for a in answers)}
+
+
+def before(exe: Path, tree: Path, state: Path, sure: bool = True) -> dict:
+    """Findex as it was: `findex_context` for every defined name. A call counts for the one definition it lists; what it calls
+    possible belongs, by its own words, to any of the definitions."""
+    def questions(db):
+        for (name,) in db.execute(f"select distinct name {DEFINED} order by name").fetchall():
+            if name.replace("_", "").isalnum():
+                yield "findex_context", {"task": f"callers of `{name}`", "budget_tokens": 8000, "format": "json"}
+    answers, times = ask(exe, tree, state, questions)
+    links = []
+    for answer in answers:
+        found = [e for e in answer.get("evidence", ()) if e["kind"] == "definition"]
+        name = (answer.get("identifiers") or [""])[0]
+        for site in answer.get("evidence", ()):
+            if site["kind"] == "call" or not sure and site["kind"] == "possible call":
+                links += [["call", site["path"], site["line"], None, name, 0, d["path"], d["line"], d["end_line"], name, site["kind"]] for d in found]
+    return {"links": links, "times": times, "cut": sum(a.get("truncated", False) for a in answers)}
+
+
+def before_all(exe: Path, tree: Path, state: Path) -> dict:
+    return before(exe, tree, state, sure=False)
+
+
+BUILDERS = {"codegraph": codegraph, "repowise": repowise, "cbm": codebase_memory, "findex": findex, "product": product, "before": before, "beforeall": before_all}
+CALLS = {"codegraph": {"call"}, "repowise": {"calls"}, "cbm": {"CALLS", "DECORATES"}, **dict.fromkeys(("findex", "product", "before", "beforeall"), {"call"})}
 
 
 def build(job: tuple) -> str:
@@ -350,7 +418,7 @@ def grade(job: tuple) -> dict:
                 count["ref_" + result] += 1
                 if result in ("wrong", "dispatch") and link[0] != "call":
                     out.setdefault("ref_wrong", []).append([result, *link[:5], link[6:10], [s.get("targets", s["status"]) for s in truth.lines[(file, line)] if s["name"] == link[4]][:1]])
-    base_kinds = {"codegraph": {"impl", "inherit"}, "repowise": {"extends", "implements", "inherits"}, "cbm": {"INHERITS", "IMPLEMENTS"}, "findex": {"base"}}[tool.split("-")[0]]
+    base_kinds = {"codegraph": {"impl", "inherit"}, "repowise": {"extends", "implements", "inherits"}, "cbm": {"INHERITS", "IMPLEMENTS"}, "findex": {"base"}}.get(tool.split("-")[0], set())
     bases = {}
     for link in data["links"]:
         if link[0] in base_kinds and link[1] in truth.files:
@@ -375,7 +443,7 @@ def grade(job: tuple) -> dict:
             out.setdefault("base_errors", []).append(link)
         else:
             count["base_unjudged"] += 1
-    over_kinds = {"findex": {"override"}, "cbm": {"OVERRIDE"}, "repowise": {"method_overrides", "method_implements"}, "codegraph": set()}[tool.split("-")[0]]
+    over_kinds = {"findex": {"override"}, "cbm": {"OVERRIDE"}, "repowise": {"method_overrides", "method_implements"}, "codegraph": set()}.get(tool.split("-")[0], set())
     if over_kinds:
         overs = defaultdict(list)
         for link in data["links"]:
@@ -447,7 +515,7 @@ def main() -> int:
     parser.add_argument("command", choices=("run", "score"))
     parser.add_argument("--home", type=Path, required=True)
     parser.add_argument("--split", choices=("dev", "holdout"), default="dev")
-    parser.add_argument("--tool", action="append", required=True, help="NAME=PATH for run, NAME for score; codegraph, repowise, cbm or findex, with any -suffix")
+    parser.add_argument("--tool", action="append", required=True, help="NAME=PATH for run, NAME for score; codegraph, repowise, cbm or findex (examples/links), product and before (findex mcp), with any -suffix")
     parser.add_argument("--only", action="append", default=[])
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--misses", action="store_true")

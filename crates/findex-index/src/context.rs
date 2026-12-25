@@ -164,7 +164,16 @@ pub fn context_in_db(
                 Some((_, owner)) => owner_scope(&conn, owner, &identifier, &mut report)?,
                 None => None,
             };
-            let found = definitions(&root, &conn, &identifier, scope.as_ref(), &mut report)?;
+            let mut found = definitions(&root, &conn, &identifier, scope.as_ref(), &mut report)?;
+            let exact = |d: &Evidence| {
+                let name = d.enclosing.as_deref().and_then(|e| e.split_once(' '));
+                name.is_some_and(|(_, name)| name == identifier)
+            };
+            if scope.is_none() && !found.iter().any(exact) {
+                let mut known = declared(&root, &conn, database, &identifier, &mut report)?;
+                known.append(&mut found);
+                found = known;
+            }
             let (mut sites, mut scan) = (Vec::new(), None);
             let mut bound = None;
             if report.intent != "definition" && !found.is_empty() {
@@ -1189,6 +1198,48 @@ fn definitions(
             end_line: end,
             text: body,
             digest: Some(row.hash.clone()),
+            relevance_score: 1.0,
+            tier: None,
+            target: None,
+        });
+    }
+    Ok(found)
+}
+
+/// Definitions that only the resolver sees. An index without any file it can read answers at once.
+fn declared(
+    root: &Path,
+    conn: &Connection,
+    database: &Path,
+    identifier: &str,
+    report: &mut ContextReport,
+) -> Result<Vec<Evidence>> {
+    let known = semantic::declared(root, database, identifier).unwrap_or_default();
+    let mut found = Vec::new();
+    for (path, line, last, kind) in known {
+        let mut stmt = conn.prepare_cached("SELECT hash FROM files WHERE path = ?1")?;
+        let hash: String = stmt.query_row(params![path], |row| row.get(0))?;
+        let Some(text) = live_source(root, &path, &hash) else {
+            report.stale_results_discarded += 1;
+            continue;
+        };
+        let shown = match report.intent {
+            "definition" => last.min(line + MAX_BODY_LINES - 1) - line + 1,
+            _ => 1,
+        };
+        let lines = text.lines().skip(line - 1).take(shown);
+        found.push(Evidence {
+            kind: "definition",
+            enclosing: Some(format!("{kind} {identifier}")),
+            in_test: is_test_path(&path),
+            line,
+            end_line: last,
+            text: lines
+                .map(|line| findex_core::redact_secrets(line).into_owned())
+                .collect::<Vec<_>>()
+                .join("\n"),
+            path,
+            digest: Some(hash),
             relevance_score: 1.0,
             tier: None,
             target: None,

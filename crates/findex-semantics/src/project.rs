@@ -289,7 +289,7 @@ impl Project {
                 for target in targets {
                     if let Some(found) = join(base, &target.replacen('*', rest, 1)).and_then(|p| {
                         self.script_path(required, &p)
-                            .or_else(|| self.from_built(&p))
+                            .or_else(|| self.source_of_built(&p))
                     }) {
                         return Module::File(found);
                     }
@@ -453,11 +453,11 @@ impl Project {
         // A folder's own package.json must not lead back here.
         self.script_file(&direct)
             .or_else(|| self.script_file(&format!("{direct}/index")))
-            .or_else(|| self.from_built(&direct))
+            .or_else(|| self.source_of_built(&direct))
     }
 
     /// `packages/a/dist/esm/x.js` is built from `packages/a/src/x.ts`; the built file is not in the repository.
-    fn from_built(&self, path: &str) -> Option<String> {
+    fn source_of_built(&self, path: &str) -> Option<String> {
         let mut stem = path;
         for end in [
             ".d.ts", ".d.mts", ".d.cts", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".tsx",

@@ -121,6 +121,10 @@ impl Program {
         }
     }
 
+    pub(crate) fn leads_to(&mut self, hits: &[Hit]) -> Vec<At> {
+        self.targets(hits, false).targets
+    }
+
     fn follow(&mut self, hits: &[Hit], called: bool, depth: u32, found: &mut Found) {
         for hit in hits {
             let (file, value, fixed) = match &hit.slot {
@@ -159,7 +163,7 @@ impl Program {
                     // `const { a } = b`, `const a = b.c`: what the member or name leads to.
                     if fixed && depth < 4 && !self.is_py(*file) {
                         let source = self.source_of(*file, var);
-                        if !source.is_empty() && !source.iter().any(|h| self.from_library(h)) {
+                        if !source.is_empty() && !source.iter().any(|h| self.is_from_library(h)) {
                             let before = found.targets.len();
                             self.follow(&source, called, depth + 1, found);
                             if found.targets.len() > before {
@@ -406,7 +410,7 @@ impl Program {
                 }
                 Slot::Def(block) => {
                     let seen = &mut HashSet::new();
-                    self.from_package(block, import.name, Space::Any, seen)
+                    self.of_package(block, import.name, Space::Any, seen)
                 }
                 other => vec![self.plain(other)],
             };

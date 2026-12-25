@@ -497,7 +497,7 @@ impl<'a> Lower<'a> {
                     .push(Export::Local(name));
             }
             if is_default
-                && self.file.exports.get(&default).is_none()
+                && !self.file.exports.contains_key(&default)
                 && self.file.defs.len() > first
             {
                 let at = self.file.defs[first].name_at as usize;
