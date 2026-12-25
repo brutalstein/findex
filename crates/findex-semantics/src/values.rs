@@ -7,7 +7,7 @@ use crate::ir::*;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-impl Program<'_> {
+impl Program {
     pub(crate) fn this_type(&mut self, f: &Rc<File>, file: FileId, mut scope: ScopeId) -> Ty {
         loop {
             let s = &f.scopes[scope as usize];

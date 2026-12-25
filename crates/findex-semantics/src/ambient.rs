@@ -25,7 +25,7 @@ fn is_global(path: &str, text: &str) -> bool {
             .any(|l| l.starts_with("import ") || l.starts_with("export "))
 }
 
-impl Program<'_> {
+impl Program {
     /// Reads the blocks of the project once, before the first script is looked into.
     pub(crate) fn scan_ambient(&mut self) {
         if std::mem::replace(&mut self.ambient.scanned, true) {

@@ -49,9 +49,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut paths = Vec::new();
     walk(&root, &root, &mut paths);
     paths.sort();
-    let tree = Tree { root, paths };
+    let tree = std::rc::Rc::new(Tree { root, paths });
     let start = Instant::now();
-    let mut program = Program::new(&tree);
+    let mut program = Program::new(tree.clone());
     if let (Some(path), Some(line)) = (args.get(3), args.get(4).and_then(|l| l.parse().ok())) {
         println!("{}", program.probe(path, line));
         return Ok(());

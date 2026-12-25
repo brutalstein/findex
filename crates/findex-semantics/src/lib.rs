@@ -12,11 +12,13 @@ mod lower;
 mod members;
 pub mod project;
 mod python;
+pub mod query;
 mod resolve;
 mod typescript;
 mod values;
 
 pub use infer::{At, Program};
+pub use ir::Lang;
 pub use project::Source;
 pub use resolve::{Link, LinkKind, Place, Status};
 

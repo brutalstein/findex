@@ -101,12 +101,14 @@ pub(crate) enum Ask {
 pub(crate) type Seen = HashSet<(FileId, Sym)>;
 pub(crate) type Line = Rc<Vec<(At, Env)>>;
 
-pub struct Program<'s> {
-    pub source: &'s dyn Source,
+pub struct Program {
+    pub source: Rc<dyn Source>,
     pub project: Project,
     pub names: Names,
     pub files: Vec<Rc<File>>,
     by_path: HashMap<String, Option<FileId>>,
+    /// Lowered files of earlier sources, by path, with the version they were read at.
+    kept: HashMap<String, (String, Option<Rc<File>>)>,
     /// Python's library modules by name.
     library: HashMap<String, FileId>,
     pub(crate) builtins: FileId,
@@ -251,8 +253,8 @@ pub(crate) fn collect_params(ty: &Ty, out: &mut Vec<Key>, depth: u32) {
     }
 }
 
-impl<'s> Program<'s> {
-    pub fn new(source: &'s dyn Source) -> Self {
+impl Program {
+    pub fn new(source: Rc<dyn Source>) -> Self {
         let names = Names::default();
         let s = Common {
             default: names.id("default"),
@@ -264,11 +266,12 @@ impl<'s> Program<'s> {
             this: names.id("this"),
         };
         let mut program = Program {
+            project: Project::new(&*source),
             source,
-            project: Project::new(source),
             names,
             files: Vec::new(),
             by_path: HashMap::new(),
+            kept: HashMap::new(),
             library: HashMap::new(),
             builtins: 0,
             script: 0,
@@ -312,20 +315,51 @@ impl<'s> Program<'s> {
         self.files.len().saturating_sub(1) as FileId
     }
 
+    /// A program for a changed project. Files whose version is the same are not read again; every answer is.
+    pub fn renew(mut self, source: Rc<dyn Source>) -> Self {
+        let own = self.library.values().copied().max().unwrap_or(self.builtins) as usize + 1;
+        for (path, id) in std::mem::take(&mut self.by_path) {
+            let file = id.map(|id| self.files[id as usize].clone());
+            if let Some(version) = self.source.version(&path) {
+                self.kept.insert(path, (version, file));
+            }
+        }
+        self.kept
+            .retain(|path, (version, _)| source.version(path).as_ref() == Some(version));
+        self.files.truncate(own);
+        self.project = Project::new(&*source);
+        self.source = source;
+        self.ambient = Default::default();
+        self.forget();
+        self
+    }
+
+    /// Bytes of source held in lowered form.
+    pub fn held(&self) -> usize {
+        let kept = self.kept.values().filter_map(|(_, f)| f.as_ref());
+        self.files.iter().chain(kept).map(|f| f.source.len()).sum()
+    }
+
     /// Reads and lowers a file of the project once.
     pub fn load(&mut self, path: &str) -> Option<FileId> {
         if let Some(found) = self.by_path.get(path) {
             return *found;
         }
-        let made = self.source.read(path).and_then(|text| {
-            if path.ends_with(".py") || path.ends_with(".pyi") {
-                crate::python::lower(&self.names, path, &text, false)
-            } else {
-                crate::typescript::lower(&self.names, path, &text, false)
-            }
-        });
+        let version = self.source.version(path);
+        let known = self.kept.remove(path);
+        let made = match known.filter(|(old, _)| version.as_ref() == Some(old)) {
+            Some((_, file)) => file,
+            None => self.source.read(path).and_then(|text| {
+                let lowered = if path.ends_with(".py") || path.ends_with(".pyi") {
+                    crate::python::lower(&self.names, path, &text, false)
+                } else {
+                    crate::typescript::lower(&self.names, path, &text, false)
+                };
+                lowered.map(Rc::new)
+            }),
+        };
         let id = made.map(|file| {
-            self.files.push(Rc::new(file));
+            self.files.push(file);
             self.files.len() as FileId - 1
         });
         self.by_path.insert(path.to_owned(), id);

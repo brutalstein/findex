@@ -8,6 +8,14 @@ use std::collections::{HashMap, HashSet};
 pub trait Source {
     fn paths(&self) -> Vec<String>;
     fn read(&self, path: &str) -> Option<String>;
+    /// What changes whenever a file does, such as its hash. `None`: not known.
+    fn version(&self, _path: &str) -> Option<String> {
+        None
+    }
+    /// Files that can hold a word, in a fixed order. A source without an index names all.
+    fn containing(&self, _word: &str) -> Vec<String> {
+        self.paths()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

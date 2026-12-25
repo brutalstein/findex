@@ -66,7 +66,7 @@ struct Found {
     value: bool,
 }
 
-impl Program<'_> {
+impl Program {
     pub fn place(&self, at: At) -> Place {
         let file = &self.files[at.0 as usize];
         let def = &file.defs[at.1 as usize];
@@ -320,6 +320,16 @@ impl Program<'_> {
 
     /// Every link of one file. `keep` decides from the written name which places are worth resolving.
     pub fn links(&mut self, path: &str, keep: &dyn Fn(&str) -> bool) -> Vec<Link> {
+        let all = self.resolved(path, keep);
+        all.into_iter().map(|(link, _)| link).collect()
+    }
+
+    /// The same with the declarations themselves.
+    pub(crate) fn resolved(
+        &mut self,
+        path: &str,
+        keep: &dyn Fn(&str) -> bool,
+    ) -> Vec<(Link, Vec<At>)> {
         let Some(file) = self.load(path) else {
             return Vec::new();
         };
@@ -336,14 +346,15 @@ impl Program<'_> {
                 Role::Export => LinkKind::Import,
                 Role::Type => LinkKind::Type,
             };
-            out.push(self.link(
+            let link = self.link(
                 kind,
                 file,
                 site.at,
                 site.name,
                 site.owner.map(|d| (file, d)),
                 &answer,
-            ));
+            );
+            out.push((link, answer.targets));
         }
         for import in &f.imports {
             if !keep(&self.names.text(import.name)) && !keep(&self.names.text(import.local)) {
@@ -365,7 +376,7 @@ impl Program<'_> {
                 other => vec![self.plain(other)],
             };
             let answer = self.targets(&hits, false);
-            out.push(self.link(
+            let link = self.link(
                 LinkKind::Import,
                 file,
                 import.at,
@@ -376,7 +387,8 @@ impl Program<'_> {
                 },
                 None,
                 &answer,
-            ));
+            );
+            out.push((link, answer.targets));
         }
         for id in 0..f.defs.len() as DefId {
             self.class_links((file, id), keep, &mut out);
@@ -385,7 +397,12 @@ impl Program<'_> {
     }
 
     /// Bases of a class, and the methods of theirs that its own replace.
-    fn class_links(&mut self, class: At, keep: &dyn Fn(&str) -> bool, out: &mut Vec<Link>) {
+    fn class_links(
+        &mut self,
+        class: At,
+        keep: &dyn Fn(&str) -> bool,
+        out: &mut Vec<(Link, Vec<At>)>,
+    ) {
         let f = self.file(class.0);
         let def = &f.defs[class.1 as usize];
         if !matches!(def.kind, DefKind::Class | DefKind::Interface) || def.bases.is_empty() {
@@ -402,14 +419,15 @@ impl Program<'_> {
                 _ => Vec::new(),
             };
             let answer = self.targets(&hits, false);
-            out.push(self.link(
+            let link = self.link(
                 LinkKind::Base,
                 class.0,
                 base.at,
                 base.name,
                 Some(class),
                 &answer,
-            ));
+            );
+            out.push((link, answer.targets));
         }
         for member in &def.members {
             let Some(name) = member.name else { continue };
@@ -435,14 +453,15 @@ impl Program<'_> {
                 status: Status::Inferred,
             };
             let at = f.defs[method as usize].name_at;
-            out.push(self.link(
+            let link = self.link(
                 LinkKind::Override,
                 class.0,
                 at,
                 name,
                 Some((class.0, method)),
                 &answer,
-            ));
+            );
+            out.push((link, answer.targets));
         }
     }
 
@@ -464,7 +483,7 @@ impl Program<'_> {
     }
 }
 
-impl Program<'_> {
+impl Program {
     /// For diagnosis: what is known about the names written on a line.
     pub fn probe(&mut self, path: &str, line: u32) -> String {
         let Some(file) = self.load(path) else {

@@ -23,7 +23,7 @@ const NOTHING: Given<'static> = Given {
     skip: None,
 };
 
-impl Program<'_> {
+impl Program {
     pub(crate) fn called_member(&mut self, ty: &Ty, name: Sym) -> Ty {
         let hits = self.find(ty, name);
         if hits.is_empty() {

@@ -1,0 +1,517 @@
+//! Questions about one definition: who calls it, what it calls, what replaces it, and by which calls one function
+//! reaches another. Only files that can name the definition are read.
+
+use crate::infer::*;
+use crate::ir::*;
+use crate::resolve::{Link, LinkKind, Place, Status};
+use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
+
+/// Files one question may read, names a definition may go by, and places that may be resolved for it.
+const MAX_FILES: usize = 400;
+const MAX_NAMES: usize = 24;
+const MAX_PLACES: usize = 6000;
+
+/// How sure a relationship is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum Tier {
+    /// A compiler or language server said so, for this very source.
+    Compiler,
+    /// Follows from imports, scopes and types in the source.
+    Inferred,
+    /// The call is bound to a method that this one replaces: which of them runs is decided at run time.
+    Possible,
+    /// Same name, but what it is bound to could not be found out.
+    Unresolved,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Relation {
+    pub link: Link,
+    pub tier: Tier,
+    /// The definition the call is bound to, where it is not the one asked about.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub through: Option<Place>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Incoming {
+    pub relations: Vec<Relation>,
+    /// Files read, and files that could not be.
+    pub files: usize,
+    pub unread: usize,
+    /// More files, names or places than one question may look at.
+    pub capped: bool,
+    /// Other names it goes by, such as import aliases.
+    pub names: Vec<String>,
+}
+
+/// One step of a chain of calls: `relation.link.from` calls the definition `depth - 1` steps from the target.
+#[derive(Clone, Debug, Serialize)]
+pub struct Step {
+    pub depth: usize,
+    /// Index of the step this one leads to; `None` where it is the definition asked about.
+    pub next: Option<usize>,
+    /// The least sure relationship between here and the target.
+    pub tier: Tier,
+    pub relation: Relation,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Reach {
+    pub steps: Vec<Step>,
+    pub capped: bool,
+    pub unread: usize,
+}
+
+fn last_name(f: &File, mut expr: ExprId) -> Option<Sym> {
+    loop {
+        match f.exprs[expr as usize].kind {
+            Expr::Name(name) | Expr::Member(_, name) => return Some(name),
+            Expr::Cast(_, inner) | Expr::Same(inner) => expr = inner,
+            _ => return None,
+        }
+    }
+}
+
+/// What an import path ends in: `./core/schemas.js` → `schemas`, `./core/index` → `core`.
+fn stem(path: &str) -> &str {
+    let mut parts = path.rsplit(['/', '.']).filter(|p| {
+        !matches!(
+            *p,
+            "" | "js" | "ts" | "tsx" | "jsx" | "mjs" | "cjs" | "mts" | "cts" | "d" | "index"
+        )
+    });
+    parts.next().unwrap_or(path)
+}
+
+impl Program {
+    /// The declaration that stands for all overloads of a function.
+    pub fn whole(&self, at: At) -> At {
+        let def = self.def(at);
+        let function = |d: DefId| {
+            matches!(
+                self.def((at.0, d)).kind,
+                DefKind::Function | DefKind::Method | DefKind::Class
+            )
+        };
+        if !function(at.1) {
+            return at;
+        }
+        let all = def.also.iter().copied().chain([at.1]);
+        let first = all.filter(|d| function(*d)).min();
+        (at.0, first.unwrap_or(at.1))
+    }
+
+    /// `Outer.inner`: the definitions around a definition, then its own name.
+    pub fn qualified(&self, at: At) -> String {
+        let mut parts = Vec::new();
+        let mut here = Some(at.1);
+        while let Some(id) = here {
+            let def = self.def((at.0, id));
+            if let Some(name) = def.name {
+                parts.push(self.names.text(name).to_string());
+            }
+            here = match def.this {
+                This::Def(class) if def.kind == DefKind::Method && class != id => Some(class),
+                _ => def.parent,
+            };
+            if parts.len() > 8 {
+                break;
+            }
+        }
+        parts.reverse();
+        parts.join(".")
+    }
+
+    /// Definitions of a name. `owner` is a class, function or module around it; `path` the file it stands in.
+    pub fn definitions_of(&mut self, name: &str, owner: Option<&str>, path: Option<&str>) -> Vec<At> {
+        let files = match path {
+            Some(path) => vec![path.to_owned()],
+            None => self.source.containing(name),
+        };
+        let mut out: BTreeSet<At> = BTreeSet::new();
+        for path in files.into_iter().take(MAX_FILES) {
+            let Some(file) = self.load(&path) else {
+                continue;
+            };
+            let sym = self.names.id(name);
+            let f = self.file(file);
+            for (id, def) in f.defs.iter().enumerate() {
+                if def.name != Some(sym) || def.kind == DefKind::Signature && def.parent.is_none() {
+                    continue;
+                }
+                let at = (file, id as DefId);
+                let around = self.qualified(at);
+                let inside = around.strip_suffix(name).unwrap_or_default();
+                let fits = owner.is_none_or(|owner| {
+                    inside.split('.').any(|part| part == owner) || stem(&path) == owner
+                });
+                if fits {
+                    out.insert(self.whole(at));
+                }
+            }
+        }
+        out.into_iter().collect()
+    }
+
+    /// The definition whose name is written at a place, or the innermost one around it.
+    pub fn definition_at(&mut self, path: &str, line: u32) -> Option<At> {
+        let file = self.load(path)?;
+        let f = self.file(file);
+        let named = |d: &Def| d.name.is_some() && d.kind != DefKind::Signature;
+        let all = f.defs.iter().enumerate().filter(|(_, d)| named(d));
+        let on_line = all.clone().find(|(_, d)| f.line(d.name_at) == line);
+        let around = all
+            .filter(|(_, d)| f.line(d.start) <= line && line <= f.line(d.end))
+            .min_by_key(|(_, d)| d.end - d.start);
+        on_line
+            .or(around)
+            .map(|(id, _)| self.whole((file, id as DefId)))
+    }
+
+    /// Names under which a definition can be written: its own, and those that imports, exports and constants give it.
+    fn aliases(&mut self, target: At) -> (Vec<Sym>, BTreeSet<String>, bool) {
+        let mut names: Vec<Sym> = Vec::new();
+        let mut files: BTreeSet<String> = BTreeSet::new();
+        let mut capped = false;
+        let mut queue: VecDeque<Sym> = self.def(target).name.into_iter().collect();
+        let own = self.file(target.0);
+        files.insert(own.path.to_string());
+        let mut modules: BTreeSet<String> = BTreeSet::new();
+        if self.def(target).name.is_none() {
+            modules.insert(own.path.to_string());
+        }
+        loop {
+            while let Some(name) = queue.pop_front() {
+                if names.contains(&name) || name == self.s.default {
+                    continue;
+                }
+                if names.len() >= MAX_NAMES {
+                    capped = true;
+                    break;
+                }
+                names.push(name);
+                let found = self.source.containing(&self.text(name));
+                for path in found {
+                    if files.len() >= MAX_FILES && !files.contains(&path) {
+                        capped = true;
+                        break;
+                    }
+                    let Some(file) = self.load(&path) else {
+                        files.insert(path);
+                        continue;
+                    };
+                    let f = self.file(file);
+                    if self.renamed(&f, name, &mut queue) {
+                        modules.insert(path.clone());
+                    }
+                    files.insert(path);
+                }
+            }
+            // `export default f`, `module.exports = f`: whoever imports that file chooses the name.
+            let Some(module) = modules.pop_first() else {
+                break;
+            };
+            let word = stem(&module).to_owned();
+            for path in self.source.containing(&word).into_iter().take(MAX_FILES) {
+                let Some(file) = self.load(&path) else {
+                    continue;
+                };
+                let f = self.file(file);
+                let leads = |m: Sym| stem(&self.text(m)) == word;
+                for import in &f.imports {
+                    if import.name == self.s.default && leads(import.module) {
+                        queue.push_back(import.local);
+                    }
+                }
+                for scope in &f.scopes {
+                    for (name, bindings) in &scope.names {
+                        let whole = |b: &Binding| matches!(b.kind, Bind::Import(m, None, true) if leads(m));
+                        if bindings.iter().any(whole) {
+                            queue.push_back(*name);
+                        }
+                    }
+                }
+                for (name, exports) in &f.exports {
+                    let from = |e: &Export| matches!(e, Export::From(m, n) if *n == self.s.default && leads(*m));
+                    if exports.iter().any(from) {
+                        queue.push_back(*name);
+                    }
+                }
+            }
+        }
+        (names, files, capped)
+    }
+
+    /// Collects the other names a file gives to `name`; `true` when it is what the file exports as a whole.
+    fn renamed(&self, f: &File, name: Sym, queue: &mut VecDeque<Sym>) -> bool {
+        let is = |e: ExprId| last_name(f, e) == Some(name);
+        for import in &f.imports {
+            if import.name == name && import.local != name {
+                queue.push_back(import.local);
+            }
+        }
+        let mut found: BTreeSet<Sym> = BTreeSet::new();
+        for scope in &f.scopes {
+            for (local, bindings) in &scope.names {
+                let same = |b: &Binding| match &b.kind {
+                    Bind::Import(_, Some(n), _) => *n == name,
+                    Bind::Var(var) => match var.path[..] {
+                        [] => var.from == From::Value && var.value.is_some_and(is),
+                        [crate::ir::Step::Key(key)] => key == name,
+                        _ => false,
+                    },
+                    _ => false,
+                };
+                if *local != name && bindings.iter().any(same) {
+                    found.insert(*local);
+                }
+            }
+        }
+        for expr in &f.exprs {
+            if let Expr::Object(props) = &expr.kind {
+                for prop in props {
+                    if let Some(key) = prop.name.filter(|k| *k != name && is(prop.value)) {
+                        found.insert(key);
+                    }
+                }
+            }
+        }
+        for added in f.added.iter().filter(|a| a.name != name && is(a.value)) {
+            found.insert(added.name);
+        }
+        let mut whole = f.export_equals.is_some_and(|e| {
+            is(e) || matches!(f.literal(e), Some(d) if f.defs[d as usize].name == Some(name))
+        });
+        for (as_name, exports) in &f.exports {
+            let same = |e: &Export| match e {
+                Export::Local(n) | Export::From(_, n) => *n == name,
+                Export::Value(value) => {
+                    let own = |d: DefId| f.defs[d as usize].name == Some(name);
+                    is(*value) || f.literal(*value).is_some_and(own)
+                }
+                Export::Namespace(_) => false,
+            };
+            if exports.iter().any(same) {
+                if *as_name == self.s.default {
+                    whole = true;
+                } else if *as_name != name {
+                    found.insert(*as_name);
+                }
+            }
+        }
+        queue.extend(found);
+        whole
+    }
+
+    /// Methods that a method replaces, all the way up.
+    pub fn replaced(&mut self, target: At) -> Vec<At> {
+        let mut out: Vec<At> = Vec::new();
+        let mut queue = vec![target];
+        while let Some(at) = queue.pop() {
+            let def = self.def(at);
+            let (This::Def(class), Some(name)) = (def.this, def.name) else {
+                continue;
+            };
+            if &*self.text(name) == "constructor" || &*self.text(name) == "__init__" {
+                continue;
+            }
+            self.begin();
+            for above in self.overridden((at.0, class), name) {
+                let above = self.whole(above);
+                if above != target && !out.contains(&above) && out.len() < 32 {
+                    out.push(above);
+                    queue.push(above);
+                }
+            }
+        }
+        out
+    }
+
+    /// The same declaration in a stub (`x.pyi`, `x.d.ts`) and in the module beside it.
+    fn twin(&mut self, at: At) -> Option<At> {
+        let path = self.files[at.0 as usize].path.to_string();
+        let other = if let Some(base) = path.strip_suffix(".pyi") {
+            format!("{base}.py")
+        } else if let Some(base) = path.strip_suffix(".py") {
+            format!("{base}.pyi")
+        } else if let Some(base) = path.strip_suffix(".d.ts") {
+            format!("{base}.js")
+        } else {
+            format!("{}.d.ts", path.strip_suffix(".js")?)
+        };
+        if !self.project.has(&other) {
+            return None;
+        }
+        let file = self.load(&other)?;
+        let wanted = self.qualified(at);
+        let count = self.files[file as usize].defs.len() as DefId;
+        let name = self.def(at).name;
+        (0..count)
+            .find(|d| self.def((file, *d)).name == name && self.qualified((file, *d)) == wanted)
+            .map(|d| self.whole((file, d)))
+    }
+
+    /// Everything that calls, names, imports, extends or replaces a definition.
+    pub fn incoming(&mut self, target: At) -> Incoming {
+        let target = self.whole(target);
+        let (names, files, mut capped) = self.aliases(target);
+        let mut targets = vec![target];
+        targets.extend(self.twin(target));
+        let above = self.replaced(target);
+        let own = self.def(target).name;
+        let words: HashSet<String> = names.iter().map(|n| self.text(*n).to_string()).collect();
+        let mut out = Incoming {
+            names: names
+                .iter()
+                .filter(|n| Some(**n) != own)
+                .map(|n| self.text(*n).to_string())
+                .collect(),
+            ..Incoming::default()
+        };
+        let mut places = 0;
+        for path in files {
+            if self.load(&path).is_none() {
+                out.unread += 1;
+                continue;
+            }
+            out.files += 1;
+            if places > MAX_PLACES {
+                capped = true;
+                break;
+            }
+            for (link, to) in self.resolved(&path, &|name| words.contains(name)) {
+                places += 1;
+                let hit = |all: &[At]| to.iter().any(|t| all.contains(&self.whole(*t)));
+                let mut through = None;
+                let tier = if hit(&targets) {
+                    Tier::Inferred
+                } else if link.kind == LinkKind::Call && hit(&above) {
+                    let bound = to.iter().find(|t| above.contains(&self.whole(**t)));
+                    through = bound.map(|t| self.place(*t));
+                    Tier::Possible
+                } else if matches!(link.status, Status::Unresolved | Status::Value)
+                    && matches!(link.kind, LinkKind::Call | LinkKind::Reference)
+                    && own.is_some_and(|n| *self.text(n) == *link.name)
+                {
+                    Tier::Unresolved
+                } else {
+                    continue;
+                };
+                out.relations.push(Relation {
+                    link,
+                    tier,
+                    through,
+                });
+            }
+        }
+        out.capped = capped;
+        out
+    }
+
+    /// The names written inside a definition and what each leads to.
+    pub fn outgoing(&mut self, target: At) -> Vec<Link> {
+        let f = self.file(target.0);
+        let def = &f.defs[target.1 as usize];
+        let mut spans: Vec<(u32, u32)> = vec![(def.start, def.end)];
+        spans.extend(def.also.iter().map(|d| {
+            let other = &f.defs[*d as usize];
+            (other.start, other.end)
+        }));
+        let inside = |line: u32, column: u32| {
+            let at = f.lines[line as usize - 1] + column;
+            spans.iter().any(|(start, end)| *start <= at && at < *end)
+        };
+        let path = f.path.to_string();
+        let links = self.resolved(&path, &|_| true);
+        links
+            .into_iter()
+            .map(|(link, _)| link)
+            .filter(|l| inside(l.line, l.column))
+            .collect()
+    }
+
+    /// Chains of calls that end in `target`, nearest first. With `source`, only until that definition is reached.
+    pub fn reach(&mut self, target: At, source: Option<At>, depth: usize, limit: usize) -> Reach {
+        let target = self.whole(target);
+        let source = source.map(|s| self.whole(s));
+        let mut out = Reach::default();
+        let mut seen: HashSet<At> = HashSet::from([target]);
+        let mut queue: VecDeque<(At, usize, Option<usize>, Tier)> =
+            VecDeque::from([(target, 0, None, Tier::Compiler)]);
+        while let Some((at, steps, next, tier)) = queue.pop_front() {
+            if steps >= depth {
+                continue;
+            }
+            let found = self.incoming(at);
+            out.capped |= found.capped;
+            out.unread += found.unread;
+            // One step per caller: its surest and first call.
+            let mut callers: BTreeMap<Option<At>, Relation> = BTreeMap::new();
+            for relation in found.relations {
+                if relation.link.kind != LinkKind::Call || relation.tier == Tier::Unresolved {
+                    continue;
+                }
+                let from = relation.link.from.as_ref();
+                let from = from.and_then(|p| self.at_place(p));
+                let better = callers.get(&from).is_none_or(|k| relation.tier < k.tier);
+                if better {
+                    callers.insert(from, relation);
+                }
+            }
+            for (from, relation) in callers {
+                if out.steps.len() >= limit {
+                    out.capped = true;
+                    return out;
+                }
+                if from.is_some_and(|f| seen.contains(&f)) {
+                    continue;
+                }
+                let tier = tier.max(relation.tier);
+                out.steps.push(Step {
+                    depth: steps + 1,
+                    next,
+                    tier,
+                    relation,
+                });
+                let index = out.steps.len() - 1;
+                let Some(from) = from else { continue };
+                seen.insert(from);
+                if source == Some(from) {
+                    out.steps = chain(&out.steps, index);
+                    return out;
+                }
+                queue.push_back((from, steps + 1, Some(index), tier));
+            }
+        }
+        if source.is_some() {
+            out.steps.clear();
+        }
+        out
+    }
+
+    fn at_place(&mut self, place: &Place) -> Option<At> {
+        let file = self.load(&place.path)?;
+        let f = &self.files[file as usize];
+        let at = f.lines.get(place.line as usize - 1)? + place.column;
+        let id = f.defs.iter().position(|d| {
+            d.name_at == at && d.name.is_some_and(|n| *self.names.text(n) == *place.name)
+        })?;
+        Some(self.whole((file, id as DefId)))
+    }
+}
+
+/// The steps from one of them to the target, first call first.
+fn chain(steps: &[Step], last: usize) -> Vec<Step> {
+    let mut out = Vec::new();
+    let mut here = Some(last);
+    while let Some(index) = here {
+        let mut step = steps[index].clone();
+        here = step.next;
+        step.next = here.map(|_| out.len() + 1);
+        out.push(step);
+    }
+    out
+}

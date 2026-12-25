@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 const MAX_UNROLLED: usize = 3;
 
-impl Program<'_> {
+impl Program {
     pub(crate) fn node_type(&mut self, file: FileId, node: TypeId) -> Ty {
         self.ask(Ask::Type(file, node), |p| {
             let empty = p.empty.clone();

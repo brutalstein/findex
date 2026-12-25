@@ -5,7 +5,7 @@ use crate::ir::*;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-impl Program<'_> {
+impl Program {
     pub(crate) fn base_types(&mut self, at: At, implements: bool) -> Vec<Ty> {
         let f = self.file(at.0);
         let mut out = Vec::new();
