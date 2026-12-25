@@ -99,12 +99,27 @@ impl Program {
         self.ask(Ask::Expr(file, expr), |p| {
             let ty = p.ask(Ask::Raw(file, expr), |p| p.expr_raw(file, expr));
             let f = p.file(file);
+            if p.without.types && !p.is_named_outright(&f, expr, &ty) {
+                return Ty::Unknown;
+            }
+            if p.without.narrowing {
+                return ty;
+            }
             if f.exprs[expr as usize].path.is_some() {
                 p.narrowed(&f, file, expr, ty)
             } else {
                 ty
             }
         })
+    }
+
+    fn is_named_outright(&self, f: &File, expr: ExprId, ty: &Ty) -> bool {
+        match f.exprs[expr as usize].kind {
+            Expr::This | Expr::Super => true,
+            Expr::Name(name) if matches!(&*self.text(name), "self" | "cls") => true,
+            Expr::Name(_) | Expr::Member(..) => matches!(ty, Ty::Class(..) | Ty::Module(_)),
+            _ => false,
+        }
     }
 
     // ------------------------------------------------------------ conditions

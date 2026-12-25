@@ -1,8 +1,11 @@
 //! Writes every link of a project as JSON, in the shape `validation/harness/relations_bench.py` grades.
 //! Usage: links <project> <out.json> [only paths with this text]; LINKS_TRACE=1 names each file as it starts
+//!        LINKS_WITHOUT=types|library|narrowing|resolver|choice leaves that part out: `resolver` links a name to every definition
+//!        of that name, `choice` only where there is just one
 //!        links <project> - <path> <line>: what is known about the names on one line
 
-use findex_semantics::{supported, LinkKind, Program, Source};
+use findex_semantics::{supported, LinkKind, Place, Program, Source, Without};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -51,7 +54,26 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     paths.sort();
     let tree = std::rc::Rc::new(Tree { root, paths });
     let start = Instant::now();
-    let mut program = Program::new(tree.clone());
+    let left_out = std::env::var("LINKS_WITHOUT").unwrap_or_default();
+    let without = Without {
+        types: left_out == "types",
+        library: left_out == "library",
+        narrowing: left_out == "narrowing",
+    };
+    let mut program = Program::reduced(tree.clone(), without);
+    let mut namesakes: HashMap<String, Vec<Place>> = HashMap::new();
+    let by_name = left_out == "resolver" || left_out == "choice";
+    if by_name {
+        for path in tree.paths.iter().filter(|p| supported(p)) {
+            for at in program.definitions_in(path) {
+                let place = program.place(at);
+                namesakes.entry(place.name.clone()).or_default().push(place);
+            }
+        }
+        if left_out == "choice" {
+            namesakes.retain(|_, all| all.len() == 1);
+        }
+    }
     if let (Some(path), Some(line)) = (args.get(3), args.get(4).and_then(|l| l.parse().ok())) {
         println!("{}", program.probe(path, line));
         return Ok(());
@@ -83,7 +105,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 LinkKind::Import => "import",
             };
             let from = link.from.as_ref().map_or(0, |f| f.line);
-            for to in &link.to {
+            let same = namesakes.get(&link.name).map_or(&[][..], |all| all);
+            for to in if by_name { same } else { &link.to[..] } {
                 links.push(serde_json::json!([
                     kind,
                     link.path,

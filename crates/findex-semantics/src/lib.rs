@@ -17,7 +17,7 @@ mod resolve;
 mod typescript;
 mod values;
 
-pub use infer::{At, Program};
+pub use infer::{At, Program, Without};
 pub use ir::Lang;
 pub use project::Source;
 pub use resolve::{Link, LinkKind, Place, Status};

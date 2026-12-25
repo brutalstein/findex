@@ -101,7 +101,19 @@ pub(crate) enum Ask {
 pub(crate) type Seen = HashSet<(FileId, Sym)>;
 pub(crate) type Line = Rc<Vec<(At, Env)>>;
 
+/// Parts of the analysis left out, to measure what each is worth. The product never does.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Without {
+    /// Only imports, scopes, `this` and classes named outright; nothing that needs the type of a value.
+    pub types: bool,
+    /// The declarations of the languages' own libraries.
+    pub library: bool,
+    /// Conditions such as `instanceof` and `isinstance`.
+    pub narrowing: bool,
+}
+
 pub struct Program {
+    pub(crate) without: Without,
     pub source: Rc<dyn Source>,
     pub project: Project,
     pub names: Names,
@@ -255,6 +267,10 @@ pub(crate) fn collect_params(ty: &Ty, out: &mut Vec<Key>, depth: u32) {
 
 impl Program {
     pub fn new(source: Rc<dyn Source>) -> Self {
+        Self::reduced(source, Without::default())
+    }
+
+    pub fn reduced(source: Rc<dyn Source>, without: Without) -> Self {
         let names = Names::default();
         let s = Common {
             default: names.id("default"),
@@ -273,6 +289,7 @@ impl Program {
             by_path: HashMap::new(),
             kept: HashMap::new(),
             library: HashMap::new(),
+            without,
             builtins: 0,
             script: 0,
             memo: HashMap::new(),
@@ -286,13 +303,19 @@ impl Program {
             ambient: Default::default(),
             s,
         };
-        program.script =
-            program.add_library("<library>/script.d.ts", include_str!("library/script.d.ts"));
+        let text = |all: &'static str| if without.library { "" } else { all };
+        program.script = program.add_library(
+            "<library>/script.d.ts",
+            text(include_str!("library/script.d.ts")),
+        );
         program.builtins = program.add_library(
             "<library>/builtins.pyi",
-            include_str!("library/builtins.pyi"),
+            text(include_str!("library/builtins.pyi")),
         );
-        for part in include_str!("library/modules.pyi").split("#: ").skip(1) {
+        for part in text(include_str!("library/modules.pyi"))
+            .split("#: ")
+            .skip(1)
+        {
             let (head, body) = part.split_once('\n').unwrap_or((part, ""));
             let first = head.split_whitespace().next().unwrap_or("module");
             let id = program.add_library(&format!("<library>/{first}.pyi"), body);
