@@ -77,6 +77,25 @@ must be imported again after deletion.
   compiler's DLLs cannot hide a missing runtime dependency.
 - `ANTHROPIC_API_KEY` may affect official Claude Code authentication; `findex doctor` warns without logging its value.
 
+## Repositories from GitHub
+
+| Command | What it does |
+| --- | --- |
+| `findex look <address or owner/name>` | Saves the newest commit, indexes it and prints its map. A saved copy is shown without the network |
+| `findex look <owner/name> "<question or report>"` | Answers from the saved copy, like `findex context` |
+| `findex look` | Lists saved repositories |
+| `findex look --update <owner/name>` | Fetches the newest commit and indexes the changes |
+| `findex look --remove <owner/name>` | Deletes the copy, its map and its index |
+
+An address may end in `/tree/<branch>`. A saved repository keeps one branch. Git must be installed; private repositories work if your Git
+can already read them. Copies are in `%LOCALAPPDATA%\Findex\repos`, one commit deep, without submodules or LFS files. Update and
+remove refuse if the copy has changes, commits or stashes of yours. Over MCP, `findex_context`, `findex_rank`, `findex_search`,
+`findex_find_symbol`, `findex_symbols` and `findex_overview` take `repo: "owner/name"` once something is saved. A repository with file names Windows
+cannot hold (such as `aux.c`) cannot be checked out, and Git's message says so.
+
+In the map, "uses" means a file imports or names something only one other file defines. Names with several
+definitions are left out, so a missing link proves nothing.
+
 ## Modules
 
 | Crate | Responsibility |

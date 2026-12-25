@@ -69,6 +69,19 @@ The right half is closer to real use. People type "session cookies". Agents type
 cookies. I need to modify it, so list the most relevant files first." All those extra words are in your code too, and they
 drag a search off course. Findex works out which part is the question and ignores the rest.
 
+### Pasting in a whole bug report
+
+This is the harder test, and closer to the work. I took 237 real issue reports from 32 projects Findex had never been tuned
+on, went back to the code as it was before each fix, and pasted the report in. Does it name a file the fix changed?
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/reports-dark.png">
+  <img src="docs/assets/reports-light.png" width="100%" alt="237 bug reports. First file is one the fix changed: Findex with the local model 54.4%, Findex 53.6%, Findex before this update 44.3%, Semble 38.4%. One of the first five is: 85.2%, 83.5%, 66.2%, 63.7%.">
+</picture>
+
+So about half the time the first file is right, and five times out of six the right one is in the first five. Findex shows them as
+suspects. It does not claim to know the cause.
+
 ### Where the lead is real, and where it isn't
 
 A few points can be luck. Each line below shows the range the true difference probably sits in. A filled dot means the
@@ -76,11 +89,11 @@ whole range is on one side of zero. A hollow dot means I can't rule out a tie.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/margins-dark.png">
-  <img src="docs/assets/margins-light.png" width="100%" alt="Difference from Semble in percentage points, with the model and without. Agent-worded questions +12.7 and +9.2, both clear of zero. Published questions +6.4, clear of zero, and +2.6, not clear. Commit messages +5.5 and +7.3, not clear. GitHub issues +3.3 and −2.5, not clear.">
+  <img src="docs/assets/margins-light.png" width="100%" alt="Difference from Semble in percentage points, with the model and without. Full bug reports +16.0 and +15.2, both clear of zero. Agent-worded questions +12.7 and +9.2, both clear of zero. Published questions +6.4, clear of zero, and +2.6, not clear. Commit messages +5.5 and +7.3, not clear. Issue titles alone +3.3 and −2.5, not clear.">
 </picture>
 
-So Findex is ahead on this benchmark, and further ahead when an agent is asking. On real commit messages and GitHub issues
-the two are too close to call.
+So Findex is ahead on this benchmark, further ahead when an agent is asking, and furthest on full bug reports. When all it gets is a
+commit message or the title of an issue, the two are too close to call.
 
 ### Speed
 
@@ -112,7 +125,7 @@ I wrote those questions myself, so give this one less weight than the others.
   questions and saved nothing on concept questions or code changes. In small bug-fixing trials the results went both ways.
 
 Every raw result is in the repository, including the bad ones:
-[this round](validation/results/20261225-round2/NOTE.md), [name lookups](validation/results/20261027-performance-comparison/NOTE.md),
+[questions](validation/results/20261225-round2/NOTE.md), [bug reports](validation/results/20261225-issue-reports/NOTE.md), [name lookups](validation/results/20261027-performance-comparison/NOTE.md),
 [everything else](docs/EVIDENCE.md).
 
 ## What you can ask
@@ -137,6 +150,28 @@ It understands definitions in Rust, Python, JavaScript, TypeScript, C, C++, Go, 
 text. The [reference](docs/reference.md) covers the remaining commands, including importing compiler data for exact
 symbol lookups.
 
+## Somebody else's repository
+
+Say you want to contribute to n8n and have never opened it:
+
+```powershell
+findex look https://github.com/n8n-io/n8n
+```
+
+Findex fetches the newest commit with your own Git, indexes it, and prints a map: what the project is, where to start, which
+parts lean on which, the files everything else is built on, and which file uses which definition. It stays on your computer
+until you say otherwise, so the next question is quick and needs no network:
+
+```powershell
+findex look n8n-io/n8n "who calls returnJsonArray"
+```
+
+Your agent can ask about it too. Every search tool takes a `repo` once something is saved. n8n has almost 40,000 files, which
+makes it a slow case: about three minutes the first time, and 600 MB of index. Small projects take seconds. When you're done,
+`findex look --remove n8n-io/n8n` deletes the copy, the map and the index, unless you have edited files in there.
+
+The links come from names and imports. They are good for finding your way, but they are not a compiler's call graph.
+
 ## The optional model
 
 Findex works without any model. To get the result in the top bar of the charts, add a 17.6 MB table of word meanings.
@@ -149,8 +184,8 @@ hashes and ignores them if they don't match.
 
 ## What happens to your code
 
-It stays on your disk. Findex has no server, no account and no telemetry, and it never downloads anything. Your agent is
-a different matter: whatever Findex shows it can go to its provider, just like any file it opens.
+It stays on your disk. Findex has no server, no account and no telemetry. The one command that goes online is `findex look`,
+and it only downloads. Your agent is a different matter: whatever Findex shows it can go to its provider, just like any file it opens.
 
 Files matched by `.gitignore`, `.env` files and common key files are left out. The key check only looks at file names, so it is not a secret scanner. OneDrive files that only exist in the cloud
 are skipped, not downloaded. Delete a file and its text is wiped from the index too. `findex forget` removes the whole thing.

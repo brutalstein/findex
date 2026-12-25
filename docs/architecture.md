@@ -101,7 +101,19 @@ someone, never drops anything written as code, and falls back to the full text w
 file is indexed, keyed by file hash and format revision. Scoring reads those rows instead of the text; a missing
 or outdated row is recomputed. Shown lines never come from a summary: they are read from the live file and hash-checked.
 
-The ranker is a linear model over 20 signals: text and definition-name relevance,
+`report.rs` reads a pasted issue report (about 80 words, or 40 over several lines) as a document. It separates title,
+prose, code blocks, names and places: stack frames, file paths, module paths and links with line numbers. `suspects()`
+in `context.rs` then ranks files with their own fitted weights and shows up to ten files and five regions, the last
+one the likeliest test. Regions are at most 80 lines and shrink with the budget. The kind of line is `match` or
+`definition`, never a verdict: ranking says where to look, not what is wrong.
+
+`map.rs` writes the map behind `findex look`. A link means one file names something exactly one other file of that
+language family defines outside any class. For JavaScript, TypeScript and Python the import must lead to that file or
+its package; elsewhere a one-word name counts only where it is imported, and a lower-case one only where it is called.
+Copies live in `%LOCALAPPDATA%/Findex/repos/<owner>/<name>` (`findex-core/src/library.rs`), indexes where all others do.
+
+The ranker is a linear model over 22 signals, two of them for reports only (`pointed_at`, the share of the report's
+places that lead to a file, and `title`): text and definition-name relevance,
 term coverage, file and directory names, the best passages, defined names, and test,
 vendored or auxiliary paths. Two are learned per question from the eight best files of a
 first pass: definitions those files use, and their directories. They reorder candidates and

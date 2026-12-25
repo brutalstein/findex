@@ -459,7 +459,7 @@ where
                     "inputSchema": {
                         "type":"object",
                         "properties":{
-                            "task":{"type":"string","minLength":1,"maxLength":MAX_TASK_BYTES,"description":"The question or task, e.g. who calls `poll_proceed`, or where is the redirect auth header stripped. Put code names in backticks."},
+                            "task":{"type":"string","minLength":1,"maxLength":MAX_TASK_BYTES,"description":"The question or task, e.g. who calls `poll_proceed`, or where is the redirect auth header stripped. Put code names in backticks. For a bug, paste the whole report with its title and stack trace instead of a summary: it is read as a report and returns likely files and regions, which are suspects, not a confirmed cause."},
                             "budget_tokens":{"type":"integer","minimum":200,"maximum":8000,"default":2000},
                             "format":{"type":"string","enum":["text","json"],"default":"text","description":"text: compact one-line-per-site agent output; json: structured evidence with path, line span, evidence kind, relevance score, source digest and completeness status."}
                         },

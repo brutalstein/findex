@@ -24,6 +24,8 @@ gh attestation verify findex-windows-x64.zip --repo brutalstein/findex
 ## Local-first boundaries
 
 - Indexing and searching happen locally; no Findex network service is started.
+- `findex look <owner/name>` is the only command that reaches the network, and only when you type it. It runs your installed Git against `github.com` over HTTPS (other protocols, hooks, file-system monitors, credential prompts, submodules and LFS downloads are off). Git may use credentials you have stored for GitHub, as it does for any clone. Nothing in the copy is built or run. Its text is as untrusted as any other source.
+- MCP calls can read a repository saved this way through `repo`, but can never fetch, update or delete one.
 - The Claude Code CLI is the original executable; Findex does not collect access tokens or proxy model requests.
 - File excerpts returned to Claude are still supplied to an external AI service under the user's existing Claude Code settings and policies. Local indexing is not a promise that these excerpts stay on-device.
 - The optional embedding model is read from `findex-model/` next to the executable, only if its size and BLAKE3 digest match the pinned release. Findex never downloads it.

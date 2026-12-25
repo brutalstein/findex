@@ -5,7 +5,7 @@
 
 use findex_core::{library_dir, saved_repositories, storage_dir, Repository};
 use std::ffi::OsStr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -46,9 +46,10 @@ pub fn run(args: &[String]) -> Result<()> {
                 return present(&repository);
             }
             let task = question.join(" ");
-            let report = findex_index::context(&repository.directory()?, &task, 2000)?;
+            let root = root(&repository)?;
+            let report = findex_index::context(&root, &task, 2000)?;
             print!("{}", report.render());
-            println!("paths are inside {}", shown(&repository.directory()?));
+            println!("paths are inside {}", shown(&root));
             Ok(())
         }
     }
@@ -59,6 +60,11 @@ fn parse(name: &str) -> Result<(Repository, Option<String>)> {
         format!("not a GitHub repository: {name} (use owner/name or https://github.com/owner/name)")
             .into()
     })
+}
+
+/// The copy as every other command names it: an index belongs to one spelling of a path.
+fn root(repository: &Repository) -> Result<PathBuf> {
+    Ok(findex_core::project_root(&repository.directory()?)?)
 }
 
 /// A path as people write it, without the `\\?\` of a canonical Windows path.
@@ -200,7 +206,7 @@ fn update(repository: &Repository) -> Result<()> {
 
 /// Index the copy and write its map.
 fn prepare(repository: &Repository) -> Result<()> {
-    let directory = findex_core::project_root(&repository.directory()?)?;
+    let directory = root(repository)?;
     eprintln!("Indexing");
     let stats = findex_index::synchronize(&directory)?;
     findex_index::embed(&directory)?;
@@ -255,7 +261,7 @@ fn remove(repository: &Repository) -> Result<()> {
         return Err(format!("{repository} is not saved").into());
     }
     refuse_if_edited(repository)?;
-    let index = storage_dir(&findex_core::project_root(&directory)?)?;
+    let index = storage_dir(&root(repository)?)?;
     // A running Findex holds the index open: then the move fails before anything is lost.
     let doomed = index.with_extension("removed");
     discard(&doomed)?;

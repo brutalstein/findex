@@ -5,6 +5,15 @@ Living summary of what Findex has demonstrated, as of **2026-12-25**
 `validation/results/` or a campaign record; campaign records themselves are
 historical and are not rewritten. Machine: native Windows 11, NVMe.
 
+## Whole issue reports — 2026-12-25
+
+237 reports from 32 repositories never used for fitting (SWE-Explore, split frozen by hash, scored once). A file the fix changed
+comes first in 53.6% without the model and 54.4% with it; 44.3% before this change, Semble 0.9.2 38.4%. Against Semble +15.2 points
+[+8.3, +22.4], against the previous Findex +9.3 [+3.1, +16.2]. Among the first five: 83.5%, 66.2%, 63.7%.
+Precision of the shown lines fell from 0.312 to 0.266. Short questions rank exactly as before (3,753 answers).
+Not shown: that an agent fixes more, or that the model helps here (+0.8 points, within chance).
+[Protocol, rejected ideas and limits](../validation/results/20261225-issue-reports/NOTE.md).
+
 ## Agent wording, learned signals and speed — 2026-12-25
 
 Same 42 repositories, scored a second time after a ranker change. NDCG@10 on the published questions: 0.897 with
