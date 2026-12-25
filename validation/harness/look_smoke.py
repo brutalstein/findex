@@ -81,7 +81,16 @@ def main() -> int:
         (copy / "mine.txt").unlink()
         checks["one copy has one index"] = indexes() == 1
         checks["updates"] = look("--update", SMALL)[0] == 0
+        checks["the list shows version and size"] = "master" in look()[1] and " MB " in look()[1]
         checks["removes copy, map and index"] = look("--remove", SMALL)[0] == 0 and not copy.exists() and indexes() == 0
+        commit = "7a9234c182b19070f8707468c572b5a0e6e704d4"  # v0.14.0
+        for ref in ("v0.14.0", commit):
+            code, text, _ = look(SMALL, "--ref", ref)
+            checks[f"saves {ref[:7]}"] = code == 0 and f"version `{ref}`" in text
+            checks[f"{ref[:7]} is not updated"] = look("--update", SMALL)[0] != 0
+            checks[f"{ref[:7]} answers"] = "src/lib.rs" in look(SMALL, "--ref", ref, "border style", offline=True)[1]
+            checks[f"{ref[:7]} is removed"] = look("--remove", SMALL)[0] == 0 and indexes() == 0
+        checks["an unknown ref leaves nothing"] = look(SMALL, "--ref", "no-such-ref")[0] != 0 and not copy.exists()
         for name in args.also:
             code, text, seconds = look(name)
             again = look(name, offline=True)[2]

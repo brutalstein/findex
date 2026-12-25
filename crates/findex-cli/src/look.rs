@@ -12,12 +12,23 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>
 
 pub const USAGE: &str =
     "usage: findex look <github-address | owner/name> [question or issue text...]
+       findex look <repository> --ref <branch | tag | full commit id>
        findex look                       list the saved repositories
        findex look --update <owner/name> fetch the newest commit
        findex look --remove <owner/name> delete the copy, its map and its index";
 
+/// Free space asked for before a download. GitHub does not say how large a checkout will be;
+/// n8n, a large one, needs about 1 GB with its index.
+const ROOM: u64 = 3 << 30;
+
 pub fn run(args: &[String]) -> Result<()> {
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
+    // Only right after the name: later words belong to the question.
+    let mut wanted = None;
+    if args.get(1) == Some(&"--ref") {
+        wanted = Some(args.get(2).ok_or(USAGE)?.to_string());
+        args.drain(1..3);
+    }
     match args.as_slice() {
         [] | ["--list"] => list(),
         ["--update", name] => {
@@ -30,14 +41,21 @@ pub fn run(args: &[String]) -> Result<()> {
         [flag, ..] if flag.starts_with('-') => Err(USAGE.into()),
         [name, question @ ..] => {
             let (repository, branch) = parse(name)?;
+            let wanted = wanted.or(branch);
+            if wanted
+                .as_deref()
+                .is_some_and(|w| w.is_empty() || w.starts_with('-'))
+            {
+                return Err(USAGE.into());
+            }
             if !repository.is_saved() {
-                fetch(&repository, branch.as_deref())?;
+                fetch(&repository, wanted.as_deref())?;
                 prepare(&repository)?;
-            } else if let Some(branch) = branch {
-                let current = git(&repository.directory()?, &["branch", "--show-current"])?;
-                if current != branch {
+            } else if let Some(wanted) = wanted {
+                let current = version(&repository.directory()?)?;
+                if current != wanted {
                     return Err(format!(
-                        "{repository} is saved at branch {current}; run `findex look --remove {repository}` first"
+                        "{repository} is saved at {current}; run `findex look --remove {repository}` first"
                     )
                     .into());
                 }
@@ -119,28 +137,90 @@ fn git<S: AsRef<OsStr>>(directory: &Path, args: &[S]) -> Result<String> {
     checked(command(directory).args(args).output())
 }
 
-fn fetch(repository: &Repository, branch: Option<&str>) -> Result<()> {
+/// The branch a copy follows, or the tag or commit it is fixed at.
+fn version(directory: &Path) -> Result<String> {
+    let branch = git(directory, &["branch", "--show-current"])?;
+    if branch.is_empty() {
+        return git(directory, &["config", "--get", FIXED]);
+    }
+    Ok(branch)
+}
+
+/// Where a copy without a branch keeps the tag or commit it was asked for.
+const FIXED: &str = "findex.ref";
+
+/// Download one commit into `partial`: a branch, a tag, or the default branch.
+fn download(address: &str, wanted: Option<&str>, library: &Path, partial: &Path) -> Result<()> {
+    const CONFIG: [&str; 2] = ["core.autocrlf=false", "core.longpaths=true"];
+    let commit = wanted.filter(|w| w.len() == 40 && w.chars().all(|c| c.is_ascii_hexdigit()));
+    if let Some(commit) = commit {
+        // `git clone` takes names only.
+        checked(
+            command(library)
+                .args(["init", "--quiet"])
+                .arg(partial)
+                .output(),
+        )?;
+        for (key, value) in CONFIG.iter().filter_map(|pair| pair.split_once('=')) {
+            git(partial, &["config", key, value])?;
+        }
+        git(partial, &["remote", "add", "origin", address])?;
+        git(
+            partial,
+            &[
+                "fetch",
+                "--quiet",
+                "--depth",
+                "1",
+                "--no-tags",
+                "origin",
+                commit,
+            ],
+        )?;
+        git(partial, &["checkout", "--quiet", "--detach", "FETCH_HEAD"])?;
+    } else {
+        let mut clone = command(library);
+        clone.args(["clone", "--quiet", "--depth", "1", "--no-tags"]);
+        for pair in CONFIG {
+            clone.args(["--config", pair]);
+        }
+        if let Some(name) = wanted {
+            clone.args(["--branch", name]);
+        }
+        checked(clone.arg("--").arg(address).arg(partial).output())?;
+    }
+    if git(partial, &["branch", "--show-current"])?.is_empty() {
+        git(partial, &["config", FIXED, wanted.unwrap_or("HEAD")])?;
+        // Marks the commit as downloaded, so that only later ones count as local work.
+        git(
+            partial,
+            &["update-ref", "refs/remotes/origin/fixed", "HEAD"],
+        )?;
+    }
+    Ok(())
+}
+
+fn fetch(repository: &Repository, wanted: Option<&str>) -> Result<()> {
     let library = library_dir()?;
     let target = repository.directory()?;
     let owner = target.parent().ok_or("no library directory")?;
     std::fs::create_dir_all(owner)?;
+    let free = fs4::available_space(&library)?;
+    if free < ROOM {
+        return Err(format!(
+            "only {} MB free on the disk that holds {}; `findex look` wants {} MB",
+            free >> 20,
+            shown(&library),
+            ROOM >> 20
+        )
+        .into());
+    }
     // Moved into place when whole, so an interrupted download is never taken for a copy.
     let partial = library.join(format!("~{}", std::process::id()));
     discard(&partial)?;
     eprintln!("Fetching {} (newest commit only)", repository.address());
-    let mut clone = command(&library);
-    clone.args(["clone", "--quiet", "--depth", "1", "--no-tags"]);
-    clone.args([
-        "--config",
-        "core.autocrlf=false",
-        "--config",
-        "core.longpaths=true",
-    ]);
-    if let Some(branch) = branch {
-        clone.args(["--branch", branch]);
-    }
-    clone.arg("--").arg(repository.address()).arg(&partial);
-    let done = checked(clone.output()).and_then(|_| Ok(std::fs::rename(&partial, &target)?));
+    let done = download(&repository.address(), wanted, &library, &partial)
+        .and_then(|()| Ok(std::fs::rename(&partial, &target)?));
     if done.is_err() {
         discard(&partial)?;
     }
@@ -176,7 +256,14 @@ fn refuse_if_edited(repository: &Repository) -> Result<()> {
     let changes = git(&directory, &["status", "--porcelain"])?;
     let local = git(
         &directory,
-        &["log", "--oneline", "--branches", "--not", "--remotes"],
+        &[
+            "log",
+            "--oneline",
+            "HEAD",
+            "--branches",
+            "--not",
+            "--remotes",
+        ],
     )?;
     let stashed = git(&directory, &["stash", "list"])?;
     if changes.is_empty() && local.is_empty() && stashed.is_empty() {
@@ -195,6 +282,10 @@ fn update(repository: &Repository) -> Result<()> {
     }
     refuse_if_edited(repository)?;
     let directory = repository.directory()?;
+    if git(&directory, &["branch", "--show-current"])?.is_empty() {
+        let fixed = version(&directory)?;
+        return Err(format!("{repository} is fixed at {fixed}; there is nothing to update").into());
+    }
     eprintln!("Updating {repository}");
     git(
         &directory,
@@ -214,9 +305,9 @@ fn prepare(repository: &Repository) -> Result<()> {
         eprintln!("No file in this repository could be indexed");
     }
     let commit = git(&directory, &["log", "-1", "--format=%h of %cs"])?;
-    let branch = git(&directory, &["branch", "--show-current"])?;
+    let version = version(&directory)?;
     let about = format!(
-        "Source: https://github.com/{repository}, branch `{branch}`, commit {commit}. Copy: `{}`.",
+        "Source: https://github.com/{repository}, version `{version}`, commit {commit}. Copy: `{}`.",
         shown(&directory)
     );
     let map = findex_index::project_map(&directory, &repository.to_string(), &about)?;
@@ -241,6 +332,18 @@ fn present(repository: &Repository) -> Result<()> {
     Ok(())
 }
 
+/// Bytes in the files below a directory; links are not followed.
+fn size(directory: &Path) -> u64 {
+    let entries = std::fs::read_dir(directory).into_iter().flatten().flatten();
+    entries
+        .map(|entry| match entry.metadata() {
+            Ok(found) if found.is_dir() => size(&entry.path()),
+            Ok(found) if found.is_file() => found.len(),
+            _ => 0,
+        })
+        .sum()
+}
+
 fn list() -> Result<()> {
     let saved = saved_repositories()?;
     if saved.is_empty() {
@@ -250,7 +353,13 @@ fn list() -> Result<()> {
         let directory = repository.directory()?;
         let commit = git(&directory, &["log", "-1", "--format=%h of %cs"]);
         let commit = commit.unwrap_or_else(|_| "unreadable copy".into());
-        println!("{repository}  {commit}  {}", shown(&directory));
+        let version = version(&directory).unwrap_or_default();
+        let index = storage_dir(&root(&repository)?)?;
+        let megabytes = (size(&directory) + size(&index)) >> 20;
+        println!(
+            "{repository}  {version}  {commit}  {megabytes} MB  {}",
+            shown(&directory)
+        );
     }
     Ok(())
 }

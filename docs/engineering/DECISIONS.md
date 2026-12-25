@@ -238,6 +238,9 @@ the largest gains there, but the coding agent already is that model, and Findex 
 to it. MCP tools read saved copies through `repo` but cannot fetch, update or remove one, so text inside a repository cannot make an
 agent download another. Update and removal refuse when the copy holds local work.
 
+**Free space:** A download starts only with 3 GB free, read through `fs4` 1.1.0 because the workspace forbids unsafe code. The size of a
+repository is not known beforehand, so this is a floor, not a promise.
+
 **Rejected:** The GitHub API or a built-in HTTP client (tokens, rate limits, a new dependency); a second index format for the map
 (the existing index answers questions); automatic refresh (surprising traffic). **Links:** by unique name, and for
 JavaScript, TypeScript and Python only where the import leads to the defining file. The first version counted any mention

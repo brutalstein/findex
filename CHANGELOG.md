@@ -20,7 +20,7 @@ First release candidate. No earlier version was published.
 
 ### `findex look` (2026-12-25)
 - `findex look https://github.com/owner/name` keeps a GitHub repository on this computer, indexed, with a map of its parts,
-  central files and most used definitions. Later calls need no network. `--update` and `--remove` do what they say, and
+  central files and most used definitions. Later calls need no network. `--ref` picks a branch, tag or commit. `--update` and `--remove` do what they say, and
   refuse when you have edited the copy.
 - MCP tools take `repo: "owner/name"` for a saved repository. The property only appears once something is saved.
 - This is the only command that uses the network. It runs your own Git over HTTPS and nothing from the repository.
