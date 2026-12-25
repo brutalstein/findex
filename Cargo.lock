@@ -206,6 +206,7 @@ dependencies = [
 name = "findex-mcp"
 version = "0.2.0"
 dependencies = [
+ "findex-core",
  "findex-index",
  "findex-relations",
  "findex-syntax",

@@ -5,6 +5,10 @@
 #![deny(clippy::expect_used)]
 #![warn(clippy::all)]
 
+mod library;
+
+pub use library::{library_dir, saved_repositories, Repository};
+
 use std::env;
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -56,8 +60,8 @@ pub fn normalized_relative_key(relative: &Path) -> io::Result<String> {
     Ok(key)
 }
 
-/// Per-user local index directory; explicitly avoid putting Findex data in source trees.
-pub fn storage_dir(project: &Path) -> io::Result<PathBuf> {
+/// Everything Findex keeps for this user.
+fn cache_dir() -> io::Result<PathBuf> {
     let base = if cfg!(windows) {
         env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
@@ -72,8 +76,13 @@ pub fn storage_dir(project: &Path) -> io::Result<PathBuf> {
                 io::Error::new(io::ErrorKind::NotFound, "XDG_CACHE_HOME or HOME is not set")
             })?
     };
+    Ok(base.join("Findex"))
+}
+
+/// Per-user local index directory; explicitly avoid putting Findex data in source trees.
+pub fn storage_dir(project: &Path) -> io::Result<PathBuf> {
     let digest = blake3::hash(project.to_string_lossy().as_bytes()).to_hex();
-    Ok(base.join("Findex").join("indexes").join(digest.as_str()))
+    Ok(cache_dir()?.join("indexes").join(digest.as_str()))
 }
 
 /// Static scan-pruned components. Shared by the directory scanner and native
