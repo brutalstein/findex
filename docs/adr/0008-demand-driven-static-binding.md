@@ -46,7 +46,7 @@ between questions. Running out gives `unresolved` or a `truncated` answer, never
 | Running a language server | A mandatory process and installed packages; excluded by the project's boundaries |
 | Copying Codegraph's resolver (MIT) | It would only tie with it, and it stops where types are needed |
 | Repowise's resolver | AGPL-3.0 |
-| Tables of stored edges | Schema, size and staleness for no gain: a new answer takes 1.4 to 3.5 ms at the median (the slowest in a hundred up to 1.1 s) |
+| Tables of stored edges | They would answer faster (0.2 ms in Codegraph), at the price of a schema, size and staleness. Without them a new answer takes 1.4 to 3.5 ms at the median (the slowest in a hundred up to 1.1 s) |
 | Reading `package.json` files that Git ignores | Breaks the promise that ignored files are left out. A `workspace:` entry elsewhere names the folder instead |
 | Resolved links in the project map | It needs the whole project resolved. Its "used by" files already agree with the compiler in 96.2% of 2,260 cases |
 | Trying a question again when its budget runs out | No gain: it runs out at the same place. Answering its parts first does help |
