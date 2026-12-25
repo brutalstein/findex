@@ -195,3 +195,14 @@ Evidence: `validation/results/20261225-semantic-relations/NOTE.md`. Accuracy and
 - [ ] Functions whose `.d.ts` declares them as constants; types from workspace packages that are not built.
 - [ ] Slowest new questions below 100 ms (up to 1.1 s measured).
 - [ ] Accuracy and speed measured on Windows.
+
+## Suspect functions milestone (2026-12-25)
+
+Evidence: `validation/results/20261225-function-localization/NOTE.md`. Accuracy and speed were measured on Linux; Windows CI ran the tests.
+
+- [x] A pasted report gets an ordered list of functions with reasons, relations and open questions, from the command line and over MCP.
+- [x] Ahead of SweRankEmbed-Small on held-out reports, without a language model.
+- [ ] Hit@1 ≥ 60%, hit@5 ≥ 85%, recall@20 ≥ 90% on held-out reports (47.9%, 73.2%, 73.3%).
+- [ ] Level with SweRankEmbed-Small on SWE-bench Lite (behind its published numbers).
+- [ ] Relations that improve the order on held-out reports, or an order without them.
+- [ ] Accuracy and speed measured on Windows.

@@ -281,3 +281,19 @@ edges. Rows state how they are known; a name match alone is never called a calle
 **Reverse if:** questions over whole projects become common, or the slow tail shows up in real sessions.
 
 **Evidence:** `validation/results/20261225-semantic-relations/NOTE.md`
+
+## FX-DEC-20261225-007 — Functions compete for a bug report, not only files
+
+**Context:** Reports got ranked files; a changed function came first in 16.5% of 261 held-out reports.
+
+**Decision:** Order the functions of the likeliest files by a small fitted model over explainable signals, compiled into the program. `findex locate` lists them;
+`findex_context` spends at most 15% of an answer to a report on them.
+
+**Rejected:** a neural ranker, a language model, static embeddings, call-graph weights set by hand. Reasons in `docs/adr/0009-learned-order-of-suspect-functions.md`.
+
+**Trade-off:** answers to reports take longer (median 9 to 25 ms, slowest up to 1.5 s) and show fewer needed lines at small budgets. The relations did not improve the
+held-out order.
+
+**Reverse if:** a build without relations also wins on `holdout2`: then drop them from the order and keep them as evidence for the listed functions only.
+
+**Evidence:** `validation/results/20261225-function-localization/NOTE.md`

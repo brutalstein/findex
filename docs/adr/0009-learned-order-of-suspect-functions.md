@@ -35,6 +35,7 @@ spends at most 15% of its budget on it (at 25%, the excerpts of 167 development 
 
 ## Consequences
 
-- Relations are worth little for the order: about +0.8 points of recall@10 in cross-validation. They stay because the list also shows them as evidence.
+- Relations are worth little for the order: about +0.8 points of recall@10 in cross-validation. On the held-out reports they did not improve it
+  (hit@1 2.3 points lower than without them). They stay because the list also shows them as evidence.
 - Languages without static analysis get the order from the function's own signals; the models saw only Python, JavaScript and TypeScript.
 - An answer to a report takes longer than before, because files are resolved for it.
