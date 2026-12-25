@@ -82,7 +82,7 @@ experiment (`validation/golden/explore_fresh.json`). Scored once. With the model
 | 4,000 | 0.504 / 0.266 / 0.160 | 0.258 / 0.084 / 0.035 | 0.287 / 0.097 / 0.049 | 0.730 / 0.434 / 0.274 | 0.520 / 0.521 / 0.318 |
 
 F1 at 2,000 tokens, against before: fresh +0.139 [+0.111, +0.166], test +0.119 [+0.096, +0.145]; against Semble +0.147 [+0.112, +0.183] and +0.143
-[+0.123, +0.168]. On the test set at 500 tokens recall and F1 are not separable from Semble's. Without the model the numbers are 0.00 to 0.03 lower.
+[+0.123, +0.168]. On the test set at 500 tokens recall and F1 are not separable from Semble's. Without the model the numbers are 0.00 to 0.04 lower.
 Every metric, view and interval is in the summary files.
 
 ### What a trivial rule achieves
@@ -184,7 +184,7 @@ something was left out, and asking with a larger budget shows more.
 
 ## Windows
 
-This environment cannot run Windows programs. `CI / Windows Native` run 51720279258 on commit 9c48d04: format, Clippy, all tests, release build and the offline
+This environment cannot run Windows programs. `CI / Windows Native` run 51720279258 on commit 9c48d04, which holds all of the Rust code: format, Clippy, all tests, release build and the offline
 harnesses pass on `windows-latest`; tests and I/O harnesses pass on Windows Server 2022; tests pass on Rust 1.89; the dependency audit passes. **Not measured on Windows:** both
 benchmarks, latency and memory. On Linux one test fails before and after this change (`file_inspection_obeys_ignore_admission_and_detects_stale_edits` expects a Windows path).
 
