@@ -34,8 +34,8 @@ def run(command: list, tree: Path, state: Path, text: str = "") -> tuple[float, 
     return took, int(peak.read_text()) / 1024, done.stdout
 
 
-def served(exe: str, tree: Path, state: Path, reports: list[str]) -> list[tuple[float, int]]:
-    """Milliseconds and used tokens of each answer over MCP."""
+def served(exe: str, tree: Path, state: Path, reports: list[str]) -> list[float]:
+    """Milliseconds of each answer over MCP."""
     env = {"PATH": os.environ["PATH"], "XDG_CACHE_HOME": str(state), "LOCALAPPDATA": str(state), "HOME": str(state)}
     server = subprocess.Popen([exe, "mcp"], cwd=tree, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     out = []
@@ -46,7 +46,8 @@ def served(exe: str, tree: Path, state: Path, reports: list[str]) -> list[tuple[
         server.stdin.flush()
         line = server.stdout.readline()
         took = 1000 * (time.perf_counter() - started)
-        out.append((took, json.loads(json.loads(line)["result"]["content"][0]["text"])["used_tokens"]))
+        assert not json.loads(line)["result"]["isError"], line[:300]
+        out.append(took)
     server.stdin.close()
     server.wait(timeout=20)
     return out
@@ -80,13 +81,13 @@ def main() -> int:
             subprocess.run([exe, "index"], cwd=tree, env=env, check=True, capture_output=True)
             add("index", ("ms", 1000 * (time.perf_counter() - started)))
             add("index", ("MB on disk", sum(p.stat().st_size for p in state.rglob("*") if p.is_file()) / 1e6))
-            took, peak, _ = run([exe, "context", "--budget", "2000", "--json", report], tree, state)
-            add("context, cold", ("ms", took), ("peak MiB", peak))
+            took, peak, said = run([exe, "context", "--budget", "2000", "--json", report], tree, state)
+            add("context, cold", ("ms", took), ("peak MiB", peak), ("tokens", json.loads(said)["used_tokens"]))
             if name == "new":
                 took, peak, _ = run([exe, "locate", "-"], tree, state, report)
                 add("locate, cold", ("ms", took), ("peak MiB", peak))
             answers = served(exe, tree, state, ["The settings page shows an error after an update. " * 9, report])
-            add("context, warm", ("ms", answers[1][0]), ("tokens", answers[1][1]))
+            add("context, warm", ("ms", answers[1]))
             shutil.rmtree(state, ignore_errors=True)
     out = {}
     for name, got in found.items():

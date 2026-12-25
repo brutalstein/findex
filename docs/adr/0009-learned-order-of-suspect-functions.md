@@ -19,7 +19,7 @@ changed function often shares no word with the report. Tests do not compete.
 4. **The final order** is a linear model plus 250 trees of eight leaves, compiled into the program as tables (`function_weights.rs`).
 
 `locate.rs` checks each file's hash, words the reasons and adds relations among the listed functions and what stayed open. `findex locate` prints the list, `findex_context`
-spends at most a quarter of its budget on it. The score orders; it is not a probability.
+spends at most 15% of its budget on it (at 25%, the excerpts of 167 development reports lost a tenth of their files at 500 tokens). The score orders; it is not a probability.
 
 **Fitting** (`validation/harness/fit_functions.py`): 3,893 reports of 923 repositories, cross-validated by repository. Refit after changing a signal.
 

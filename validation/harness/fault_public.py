@@ -8,7 +8,8 @@ Splits: `lite` (SWE-bench Lite) and `loc` (Loc-Bench V1) with the labels of LocA
 `poly-typescript` (SWE-PolyBench) with its `modified_nodes`, which SpIDER uses. A snapshot is fetched, indexed, asked and deleted again.
 
 Functions are compared by the benchmarks' own names, `path:Class.method`. Acc@k is SWERank's: every labelled function among the first k (the first k all labelled
-when there are more than k), `C.__init__` counts as `C`, and the issues listed in its evaluator can be left out with --left-out. `accuracy@20`
+when there are more than k), `C.__init__` counts as `C`, and --left-out skips the
+issues its evaluator lists (its published Loc-Bench numbers fit all 560, so not there). `accuracy@20`
 is SpIDER's, without that allowance. SpIDER drops labels outside its own candidate pool; here every labelled function counts.
 """
 from __future__ import annotations
@@ -60,7 +61,7 @@ def one(job: tuple) -> str:
 
 def labels(row: dict, split: str) -> set[str]:
     if not split.startswith("poly-"):
-        return set(row["official"])
+        return {name.removesuffix(".__init__") for name in row["official"]}
     out = set()
     for node in row["official"]:
         path, *steps = node.split("->")
@@ -75,7 +76,8 @@ def grade(ranked: list, wanted: set, split: str) -> dict:
     names = [f"{path}:{name}" for path, name, *_ in ranked]
     if not split.startswith("poly-"):
         names = [n.removesuffix(".__init__") for n in names]
-    hits = [int(n in wanted) for n in names]
+    # A getter and its setter, or two versions of a function, have one name.
+    hits = [int(n in wanted) for n in dict.fromkeys(names)]
     out = {f"hit@{k}": float(any(hits[:k])) for k in (1, 5, 10, 20)}
     out |= {f"acc@{k}": float(sum(hits[:k]) == min(k, len(wanted))) for k in (5, 10, 20)}
     out |= {f"recall@{k}": sum(hits[:k]) / len(wanted) for k in (5, 10, 20)}

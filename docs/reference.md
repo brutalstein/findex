@@ -235,7 +235,7 @@ findex locate --limit 20 --json - < report.txt
 
 Lists up to 100 functions, likeliest first (10 unless `--limit` says otherwise), each with its file, lines, class, what in the report points to it, how it uses other listed
 functions, and what stayed open. Paste the whole report with title and stack trace; `-` reads it from standard input, up to 1 MiB. `findex_context`
-starts its answer to a pasted report with the same list, in at most a quarter of the budget.
+starts its answer to a pasted report with the same list, in at most 15% of the budget.
 
 These are places to look first, not proven causes. `score` orders them and is not a probability. Relations come from static analysis and exist for Python, JavaScript and
 TypeScript, the languages the order was fitted on. Tests, ignored files and new functions a fix would add are not listed.

@@ -2336,7 +2336,7 @@ const MAX_SUSPECTS: usize = 10;
 
 /// Functions listed for a report, and the share of the budget the list may take.
 const MAX_FUNCTIONS: usize = 10;
-const SHARE_OF_FUNCTIONS: usize = 25;
+const SHARE_OF_FUNCTIONS: usize = 15;
 
 /// The files that compete for the lines of an answer to a report, with their signals.
 pub(crate) fn contenders(ranking: &ranker::Ranking) -> Vec<(&ranker::Ranked, FileSignals)> {
@@ -2632,17 +2632,24 @@ impl ContextReport {
     #[must_use]
     pub fn render(&self) -> String {
         let mut out = render_header(self);
-        if !self.ranked.is_empty() {
-            out.push_str(&format!(
-                "ranked files, most likely first: {}\n",
-                self.ranked.join(", ")
-            ));
-        }
         if !self.suspects.is_empty() {
             out.push_str("suspect functions, likeliest first:\n");
             for (index, suspect) in self.suspects.iter().enumerate() {
                 out.push_str(&suspect.line(index + 1, true));
             }
+        }
+        // A file that a suspect already names is not named twice.
+        let named = |path: &String| self.suspects.iter().any(|s| s.path == *path);
+        let others = self.ranked.iter().filter(|path| !named(path));
+        let others: Vec<&str> = others.map(String::as_str).collect();
+        if !others.is_empty() {
+            let which = if self.suspects.is_empty() {
+                "ranked"
+            } else {
+                "other ranked"
+            };
+            let others = others.join(", ");
+            out.push_str(&format!("{which} files, most likely first: {others}\n"));
         }
         for evidence in &self.evidence {
             out.push_str(&render_evidence(evidence));

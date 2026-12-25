@@ -326,7 +326,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pasted_report_lists_functions_within_a_quarter_of_the_budget() {
+    fn a_pasted_report_lists_functions_and_keeps_most_of_the_budget_for_lines() {
         let root = project();
         let database = root.path().join("index.sqlite3");
         let sync = synchronize_into(root.path(), &database).expect("index");
@@ -346,6 +346,15 @@ mod tests {
             "{text}"
         );
         assert!(report.used_tokens <= 1200);
+        let list: usize = report.suspects.iter().map(|s| s.line(1, true).len()).sum();
+        let lines: usize = report.evidence.iter().map(|e| e.text.len()).sum();
+        assert!(
+            !report.evidence.is_empty() && list < 1200 * 4 * 15 / 100 + 100,
+            "{text}"
+        );
+        assert!(lines > 0);
+        // A suspect's file is not listed a second time.
+        assert!(!text.contains("other ranked files, most likely first: app/store.py"));
         let question = context_in_db(
             root.path(),
             &database,
