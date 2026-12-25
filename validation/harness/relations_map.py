@@ -18,7 +18,7 @@ from relations_bench import Truth, clean_tree, key, named_targets, repositories 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--home", type=Path, required=True)
-    parser.add_argument("--split", choices=("dev", "holdout"), default="dev")
+    parser.add_argument("--split", choices=("dev", "holdout", "holdout2"), default="dev")
     parser.add_argument("--findex", type=Path, required=True)
     parser.add_argument("--map", type=Path, required=True)
     args = parser.parse_args()

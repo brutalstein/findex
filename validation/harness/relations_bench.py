@@ -525,7 +525,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("run", "score"))
     parser.add_argument("--home", type=Path, required=True)
-    parser.add_argument("--split", choices=("dev", "holdout"), default="dev")
+    parser.add_argument("--split", choices=("dev", "holdout", "holdout2"), default="dev")
     parser.add_argument("--tool", action="append", required=True, help="NAME=PATH for run, NAME for score; codegraph, repowise, cbm or findex (examples/links), product and before (findex mcp), with any -suffix")
     parser.add_argument("--only", action="append", default=[])
     parser.add_argument("--workers", type=int, default=4)

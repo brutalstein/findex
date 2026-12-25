@@ -14,8 +14,9 @@ same code, so only the relationships differ:
   unions     a name that may be any of several definitions has to be linked to one of them; a link to any is right.
   impact     files holding something that uses the changed file within two steps, by calls, references, types and bases.
 
-  shipped    with --shipped EXE, `findex_impact` itself is asked about the same files, two steps deep. It lists at most 32
-             files: precision covers every answer, recall only those it does not call truncated.
+  shipped    with --shipped EXE the tools themselves are asked the same questions, so their own walk is graded too:
+             `findex_trace` callers of depth 3 and paths, rows it calls inferred; `findex_impact` two steps deep, which lists
+             at most 32 files, so its recall is that of the answers it does not call truncated.
 
 Usage: python relations_chains.py --home DIR --split dev|holdout --tool NAME [...] [--out FILE]
 """
@@ -206,8 +207,26 @@ def grade(job: tuple) -> dict:
         shutil.rmtree(state, ignore_errors=True)
         state.mkdir(parents=True)
         answers, _ = ask(shipped, clean_tree(home, name), state, lambda _: [("findex_impact", {"path": f, "depth": 2, "limit": 32}) for f in changed])
+        ask_trace = lambda one: ("findex_trace", {"limit": 5000, "format": "json", **one})
+        named = lambda node: f"{node[0]}:{node[1]}"
+        reachable = [(a, b) for a, b in pairs if a[1]]
+        shutil.rmtree(state)
+        state.mkdir(parents=True)
+        traced, _ = ask(shipped, clean_tree(home, name), state, lambda _: [
+            *(ask_trace({"symbol": named(end), "relationship": "callers", "depth": 3}) for end in ends),
+            *(ask_trace({"symbol": named(end), "relationship": "path", "from": named(start), "depth": 4}) for start, end in reachable)])
         shutil.rmtree(state)
         count = Counter()
+        for end, answer in zip(ends, traced):
+            got = {nodes.node(row["path"], row["from"]["line"] if row.get("from") else 0) for row in answer.get("rows", ()) if row["tier"] in ("inferred", "compiler")} - {end}
+            want = set(reach(calls, {end}, 3)) - {end}
+            count["callers_hit"] += len(want & got)
+            count["callers_good"] += len(got & set(reach(all_calls, {end}, 3)))
+            count["callers_want"] += len(want)
+            count["callers_got"] += len(got)
+        for answer in traced[len(ends):]:
+            count["paths"] += 1
+            count["path_found"] += bool(answer.get("rows"))
         for file, answer in zip(changed, answers):
             start = {n for n in (*all_uses, *of_file[file]) if n[0] == file}
             want, may = ({n[0] for n in reach(graph, of, 2)} - {file} for graph, of in ((uses, of_file[file]), (all_uses, start)))
@@ -240,7 +259,7 @@ def f1(p: float | None, r: float | None) -> float:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--home", type=Path, required=True)
-    parser.add_argument("--split", choices=("dev", "holdout"), default="dev")
+    parser.add_argument("--split", choices=("dev", "holdout", "holdout2"), default="dev")
     parser.add_argument("--tool", action="append", required=True)
     parser.add_argument("--against")
     parser.add_argument("--shipped", type=Path, help="a findex executable to ask `findex_impact`")
@@ -266,6 +285,9 @@ def main() -> int:
                     total.update(row["shipped_impact"])
             got = {"precision": total["good"] / max(total["got"], 1), "recall_of_whole_answers": total["hit"] / max(total["want"], 1), "whole": total["whole"], "asked": total["asked"]}
             summary[f"{language} shipped findex_impact"] = got
+            chained = {"callers_precision": total["callers_good"] / max(total["callers_got"], 1), "callers_recall": total["callers_hit"] / max(total["callers_want"], 1), "path_found": total["path_found"] / max(total["paths"], 1)}
+            summary[f"{language} shipped findex_trace"] = chained
+            print(f"{language:12}shipped findex_trace  callers <=3 {show(chained['callers_precision'], chained['callers_recall'])}   path found {show(chained['path_found'])}")
             print(f"{language:12}shipped findex_impact {show(got['precision'], got['recall_of_whole_answers'])}   {got['whole']} of {got['asked']} answers whole")
     against = {}
     if args.against:

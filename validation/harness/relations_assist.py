@@ -137,7 +137,7 @@ def build(job: tuple) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--home", type=Path, required=True)
-    parser.add_argument("--split", choices=("dev", "holdout"), default="dev")
+    parser.add_argument("--split", choices=("dev", "holdout", "holdout2"), default="dev")
     parser.add_argument("--ty", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--repo", action="append")

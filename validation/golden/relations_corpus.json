@@ -56,5 +56,23 @@
    "sqlalchemy/alembic": "adf1e1f9a95e56b63b71b38bbf3234167368c20c"
   }
  },
- "unreachable": []
+ "unreachable": [],
+ "holdout2": {
+  "typescript": {
+   "sindresorhus/execa": "6f856d55bd3ea8b3f240a7fc4502d2ac50697eec",
+   "pmndrs/valtio": "1ba9a31cf99a4f1677e53ccbbe55927d31838297",
+   "ReactiveX/rxjs": "aa809af2ec0a51475253c9be17aeb42e1206215e",
+   "cacjs/cac": "16499bfe8f05dfd5329c746df16f259aba3bdbbb",
+   "knex/knex": "e25d54bcb707714a17f5a5744eba5c4246bb4d1d",
+   "isaacs/node-lru-cache": "189e9686eee140799bcaa57e67126c34535468a6"
+  },
+  "python": {
+   "mahmoud/boltons": "d31d821d56c8f7756af9c30a864077f2e5855321",
+   "encode/uvicorn": "2a9369d442e16d565f51f70d3520dfd7cfcbc87b",
+   "celery/kombu": "93f1a752d7d50ea26e850473edd560479a3fdfb9",
+   "pallets/flask": "49943b5a94413a530761350f04e896f76e8d620e",
+   "pyinvoke/invoke": "6a71e680c535ba6520e935c497099fbca011d03c",
+   "wntrblm/nox": "b3689f1eb44a10b092bb97edf1ff3c0096d7fd7d"
+  }
+ }
 }

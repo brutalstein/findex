@@ -4,7 +4,8 @@
 HOLDOUT usable ones per language are held out, the next DEVELOP are for development, together with the public repositories
 that competing tools develop on (those can never be held out, since a competitor was tuned on them).
 `fetch` clones the pinned commits and installs their dependencies without running any script of theirs.
-Usage: python relations_corpus.py freeze | fetch --split dev|holdout --home DIR
+`extend` holds out the next SECOND names of the same ranking: a second unseen set, for changes made after the first was opened.
+Usage: python relations_corpus.py freeze | extend | fetch --split dev|holdout|holdout2 --home DIR
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ import subprocess
 import sys
 
 FILE = Path(__file__).resolve().parent.parent / "golden" / "relations_corpus.json"
-HOLDOUT, DEVELOP = 10, 6
+HOLDOUT, DEVELOP, SECOND = 10, 6, 6
 # Development or test repositories of codegraph (bench/corpus.toml) and Repowise (repos.toml, BENCHMARKS_METHODS.md).
 RIVALS = {"typescript": ["sindresorhus/ky", "mobxjs/mobx", "pmndrs/zustand", "honojs/hono", "colinhacks/zod", "TypeStrong/typedoc"],
           "python": ["pallets/click", "encode/httpx", "pallets/werkzeug", "python-attrs/attrs", "fastapi/typer", "sqlalchemy/alembic"]}
@@ -69,6 +70,18 @@ def freeze() -> None:
     if FILE.exists():
         raise SystemExit("the corpus is frozen")
     FILE.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def extend() -> None:
+    corpus = json.loads(FILE.read_text(encoding="utf-8"))
+    if "holdout2" in corpus:
+        raise SystemExit("the second held-out set is frozen")
+    corpus["holdout2"] = {}
+    for language, names in CANDIDATES.items():
+        used = {*corpus["holdout"][language], *corpus["dev"][language]}
+        rest = [(n, head(n)) for n in sorted(names, key=digest) if n not in used][:SECOND + 4]
+        corpus["holdout2"][language] = dict([(n, h) for n, h in rest if h][:SECOND])
+    FILE.write_text(json.dumps(corpus, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
 def place(home: Path, name: str) -> Path:
@@ -157,10 +170,10 @@ def fetch(split: str, home: Path, only: list[str]) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("freeze", "fetch"))
-    parser.add_argument("--split", choices=("dev", "holdout"), default="dev")
+    parser.add_argument("command", choices=("freeze", "extend", "fetch"))
+    parser.add_argument("--split", choices=("dev", "holdout", "holdout2"), default="dev")
     parser.add_argument("--home", type=Path)
     parser.add_argument("only", nargs="*")
     options = parser.parse_args()
-    freeze() if options.command == "freeze" else fetch(options.split, options.home, options.only)
+    freeze() if options.command == "freeze" else extend() if options.command == "extend" else fetch(options.split, options.home, options.only)
     sys.exit(0)
