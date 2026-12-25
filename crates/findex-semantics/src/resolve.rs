@@ -95,45 +95,7 @@ impl Program<'_> {
     /// Declarations behind a set of hits. A constant that holds a function stands for it; a parameter never does.
     fn targets(&mut self, hits: &[Hit], called: bool) -> Answer {
         let mut found = Found::default();
-        for hit in hits {
-            let (file, value, fixed) = match &hit.slot {
-                Slot::Def(at) => {
-                    self.add_target(*at, &mut found);
-                    continue;
-                }
-                Slot::Outside | Slot::Type(Ty::Outside) => {
-                    found.outside = true;
-                    continue;
-                }
-                Slot::Module(file) | Slot::Var(file, ..) if self.is_lib(*file) => {
-                    found.outside = true;
-                    continue;
-                }
-                Slot::Type(Ty::Unknown) => continue,
-                Slot::Var(file, var, _) => {
-                    let whole = var.path.is_empty() && var.from == From::Value;
-                    let fixed = var.from == From::Value
-                        && (var.constant || self.is_py(*file) && hits.len() == 1);
-                    (*file, var.value.filter(|_| whole), fixed)
-                }
-                Slot::Value(file, value) => (*file, Some(*value), true),
-                _ => {
-                    found.value = true;
-                    continue;
-                }
-            };
-            if let Some(def) = value.and_then(|v| self.files[file as usize].literal(v)) {
-                self.add_target((file, def), &mut found);
-                continue;
-            }
-            match self.hit_type(hit) {
-                Ty::Func(at, _) | Ty::Class(at, _) if fixed && self.stands_for(at, called) => {
-                    self.add_target(at, &mut found);
-                }
-                Ty::Outside => found.outside = true,
-                _ => found.value = true,
-            }
-        }
+        self.follow(hits, called, 0, &mut found);
         found.targets.truncate(8);
         let status = if !found.targets.is_empty() {
             Status::Inferred
@@ -147,6 +109,84 @@ impl Program<'_> {
         Answer {
             targets: found.targets,
             status,
+        }
+    }
+
+    fn follow(&mut self, hits: &[Hit], called: bool, depth: u32, found: &mut Found) {
+        for hit in hits {
+            let (file, value, fixed) = match &hit.slot {
+                Slot::Def(at) => {
+                    self.add_target(*at, found);
+                    continue;
+                }
+                Slot::Outside | Slot::Type(Ty::Outside) => {
+                    found.outside = true;
+                    continue;
+                }
+                Slot::Module(file) | Slot::Var(file, ..) if self.is_lib(*file) => {
+                    found.outside = true;
+                    continue;
+                }
+                Slot::Type(Ty::Unknown) => continue,
+                Slot::Var(file, var, _) => {
+                    let whole = var.path.is_empty() && var.from == From::Value;
+                    // A variable that is assigned more than once stands for itself.
+                    if !var.constant && hits.len() > 1 && !self.is_py(*file) {
+                        found.value = true;
+                        continue;
+                    }
+                    let fixed = if self.is_py(*file) {
+                        let f = self.file(*file);
+                        let alias = |v| !matches!(f.exprs[v as usize].kind, Expr::Call(..));
+                        whole && hits.len() == 1 && var.ty.is_none() && var.value.is_some_and(alias)
+                    } else {
+                        var.from == From::Value && var.constant
+                    };
+                    // `const { a } = b`, `const a = b.c`: what the member or name leads to.
+                    if fixed && depth < 4 && !self.is_py(*file) {
+                        let source = self.source_of(*file, var);
+                        if !source.is_empty() && !source.iter().any(|h| self.from_library(h)) {
+                            let before = found.targets.len();
+                            self.follow(&source, called, depth + 1, found);
+                            if found.targets.len() > before {
+                                continue;
+                            }
+                        }
+                    }
+                    (*file, var.value.filter(|_| whole), fixed)
+                }
+                Slot::Value(file, value) => (*file, Some(*value), true),
+                _ => {
+                    found.value = true;
+                    continue;
+                }
+            };
+            if let Some(def) = value.and_then(|v| self.files[file as usize].literal(v)) {
+                self.add_target((file, def), found);
+                continue;
+            }
+            match self.hit_type(hit) {
+                Ty::Func(at, _) | Ty::Class(at, _) if fixed && self.stands_for(at, called) => {
+                    self.add_target(at, found);
+                }
+                Ty::Outside => found.outside = true,
+                _ => found.value = true,
+            }
+        }
+    }
+
+    /// The declarations a constant takes its value from, when it only names them.
+    fn source_of(&mut self, file: FileId, var: &Var) -> Vec<Hit> {
+        let Some(value) = var.value else {
+            return Vec::new();
+        };
+        match var.path[..] {
+            [] => self.expr_hits(file, value),
+            [Step::Key(name)] => {
+                let ty = self.expr_type(file, value);
+                self.find(&ty, name)
+            }
+            _ => Vec::new(),
         }
     }
 
@@ -210,10 +250,24 @@ impl Program<'_> {
                 status,
             };
         }
-        self.targets(
-            &hits,
-            matches!(site.role, Role::Call | Role::New | Role::Decorator),
-        )
+        let called = matches!(site.role, Role::Call | Role::New | Role::Decorator);
+        let mut answer = self.targets(&hits, called);
+        if let (true, What::Expr(expr)) = (answer.targets.is_empty() && !called, site.what) {
+            // `const A = …; type A = …`: one name for both.
+            let f = self.file(file);
+            let e = &f.exprs[expr as usize];
+            if let (Expr::Name(name), Lang::Ts) = (&e.kind, f.lang) {
+                let both = self.named(file, e.scope, *name, Space::Any, e.at, &mut HashSet::new());
+                let types: Vec<Hit> = both
+                    .into_iter()
+                    .filter(|h| matches!(h.slot, Slot::Def(_)))
+                    .collect();
+                if !types.is_empty() {
+                    answer = self.targets(&types, false);
+                }
+            }
+        }
+        answer
     }
 
     fn link(
@@ -254,6 +308,7 @@ impl Program<'_> {
             let kind = match site.role {
                 Role::Call | Role::New | Role::Decorator => LinkKind::Call,
                 Role::Value | Role::Jsx => LinkKind::Reference,
+                Role::Export => LinkKind::Import,
                 Role::Type => LinkKind::Type,
             };
             out.push(self.link(
@@ -285,7 +340,11 @@ impl Program<'_> {
                 LinkKind::Import,
                 file,
                 import.at,
-                import.name,
+                if import.name == self.s.default {
+                    import.local
+                } else {
+                    import.name
+                },
                 None,
                 &answer,
             ));
@@ -413,7 +472,7 @@ impl Program<'_> {
         out
     }
 
-    fn show(&self, ty: &Ty, depth: u32) -> String {
+    pub(crate) fn show(&self, ty: &Ty, depth: u32) -> String {
         if depth > 3 {
             return "…".to_owned();
         }

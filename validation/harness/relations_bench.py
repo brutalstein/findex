@@ -331,7 +331,8 @@ def grade(job: tuple) -> dict:
                 every[(link[1], link[2])].append(link)
         for file, answers in truth.files.items():
             for site in answers["sites"]:
-                right = [t for t in site.get("targets", ()) if t[3] in NAMED]
+                # A variable whose value may change is not a reference to the function it happened to be given.
+                right = [t for t in (site["direct"] if "callable" in site else site["targets"]) if t[3] in NAMED]
                 if right:
                     count["refs"] += 1
                     hit = any(same(l, t, truth) for l in every[(file, site["line"])] for t in right)

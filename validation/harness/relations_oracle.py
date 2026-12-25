@@ -170,7 +170,7 @@ def main() -> None:
             if got["status"] != "internal" or got["targets"][0] in via:
                 break
             at = got["targets"][0]
-            via.append(at)
+            via += got["targets"]
         if via:
             site["via"], site["fixed"] = via, fixed
 

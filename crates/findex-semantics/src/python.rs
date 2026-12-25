@@ -26,6 +26,9 @@ fn leaves(node: Node) -> bool {
     }
 }
 
+/// Version that decides `sys.version_info` conditions.
+const PYTHON: (u32, u32) = (3, 13);
+
 impl<'a> Lower<'a> {
     fn py_block(&mut self, node: Node) {
         let from = self.scope;
@@ -65,6 +68,60 @@ impl<'a> Lower<'a> {
             self.py_statement(node);
         }
         self.scope = outer;
+    }
+
+    /// Conditions with one answer on every current Python: `sys.version_info >= (3, 11)`, `TYPE_CHECKING`.
+    fn known(&self, test: Node) -> Option<bool> {
+        match test.kind() {
+            "identifier" | "attribute" => {
+                let name = self.text(test);
+                (name == "TYPE_CHECKING" || name.ends_with(".TYPE_CHECKING")).then_some(true)
+            }
+            "parenthesized_expression" => self.known(test.named_child(0)?),
+            "not_operator" => Some(!self.known(test.child_by_field_name("argument")?)?),
+            "boolean_operator" => {
+                let left = self.known(test.child_by_field_name("left")?);
+                let right = self.known(test.child_by_field_name("right")?);
+                let any = has_token(test, "or");
+                if left == Some(any) || right == Some(any) {
+                    Some(any)
+                } else {
+                    left.and(right)
+                }
+            }
+            "comparison_operator" => {
+                let left = self.text(test.named_child(0)?);
+                if left != "sys.version_info" && left != "version_info" {
+                    return None;
+                }
+                let right = test.named_child(1).filter(|r| r.kind() == "tuple")?;
+                let part = |i| self.text(right.named_child(i)?).parse::<u32>().ok();
+                let wanted = (part(0)?, part(1).unwrap_or(0));
+                if has_token(test, ">=") || has_token(test, ">") {
+                    Some(PYTHON >= wanted)
+                } else if has_token(test, "<") || has_token(test, "<=") {
+                    Some(PYTHON < wanted)
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// Drops the names that a branch which never runs would bind.
+    fn forget(&mut self, branch: Node) {
+        let gone = branch.start_byte() as u32..branch.end_byte() as u32;
+        let scope = self.function_scope() as usize;
+        self.file.scopes[scope].names.retain(|_, bindings| {
+            bindings.retain(|b| !gone.contains(&b.at));
+            !bindings.is_empty()
+        });
+        if let (ScopeKind::Class, Some(class)) =
+            (self.file.scopes[scope].kind, self.file.scopes[scope].owner)
+        {
+            self.d(class).members.retain(|m| !gone.contains(&m.at));
+        }
     }
 
     fn py_statement(&mut self, node: Node) {
@@ -216,8 +273,12 @@ impl<'a> Lower<'a> {
                 if let Some(test) = test {
                     self.py(test);
                 }
+                let holds = test.and_then(|t| self.known(t));
                 if let Some(body) = node.child_by_field_name("consequence") {
                     self.py_branch(body, test.map(|t| (t, true)));
+                    if holds == Some(false) {
+                        self.forget(body);
+                    }
                 }
                 let mut cursor = node.walk();
                 let others: Vec<Node> = node
@@ -242,6 +303,9 @@ impl<'a> Lower<'a> {
                         self.py_branch(body, own.map(|t| (t, true)));
                     }
                     self.scope = outer;
+                    if holds == Some(true) {
+                        self.forget(other);
+                    }
                 }
             }
             "while_statement" => {

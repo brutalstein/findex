@@ -403,6 +403,8 @@ pub enum Role {
     Value,
     Type,
     Jsx,
+    /// `export { a }`
+    Export,
 }
 
 #[derive(Clone, Copy, Debug)]

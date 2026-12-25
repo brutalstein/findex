@@ -116,6 +116,8 @@ pub struct Program<'s> {
     pub(crate) active: HashMap<Ask, usize>,
     pub(crate) low: usize,
     pub(crate) steps: u32,
+    /// Conditional and mapped types being worked out.
+    pub(crate) forcing: Vec<(FileId, TypeId)>,
     /// Sites whose budget ran out.
     pub exhausted: u32,
     pub(crate) empty: Env,
@@ -166,6 +168,18 @@ pub(crate) fn union_of(parts: Vec<Ty>) -> Ty {
         1 => out.remove(0),
         _ => Ty::Union(Rc::new(out)),
     }
+}
+
+/// `A & B & C` as one list, however it is nested.
+pub(crate) fn inter_of(parts: Vec<Ty>) -> Ty {
+    let mut out: Vec<Ty> = Vec::with_capacity(parts.len());
+    for part in parts {
+        match part {
+            Ty::Inter(inner) => out.extend(inner.iter().cloned()),
+            other => out.push(other),
+        }
+    }
+    Ty::Inter(Rc::new(out))
 }
 
 /// Counts the parts of a type until `left` runs out.
@@ -258,6 +272,7 @@ impl<'s> Program<'s> {
             active: HashMap::new(),
             low: usize::MAX,
             steps: 0,
+            forcing: Vec::new(),
             exhausted: 0,
             empty: Rc::new(Vec::new()),
             s,
@@ -338,6 +353,7 @@ impl<'s> Program<'s> {
         }
         self.steps = 0;
         self.active.clear();
+        self.forcing.clear();
         self.low = usize::MAX;
     }
 
@@ -599,6 +615,7 @@ impl<'s> Program<'s> {
         let python = f.lang == Lang::Py;
         let mut here = Some(scope);
         let mut own_function = true;
+        let mut later = Vec::new();
         while let Some(s) = here {
             let one = &f.scopes[s as usize];
             // A class body's names are not seen from its methods.
@@ -611,7 +628,13 @@ impl<'s> Program<'s> {
                     at
                 };
                 let found = self.bound(file, s, name, space, (when, scope), seen);
-                if !found.is_empty() {
+                // In a class or module, a name read before it is bound comes from further out.
+                let early = python
+                    && matches!(one.kind, ScopeKind::Class | ScopeKind::Module)
+                    && one.names[&name].iter().all(|b| b.end > when);
+                if early {
+                    later = found;
+                } else if !found.is_empty() {
                     return found;
                 }
             }
@@ -634,7 +657,7 @@ impl<'s> Program<'s> {
         {
             return self.bound(library, 0, name, space, (u32::MAX, 0), seen);
         }
-        Vec::new()
+        later
     }
 
     /// Bindings of a name in one scope that can hold at a place, with imports followed.
@@ -1070,13 +1093,29 @@ impl<'s> Program<'s> {
         if left > 0 {
             return found;
         }
-        // Too large to carry: what it is stays, what it was made with goes.
+        self.shed(&found, MAX_WEIGHT)
+    }
+
+    /// A type too large to carry: what it is stays, what it was made with goes.
+    fn shed(&self, ty: &Ty, room: u32) -> Ty {
+        let mut left = room;
+        weigh(ty, &mut left);
+        if left > 0 {
+            return ty.clone();
+        }
         let empty = self.empty.clone();
-        match found {
-            Ty::Inst(at, _) => Ty::Inst(at, empty),
-            Ty::Class(at, _) => Ty::Class(at, empty),
-            Ty::Func(at, _) => Ty::Func(at, empty),
-            Ty::Obj(file, expr, _) => Ty::Obj(file, expr, empty),
+        let each = |all: &Rc<Vec<Ty>>| {
+            let room = room / (all.len() as u32 + 1);
+            Rc::new(all.iter().map(|t| self.shed(t, room)).collect())
+        };
+        match ty {
+            Ty::Inst(at, _) => Ty::Inst(*at, empty),
+            Ty::Class(at, _) => Ty::Class(*at, empty),
+            Ty::Func(at, _) => Ty::Func(*at, empty),
+            Ty::Obj(file, expr, _) => Ty::Obj(*file, *expr, empty),
+            Ty::Union(all) => Ty::Union(each(all)),
+            Ty::Inter(all) => Ty::Inter(each(all)),
+            Ty::Tuple(all) => Ty::Tuple(each(all)),
             _ => Ty::Unknown,
         }
     }
@@ -1092,7 +1131,13 @@ impl<'s> Program<'s> {
         let get = |key: Key| env.iter().find(|(k, _)| *k == key).map(|(_, t)| t.clone());
         match ty {
             Ty::Param(key) => get(*key).unwrap_or_else(|| ty.clone()),
-            Ty::This(_) => get(RECEIVER).unwrap_or_else(|| ty.clone()),
+            // On the class itself, `Self` is still an instance.
+            Ty::This(_) => match get(RECEIVER) {
+                Some(Ty::Class(d, e)) => Ty::Inst(d, e),
+                Some(Ty::ThisClass(d)) => Ty::This(d),
+                Some(other) => other,
+                None => ty.clone(),
+            },
             Ty::ThisClass(at) => match get(RECEIVER) {
                 Some(Ty::Inst(d, e) | Ty::Class(d, e)) => Ty::Class(d, e),
                 _ => Ty::ThisClass(*at),
@@ -1124,7 +1169,7 @@ impl<'s> Program<'s> {
             }
             Ty::Inter(all) => {
                 let parts = all.iter().map(|t| self.subst(t, env, depth + 1)).collect();
-                Ty::Inter(Rc::new(parts))
+                inter_of(parts)
             }
             Ty::Tuple(all) => {
                 let mut parts = Vec::new();

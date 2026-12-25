@@ -338,7 +338,7 @@ impl Program<'_> {
                 if python {
                     self.library_member(Lang::Py, "type", name)
                 } else {
-                    self.library_member(Lang::Ts, "Function", name)
+                    self.function_member(ty, name)
                 }
             }
             Ty::Super(at) => {
@@ -354,6 +354,9 @@ impl Program<'_> {
                 if !found.is_empty() {
                     return found;
                 }
+                if name == self.s.prototype {
+                    return vec![self.plain(Slot::Type(Ty::Inst(*at, env.clone())))];
+                }
                 // A namespace merged with the function.
                 for other in &f.defs[at.1 as usize].also {
                     if f.defs[*other as usize].kind == DefKind::Namespace {
@@ -363,7 +366,7 @@ impl Program<'_> {
                         }
                     }
                 }
-                self.library_member(Lang::Ts, "Function", name)
+                self.function_member(ty, name)
             }
             Ty::Module(file) => self.exported(*file, name, Space::Any, &mut HashSet::new()),
             Ty::Folder(dir) => {
@@ -517,6 +520,15 @@ impl Program<'_> {
             return Vec::new();
         }
         self.library_member(Lang::Ts, "Object", name)
+    }
+
+    /// A member of the library class that all functions share. `bind` gives back what it is called on.
+    fn function_member(&mut self, ty: &Ty, name: Sym) -> Vec<Hit> {
+        let mut found = self.library_member(Lang::Ts, "Function", name);
+        for hit in &mut found {
+            hit.env = Rc::new(vec![(RECEIVER, ty.clone())]);
+        }
+        found
     }
 
     fn library_member(&mut self, lang: Lang, class: &str, name: Sym) -> Vec<Hit> {

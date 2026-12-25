@@ -290,18 +290,18 @@ impl Program<'_> {
                     new: *new,
                     skip: Some(index),
                 };
-                self.expected_arg(&function, given, index)
+                self.expected_arg(&function, given, index, call)
             }
         }
     }
 
-    fn expected_arg(&mut self, function: &Ty, given: Given, index: u32) -> Ty {
+    fn expected_arg(&mut self, function: &Ty, given: Given, index: u32, call: ExprId) -> Ty {
         match function {
             Ty::Outside => return Ty::Outside,
             Ty::Union(all) | Ty::Inter(all) => {
                 let parts = all
                     .iter()
-                    .map(|t| self.expected_arg(t, given, index))
+                    .map(|t| self.expected_arg(t, given, index, call))
                     .collect();
                 return union_of(parts);
             }
@@ -313,7 +313,20 @@ impl Program<'_> {
         let Some((place, rest)) = self.filled(at, given.args, index as usize) else {
             return Ty::Unknown;
         };
-        let bindings = self.inferred(at, &env, given);
+        let mut bindings = self.inferred(at, &env, given);
+        // `const a: A<B> = make(x => …)`: what the result has to be decides parameters that no argument does.
+        let own = self.def(at).type_params.len() as u32;
+        if (0..own).any(|i| !bindings.iter().any(|(k, _)| *k == (at, i))) {
+            let wanted = self.expected(given.file, Context::Through(call));
+            if !matches!(wanted, Ty::Unknown | Ty::Outside) {
+                let ret = self.return_type(at);
+                let ret = self.subst(&ret, &env, 0);
+                let mut more = Vec::new();
+                self.unify(&ret, &wanted, &mut more, 0);
+                more.retain(|(k, t)| k.0 == at && !matches!(t, Ty::Param(_)));
+                bindings = self.with(&Rc::new(more), bindings.to_vec());
+            }
+        }
         let ty = self.param_type(at, place);
         let ty = self.subst(&ty, &env, 0);
         let ty = self.subst(&ty, &bindings, 0);
@@ -459,32 +472,37 @@ impl Program<'_> {
         }
         let count = given.args.len();
         let spread = given.args.iter().any(|a| a.spread);
-        let mut fallback = None;
+        let mut fallback: Option<(usize, At)> = None;
         for one in all {
             let own = usize::from(self.takes_self(*one));
             let params = &self.def(*one).params;
             let least = params[own.min(params.len())..]
                 .iter()
-                .filter(|p| !p.optional && !p.rest && !p.kwargs && !p.keyword_only)
+                .filter(|p| !p.optional && !p.rest && !p.kwargs)
                 .count();
             let endless = params.iter().any(|p| p.rest || p.kwargs);
             if !spread && (count < least || !endless && count > params.len().saturating_sub(own)) {
                 continue;
             }
-            fallback.get_or_insert(*one);
-            if self.accepts(*one, given) {
+            let wrong = self.misfits(*one, given);
+            if wrong == 0 {
                 return *one;
             }
+            if fallback.is_none_or(|(least, _)| wrong < least) {
+                fallback = Some((wrong, *one));
+            }
         }
-        fallback.unwrap_or(all[0])
+        fallback.map_or(all[0], |(_, one)| one)
     }
 
-    fn accepts(&mut self, at: At, given: Given) -> bool {
+    /// How many arguments a signature does not take.
+    fn misfits(&mut self, at: At, given: Given) -> usize {
+        let mut wrong = 0;
         let count = given.args.iter().filter(|a| a.name.is_none()).count() as u32;
         for (i, arg) in given.args.iter().enumerate() {
             let Some((place, rest)) = self.filled(at, given.args, i) else {
                 if arg.name.is_some() && !self.def(at).params.iter().any(|p| p.kwargs) {
-                    return false;
+                    wrong += 1;
                 }
                 continue;
             };
@@ -495,13 +513,13 @@ impl Program<'_> {
                 if !parts.iter().any(|p| matches!(p, Ty::Rest(_)))
                     && count != place + parts.len() as u32
                 {
-                    return false;
+                    return given.args.len() + 1;
                 }
                 wanted = self.element(&wanted, i as u32 - place);
             }
             if self.files[given.file as usize].literal(arg.value).is_some() {
                 if matches!(wanted, Ty::Prim(_) | Ty::Str(_) | Ty::Int(_)) {
-                    return false;
+                    wrong += 1;
                 }
                 continue;
             }
@@ -510,10 +528,10 @@ impl Program<'_> {
             }
             let ty = self.expr_type(given.file, arg.value);
             if self.fits(&wanted, &ty) == Some(false) {
-                return false;
+                wrong += 1;
             }
         }
-        true
+        wrong
     }
 
     /// Could a value of type `given` be passed where `wanted` is asked? `None`: not known.
@@ -541,6 +559,22 @@ impl Program<'_> {
                 } else {
                     None
                 }
+            }
+            (Inst(at, _), Inter(_))
+                if self.def(*at).kind == DefKind::Interface && !self.is_lib(at.0) =>
+            {
+                self.shaped(wanted, given)
+            }
+            (_, Inter(all)) => {
+                let mut known = Some(false);
+                for one in all.iter() {
+                    match self.fits(wanted, one) {
+                        Some(true) => return Some(true),
+                        Some(false) => {}
+                        None => known = None,
+                    }
+                }
+                known
             }
             (Str(a), Str(b)) => Some(a == b),
             (Int(a), Int(b)) => Some(a == b),
@@ -589,6 +623,12 @@ impl Program<'_> {
                 if self.derives(*b, *a) {
                     return Some(true);
                 }
+                if !self.is_lib(a.0) && !self.is_py(a.0) && !self.is_lib(b.0) {
+                    if self.implements(*b, *a) {
+                        return Some(true);
+                    }
+                    return self.shaped(wanted, given);
+                }
                 let nominal = |p: &Self, at: At| {
                     p.is_py(at.0) || p.def(at).kind == DefKind::Class || p.is_lib(at.0)
                 };
@@ -603,7 +643,52 @@ impl Program<'_> {
                 let outside = self.linear(*b).iter().any(|(d, _)| d.0 == OUTSIDE);
                 (!protocol && !outside).then_some(false)
             }
+            (Tuple(a), Tuple(b)) => {
+                let rest = |all: &[Ty]| all.iter().any(|t| matches!(t, Rest(_)));
+                if rest(a) || rest(b) {
+                    return None;
+                }
+                if a.len() != b.len() {
+                    return Some(false);
+                }
+                let mut known = Some(true);
+                for (x, y) in a.iter().zip(b.iter()) {
+                    match self.fits(x, y) {
+                        Some(true) => {}
+                        Some(false) => return Some(false),
+                        None => known = None,
+                    }
+                }
+                known
+            }
+            (Inst(at, _), Obj(file, expr, _)) => {
+                let spread = match &self.files[*file as usize].exprs[*expr as usize].kind {
+                    Expr::Object(props) => props.iter().any(|p| p.spread || p.name.is_none()),
+                    _ => true,
+                };
+                let interface = self.def(*at).kind == DefKind::Interface && !self.is_lib(at.0);
+                if interface && !spread {
+                    self.shaped(wanted, given)
+                } else {
+                    None
+                }
+            }
             (Func(..), Func(..) | Class(..)) => Some(true),
+            (Func(..), Inst(at, _)) => {
+                let python = self.is_py(at.0);
+                let mut callable = false;
+                for (class, _) in self.linear(*at).iter() {
+                    if class.0 == OUTSIDE {
+                        return None;
+                    }
+                    let call = |m: &Member| {
+                        matches!(m.kind, MemberKind::Call(_))
+                            || python && m.name == Some(self.s.call)
+                    };
+                    callable |= self.def(*class).members.iter().any(call);
+                }
+                (!callable && !self.is_lib(at.0)).then_some(false)
+            }
             (Func(..), Obj(..) | Prim(_) | Str(_) | Int(_) | Tuple(_)) => Some(false),
             (Inst(at, _), Tuple(_)) => {
                 let name = self.def(*at).name.map(|n| self.text(n));
@@ -626,6 +711,118 @@ impl Program<'_> {
             (Inst(at, _), Func(..)) => {
                 let def = self.def(*at);
                 (def.kind == DefKind::Class && !self.is_lib(at.0)).then_some(false)
+            }
+            _ => None,
+        }
+    }
+
+    /// Does a class, or one it extends, say that it implements an interface?
+    fn implements(&mut self, class: At, interface: At) -> bool {
+        for (one, _) in self.linear(class).iter() {
+            if one.0 == OUTSIDE || !self.def(*one).bases.iter().any(|b| b.implements) {
+                continue;
+            }
+            for base in self.base_types(*one, true) {
+                if matches!(&base, Ty::Inst(d, _) if self.derives(*d, interface)) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// Has a value the members an interface asks for? Of their types only literals are compared.
+    fn shaped(&mut self, wanted: &Ty, given: &Ty) -> Option<bool> {
+        let Ty::Inst(at, _) = wanted else { return None };
+        let mut known = Some(true);
+        for (class, _) in self.linear(*at).iter() {
+            if class.0 == OUTSIDE {
+                return None;
+            }
+            let f = self.file(class.0);
+            for member in f.defs[class.1 as usize].members.iter().take(48) {
+                let Some(name) = member.name else {
+                    known = None;
+                    continue;
+                };
+                if !self.step(1) {
+                    return None;
+                }
+                let text = self.text(name);
+                let after = f.source.get(member.at as usize + text.len()..);
+                let optional = after.is_some_and(|s| s.trim_start().starts_with('?'));
+                match self.present(given, name) {
+                    Some(true) => {}
+                    // `[symbolObservable]` may be the same key under another name.
+                    Some(false) if !optional && !text.starts_with('[') => return Some(false),
+                    Some(false) => continue,
+                    None => {
+                        known = None;
+                        continue;
+                    }
+                }
+                let MemberKind::Field(Var { ty: Some(ty), .. }) = member.kind else {
+                    continue;
+                };
+                if matches!(
+                    f.types[ty as usize].kind,
+                    TypeNode::Str(_) | TypeNode::Num(_)
+                ) {
+                    let own = self.node_type(class.0, ty);
+                    let theirs = self.member_type(given, name);
+                    if self.fits(&own, &theirs) == Some(false) {
+                        return Some(false);
+                    }
+                }
+            }
+        }
+        known
+    }
+
+    /// Is there a member of this name? Looks at names only, without types.
+    fn present(&mut self, ty: &Ty, name: Sym) -> Option<bool> {
+        match ty {
+            Ty::Inst(at, _) | Ty::This(at) => {
+                for (class, _) in self.linear(*at).iter() {
+                    if class.0 == OUTSIDE {
+                        return None;
+                    }
+                    let def = self.def(*class);
+                    if def.kind == DefKind::Function {
+                        return None;
+                    }
+                    for member in &def.members {
+                        if member.name == Some(name) && !member.is_static {
+                            return Some(true);
+                        }
+                        if matches!(member.kind, MemberKind::Index(..)) {
+                            return None;
+                        }
+                    }
+                }
+                Some(false)
+            }
+            Ty::Obj(file, expr, _) => {
+                let f = self.file(*file);
+                let Expr::Object(props) = &f.exprs[*expr as usize].kind else {
+                    return None;
+                };
+                if props.iter().any(|p| p.name == Some(name)) {
+                    return Some(true);
+                }
+                let open = props.iter().any(|p| p.spread || p.name.is_none());
+                (!open).then_some(false)
+            }
+            Ty::Inter(all) => {
+                let mut known = Some(false);
+                for one in all.iter() {
+                    match self.present(one, name) {
+                        Some(true) => return Some(true),
+                        Some(false) => {}
+                        None => known = None,
+                    }
+                }
+                known
             }
             _ => None,
         }
@@ -729,6 +926,15 @@ impl Program<'_> {
                     self.unify(wanted, one, out, depth + 1);
                 }
             }
+            (Ty::Inst(..), Ty::Inter(all)) => {
+                let before = out.len();
+                for one in all.iter() {
+                    self.unify(wanted, one, out, depth + 1);
+                    if out.len() > before {
+                        break;
+                    }
+                }
+            }
             (Ty::Inst(a, own), Ty::Inst(b, theirs)) => {
                 for (class, line) in self.linear(*b).iter() {
                     if class != a {
@@ -744,6 +950,9 @@ impl Program<'_> {
                             self.unify(ty, &value.clone(), out, depth + 1);
                         }
                     }
+                    return;
+                }
+                if self.unify_implemented((*a, own), (*b, theirs), out, depth) {
                     return;
                 }
                 self.unify_shape(wanted, *a, given, out, depth);
@@ -792,6 +1001,45 @@ impl Program<'_> {
             }
             _ => {}
         }
+    }
+
+    /// `class B implements A<X>` given where `A<T>` is asked.
+    fn unify_implemented(
+        &mut self,
+        (a, own): (At, &Env),
+        (b, theirs): (At, &Env),
+        out: &mut Vec<(Key, Ty)>,
+        depth: u32,
+    ) -> bool {
+        if self.is_py(b.0) || self.def(a).kind != DefKind::Interface {
+            return false;
+        }
+        for (class, line) in self.linear(b).iter() {
+            if class.0 == OUTSIDE || !self.def(*class).bases.iter().any(|b| b.implements) {
+                continue;
+            }
+            for base in self.base_types(*class, true) {
+                let Ty::Inst(d, env) = &base else { continue };
+                let above = self.linear(*d);
+                let Some((_, up)) = above.iter().find(|(c, _)| *c == a) else {
+                    continue;
+                };
+                let line = self.merge(line, theirs, true, 0);
+                let env = self.merge(env, &line, false, 0);
+                let env = if *d == a {
+                    env
+                } else {
+                    self.merge(up, &env, false, 0)
+                };
+                for (key, ty) in own.iter() {
+                    if let Some((_, value)) = env.iter().find(|(k, _)| k == key) {
+                        self.unify(ty, value, out, depth + 1);
+                    }
+                }
+                return true;
+            }
+        }
+        false
     }
 
     fn unify_part(&mut self, all: &[Ty], part: &Ty, out: &mut Vec<(Key, Ty)>, depth: u32) {

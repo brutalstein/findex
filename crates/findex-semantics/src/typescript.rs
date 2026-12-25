@@ -560,7 +560,7 @@ impl<'a> Lower<'a> {
                                     name.start_byte(),
                                     name.start_byte(),
                                 );
-                                self.site(name.start_byte(), from, Role::Value, What::Expr(expr));
+                                self.site(name.start_byte(), from, Role::Export, What::Expr(expr));
                                 self.file
                                     .exports
                                     .entry(to)
@@ -976,6 +976,11 @@ impl<'a> Lower<'a> {
         self.params(def, node);
         let ret = node
             .child_by_field_name("return_type")
+            .or_else(|| {
+                // `new <T>(): A<T>`
+                node.child_by_field_name("type")
+                    .filter(|_| node.kind() == "construct_signature")
+            })
             .map(|t| self.type_expr(t));
         let body = node.child_by_field_name("body");
         let generator = node.kind().starts_with("generator") || has_token(node, "*");
@@ -1293,10 +1298,6 @@ impl<'a> Lower<'a> {
             }
             "call_signature" | "construct_signature" => {
                 let id = self.function(node, DefKind::Signature, None);
-                if self.file.defs[id as usize].ret.is_none() {
-                    let ret = node.child_by_field_name("type").map(|t| self.type_expr(t));
-                    self.d(id).ret = ret;
-                }
                 let kind = if node.kind() == "call_signature" {
                     MemberKind::Call(id)
                 } else {
@@ -1447,8 +1448,8 @@ impl<'a> Lower<'a> {
     }
 
     fn first(&mut self, node: Node, role: Role) -> ExprId {
-        match node.named_child(0) {
-            Some(inner) => self.value_as(inner, role),
+        match children(node).first() {
+            Some(inner) => self.value_as(*inner, role),
             None => self.expr(Expr::Unknown, node.start_byte(), node.start_byte()),
         }
     }
@@ -1798,6 +1799,12 @@ impl<'a> Lower<'a> {
         let Some(callee) = callee else {
             return self.expr(Expr::Unknown, start, start);
         };
+        // `await f<T>(x)` is read as `(await f)<T>(x)`.
+        let awaited = callee.kind() == "await_expression" && !new;
+        let callee = match children(callee).first() {
+            Some(inner) if awaited => *inner,
+            _ => callee,
+        };
         let function = self.value_as(callee, if new { Role::New } else { Role::Call });
         let types = node
             .child_by_field_name("type_arguments")
@@ -1842,6 +1849,9 @@ impl<'a> Lower<'a> {
         let id = self.expr(Expr::Call(function, args, types, new), start, start);
         for (i, value) in list.into_iter().enumerate() {
             self.context(value, Context::Arg(id, i as u32));
+        }
+        if awaited {
+            return self.expr(Expr::Await(id), start, start);
         }
         id
     }

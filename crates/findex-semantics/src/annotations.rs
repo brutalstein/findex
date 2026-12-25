@@ -5,6 +5,8 @@ use crate::ir::*;
 use std::collections::HashSet;
 use std::rc::Rc;
 
+const MAX_UNROLLED: usize = 3;
+
 impl Program<'_> {
     pub(crate) fn node_type(&mut self, file: FileId, node: TypeId) -> Ty {
         self.ask(Ask::Type(file, node), |p| {
@@ -17,7 +19,16 @@ impl Program<'_> {
         if !self.step(4) {
             return Ty::Unknown;
         }
-        self.node_with(file, node, env)
+        // A type that is defined by itself is unrolled a few times and then given up.
+        let again = self.forcing.iter().filter(|f| **f == (file, node));
+        if again.count() >= MAX_UNROLLED {
+            self.low = 0;
+            return Ty::Unknown;
+        }
+        self.forcing.push((file, node));
+        let found = self.node_with(file, node, env);
+        self.forcing.pop();
+        found
     }
 
     /// A type expression where some parameters are known.
@@ -29,7 +40,11 @@ impl Program<'_> {
     fn node_with(&mut self, file: FileId, node: TypeId, env: &Env) -> Ty {
         let f = self.file(file);
         let lazy = || Ty::Lazy(file, node, env.clone());
-        let waits = |ty: &Ty| matches!(ty, Ty::Param(_) | Ty::Lazy(..));
+        let waits = |ty: &Ty| match ty {
+            Ty::Param(_) | Ty::Lazy(..) => true,
+            Ty::Tuple(all) => matches!(all[..], [Ty::Param(_) | Ty::Lazy(..)]),
+            _ => false,
+        };
         match &f.types[node as usize].kind {
             TypeNode::Ref(name, _, args) => {
                 let args: Vec<Ty> = args.iter().map(|a| self.node_in(file, *a, env)).collect();
@@ -41,7 +56,7 @@ impl Program<'_> {
             }
             TypeNode::Inter(all) => {
                 let parts = all.iter().map(|t| self.node_in(file, *t, env)).collect();
-                Ty::Inter(Rc::new(parts))
+                inter_of(parts)
             }
             TypeNode::Array(inner) => {
                 let inner = self.node_in(file, *inner, env);
@@ -102,6 +117,15 @@ impl Program<'_> {
                     self.unify(&wanted, &part, &mut bindings, 0);
                     let fits = self.fits(&wanted, &part);
                     if fits != Some(false) {
+                        // `infer X` that nothing decides is not known.
+                        let mut open = Vec::new();
+                        collect_params(&wanted, &mut open, 0);
+                        for key in open {
+                            let infer = key.1 == 1 && key.0 .1 & TYPE_VAR != 0;
+                            if infer && !bindings.iter().any(|(k, _)| *k == key) {
+                                bindings.push((key, Ty::Unknown));
+                            }
+                        }
                         let inner = self.with(env, bindings);
                         found.push(self.node_in(file, *yes, &inner));
                     }
@@ -420,6 +444,7 @@ impl Program<'_> {
                     }
                 }
                 "Self" => match env.iter().find(|(k, _)| *k == RECEIVER) {
+                    Some((_, Ty::Class(at, own))) => Ty::Inst(*at, own.clone()),
                     Some((_, receiver)) => receiver.clone(),
                     None => {
                         let f = self.file(file);

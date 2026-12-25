@@ -31,7 +31,7 @@ impl Program<'_> {
                             return Ty::Inst((file, class), empty);
                         }
                         This::Def(class) => return Ty::This((file, class)),
-                        This::Object(object) => return Ty::Obj(file, object, empty),
+                        This::Object(object) => return self.object_this(file, object),
                         This::None if f.is_js && def.kind == DefKind::Function => {
                             return Ty::Inst((file, owner), empty);
                         }
@@ -46,6 +46,31 @@ impl Program<'_> {
                 None => return Ty::Unknown,
             }
         }
+    }
+
+    /// `this` in a method of an object literal: what `ThisType` or the expected type says, and the literal itself.
+    fn object_this(&mut self, file: FileId, object: ExprId) -> Ty {
+        let own = Ty::Obj(file, object, self.empty.clone());
+        let expected = self.expected(file, Context::Through(object));
+        let parts: Vec<Ty> = match &expected {
+            Ty::Inter(all) => all.to_vec(),
+            other => vec![other.clone()],
+        };
+        for part in &parts {
+            if let Ty::Inst(at, env) = part {
+                if self.is_library(*at, "ThisType") {
+                    return match env.first() {
+                        Some((_, Ty::Unknown | Ty::Param(_))) | None => own,
+                        Some((_, ty)) => ty.clone(),
+                    };
+                }
+            }
+        }
+        let project = |t: &Ty| matches!(t, Ty::Inst(at, _) if !self.is_lib(at.0));
+        if parts.iter().any(project) {
+            return Ty::Inter(Rc::new(vec![expected, own]));
+        }
+        own
     }
 
     /// The declarations a name or member expression leads to.
@@ -248,14 +273,33 @@ impl Program<'_> {
         let e = &f.exprs[expr as usize];
         let empty = self.empty.clone();
         match &e.kind {
-            Expr::Name(_) | Expr::Member(..) => {
+            Expr::Name(_) => {
                 let hits = self.expr_hits(file, expr);
                 self.hits_type(&hits)
+            }
+            Expr::Member(object, _) => {
+                let hits = self.expr_hits(file, expr);
+                let ty = self.hits_type(&hits);
+                if f.lang == Lang::Py && hits.iter().any(|h| matches!(h.slot, Slot::Var(..))) {
+                    let object = self.expr_type(file, *object);
+                    self.described(ty, &object)
+                } else {
+                    ty
+                }
             }
             Expr::Call(callee, args, types, new) => {
                 if f.lang == Lang::Py {
                     if let Some(found) = self.python_call(&f, file, *callee, args) {
                         return found;
+                    }
+                }
+                // `f.call(x)` and `f.apply(x)` give what `f` gives.
+                if let Expr::Member(object, name) = f.exprs[*callee as usize].kind {
+                    if f.lang == Lang::Ts && matches!(&*self.text(name), "call" | "apply") {
+                        let object = self.expr_type(file, object);
+                        if matches!(object, Ty::Func(..)) {
+                            return self.result_of(&object);
+                        }
                     }
                 }
                 let function = self.expr_type(file, *callee);
@@ -471,6 +515,39 @@ impl Program<'_> {
         }
     }
 
+    /// Reading a class attribute that has `__get__` gives what that returns.
+    fn described(&mut self, ty: Ty, object: &Ty) -> Ty {
+        let Ty::Inst(at, _) = &ty else { return ty };
+        if self.is_lib(at.0) || !matches!(object, Ty::Inst(..) | Ty::This(_)) {
+            return ty;
+        }
+        let hits = self.find(&ty, self.names.id("__get__"));
+        let mut parts = Vec::new();
+        for hit in &hits {
+            let Slot::Def(get) = hit.slot else { continue };
+            let f = self.file(get.0);
+            let mut all = vec![get.1];
+            all.extend(f.defs[get.1 as usize].also.iter().copied());
+            let overloads: Vec<DefId> = all
+                .iter()
+                .copied()
+                .filter(|d| self.is_overload(&f, *d))
+                .collect();
+            for one in if overloads.is_empty() { all } else { overloads } {
+                let ret = self.return_type((get.0, one));
+                let ret = self.subst(&ret, &hit.env, 0);
+                // What the class itself gives when it is read without an instance.
+                if !matches!(&ret, Ty::Inst(d, _) if d == at) {
+                    parts.push(ret);
+                }
+            }
+        }
+        match union_of(parts) {
+            Ty::Unknown => ty,
+            found => found,
+        }
+    }
+
     /// Library calls whose result depends on more than a signature says.
     fn python_call(
         &mut self,
@@ -480,6 +557,20 @@ impl Program<'_> {
         args: &[Arg],
     ) -> Option<Ty> {
         let name = self.last_name(f, callee)?;
+        if args.len() == 3 {
+            // `Meta("Name", (Base,), {})` makes a class like its base.
+            if let Expr::List(bases, Container::Tuple) = &f.exprs[args[1].value as usize].kind {
+                if let Ty::Class(meta, _) = self.expr_type(file, callee) {
+                    let line = self.linear(meta);
+                    if line
+                        .iter()
+                        .any(|(d, _)| d.0 != OUTSIDE && self.is_library(*d, "type"))
+                    {
+                        return Some(self.expr_type(file, *bases.first()?));
+                    }
+                }
+            }
+        }
         if !matches!(&*name, "type" | "partial" | "getattr") {
             return None;
         }
