@@ -526,8 +526,12 @@ impl Program<'_> {
                 }
                 wanted = self.element(&wanted, i as u32 - place);
             }
-            if self.files[given.file as usize].literal(arg.value).is_some() {
-                if matches!(wanted, Ty::Prim(_) | Ty::Str(_) | Ty::Int(_)) {
+            if let Some(def) = self.files[given.file as usize].literal(arg.value) {
+                let written = Ty::Func((given.file, def), self.empty.clone());
+                let options = matches!(wanted, Ty::Inst(..))
+                    && self.def((given.file, def)).kind != DefKind::Class
+                    && self.fits(&wanted, &written) == Some(false);
+                if options || matches!(wanted, Ty::Prim(_) | Ty::Str(_) | Ty::Int(_)) {
                     wrong += 1;
                 }
                 continue;
@@ -808,6 +812,15 @@ impl Program<'_> {
         known
     }
 
+    /// `open`, and types written on the spot (`{ a: T }`, `new () => T`), which name their parameters only inside.
+    fn is_open(&self, ty: &Ty) -> bool {
+        match ty {
+            Ty::Inst(at, _) if self.def(*at).name.is_none() => true,
+            Ty::Union(all) | Ty::Inter(all) => all.iter().any(|t| self.is_open(t)),
+            _ => open(ty, 0),
+        }
+    }
+
     /// `name?: …`
     fn is_optional(&self, f: &File, member: &Member) -> bool {
         let length = member.name.map_or(0, |n| self.text(n).len());
@@ -903,7 +916,7 @@ impl Program<'_> {
                 };
                 let wanted = self.param_type(at, place);
                 let wanted = self.subst(&wanted, env, 0);
-                if !open(&wanted, 0) {
+                if !self.is_open(&wanted) {
                     continue;
                 }
                 let ty = self.expr_type(given.file, arg.value);
@@ -1102,7 +1115,7 @@ impl Program<'_> {
                 self.unify(one, part, out, depth + 1);
                 return;
             }
-            if open(one, 0) {
+            if self.is_open(one) {
                 self.unify(one, part, out, depth + 1);
             }
         }
@@ -1131,7 +1144,7 @@ impl Program<'_> {
         }
         let x = self.return_type(a);
         let x = self.subst(&x, env, 0);
-        if open(&x, 0) {
+        if self.is_open(&x) {
             let y = self.return_type(b);
             let y = self.subst(&y, theirs, 0);
             // Its own parameters are typed by what is known so far.
@@ -1161,7 +1174,7 @@ impl Program<'_> {
                 continue;
             }
             let ours = self.member_type(wanted, name);
-            if open(&ours, 0) {
+            if self.is_open(&ours) {
                 let theirs = self.hits_type(&theirs);
                 self.unify(&ours, &theirs, out, depth + 1);
             }
@@ -1322,7 +1335,7 @@ impl Program<'_> {
         };
         let ret = self.return_type(at);
         let ret = self.subst(&ret, &env, 0);
-        if !open(&ret, 0) {
+        if !self.is_open(&ret) {
             return ret;
         }
         let mut own = self.inferred(at, &env, given).to_vec();
