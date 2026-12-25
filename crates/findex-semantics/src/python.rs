@@ -827,13 +827,13 @@ impl<'a> Lower<'a> {
         self.d(def).is_async = is_async;
         let before = self.py_enter(def, node, ScopeKind::Function);
         self.py_type_params(def, node);
-        self.owner = Some(def);
+        // Annotations and defaults are evaluated once, by the code around the function.
         if let Some(list) = node.part("parameters") {
             self.py_params(def, list);
         }
-        // Annotations are read in the scope around the function, defaults too; names bound inside do not shadow them.
         let ret = node.part("return_type").map(|t| self.annotation(t));
         self.d(def).ret = ret;
+        self.owner = Some(def);
         if let Some(body) = node.part("body") {
             self.py_block(body);
         }

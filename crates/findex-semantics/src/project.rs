@@ -142,6 +142,7 @@ impl Project {
         let files: HashSet<String> = paths.iter().cloned().collect();
         let mut configs = Vec::new();
         let mut packages = HashMap::new();
+        let mut members = HashSet::new();
         let mut by_dir = HashMap::new();
         let mut read = 0;
         for path in &paths {
@@ -161,7 +162,15 @@ impl Project {
             let dir = dir_of(path).to_owned();
             if config {
                 configs.extend(read_config(source, &dir, &data, 0));
-            } else if let Some(name) = data.get("name").and_then(Value::as_str) {
+                continue;
+            }
+            for list in ["dependencies", "devDependencies", "peerDependencies"] {
+                let all = data.get(list).and_then(Value::as_object);
+                let local = |v: &Value| v.as_str().is_some_and(|v| v.starts_with("workspace:"));
+                let own = all.into_iter().flatten().filter(|(_, v)| local(v));
+                members.extend(own.map(|(name, _)| name.clone()));
+            }
+            if let Some(name) = data.get("name").and_then(Value::as_str) {
                 by_dir.insert(dir.clone(), name.to_owned());
                 // A fixture may repeat a real package's name; the one nearest the root counts.
                 let nearer = packages
@@ -170,6 +179,23 @@ impl Project {
                 if nearer {
                     packages.insert(name.to_owned(), Package { dir, data });
                 }
+            }
+        }
+        // A package of this workspace whose own `package.json` is kept out of the index, by a `.gitignore` meant for built
+        // ones for example. The only folder with its name and sources is taken for it.
+        for name in members {
+            if packages.contains_key(&name) {
+                continue;
+            }
+            let last = name.rsplit('/').next().unwrap_or_default();
+            let mut same = folders.iter().filter(|dir| {
+                dir.rsplit('/').next() == Some(last)
+                    && !by_dir.contains_key(*dir)
+                    && folders.contains(&format!("{dir}/src"))
+            });
+            if let (Some(dir), None) = (same.next(), same.next()) {
+                let (dir, data) = (dir.clone(), Value::Null);
+                packages.insert(name, Package { dir, data });
             }
         }
         // The configuration nearest the importing file is asked first.

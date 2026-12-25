@@ -186,6 +186,34 @@ fn project_files_decide_where_an_import_leads() {
 }
 
 #[test]
+fn a_workspace_package_is_found_without_its_manifest() {
+    let user = "import { get } from 'store/v4';\nget(); //: get=packages/store/src/v4/index.ts:1\n";
+    let manifest = r#"{"name": "app", "dependencies": {"store": "workspace:*"}}"#;
+    let store = "export function get() {}\n";
+    check(&[
+        ("packages/app/package.json", manifest),
+        ("packages/app/use.ts", user),
+        ("packages/store/src/v4/index.ts", store),
+    ]);
+    // Any other version may come from the registry, and of two folders neither is known to be meant.
+    let user = "import { get } from 'store/v4';\nget(); //: get=-\n";
+    check(&[
+        (
+            "packages/app/package.json",
+            &manifest.replace("workspace:*", "^4.0.0"),
+        ),
+        ("packages/app/use.ts", user),
+        ("packages/store/src/v4/index.ts", store),
+    ]);
+    check(&[
+        ("packages/app/package.json", manifest),
+        ("packages/app/use.ts", user),
+        ("packages/store/src/v4/index.ts", store),
+        ("old/store/src/v4/index.ts", store),
+    ]);
+}
+
+#[test]
 fn callers_through_other_names_and_bases_are_found() {
     let mut program = program(&[
         ("a.ts", "export function make() {}\nexport default make;\nexport abstract class A { go() {} }\nexport class B extends A { go() {} }\n"),

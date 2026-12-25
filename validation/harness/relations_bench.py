@@ -126,12 +126,14 @@ def findex(exe: Path, tree: Path, state: Path) -> dict:
     return {**json.loads((state / "out.json").read_text()), "note": done.stdout[-300:]}
 
 
-def ask(exe: Path, tree: Path, state: Path, questions) -> tuple[list, list[float]]:
+def ask(exe: Path, tree: Path, state: Path, questions, scip: Path | None = None) -> tuple[list, list[float]]:
     """Asks a running `findex mcp` about every definition in its own index; answers as JSON, with the time each took."""
     sys.path.insert(0, str(HERE))
     from mcp_client import McpProcess
     env = {**os.environ, "XDG_CACHE_HOME": str(state), "LOCALAPPDATA": str(state)}
     subprocess.run([str(exe), "index"], cwd=tree, env=env, check=True, capture_output=True)
+    if scip:
+        subprocess.run([str(exe), "graph-import-scip", str(scip)], cwd=tree, env=env, check=True, capture_output=True)
     db = sqlite3.connect(next(state.rglob("index.sqlite3")))
     server, answers, times = McpProcess(exe, tree, env), [], []
     try:
@@ -150,7 +152,7 @@ def ask(exe: Path, tree: Path, state: Path, questions) -> tuple[list, list[float
 DEFINED = "from symbols where kind in ('function', 'method', 'class', 'type') and (path like '%.py' or path like '%.pyi' or path like '%.%ts%' or path like '%.%js%')"
 
 
-def product(exe: Path, tree: Path, state: Path) -> dict:
+def product(exe: Path, tree: Path, state: Path, scip: Path | None = None) -> dict:
     """The shipped tool: `findex_trace callers` for every definition of the index. Only what it calls inferred is a link."""
     engine = tree.parent.parent / "graphs" / "findex" / (tree.name + ".json")
 
@@ -160,16 +162,21 @@ def product(exe: Path, tree: Path, state: Path) -> dict:
         if engine.exists():
             places |= {(link[6], link[7]) for link in json.loads(engine.read_text())["links"] if link[0] == "call"}
         for path, line in sorted(places):
-            yield "findex_trace", {"symbol": f"{path}:{line}", "relationship": "callers", "limit": 5000, "format": "json"}
-    answers, times = ask(exe, tree, state, questions)
+            yield "findex_trace", {"symbol": f"{path}:{line}", "relationship": "callers", "limit": 5000, "format": "json", **({"compiled": True} if scip else {})}
+    answers, times = ask(exe, tree, state, questions, scip)
     links = {}
     for answer in answers:
         for row in answer.get("rows", ()):
-            if row["tier"] == "inferred":
+            if row["tier"] in ("inferred", "compiler"):
                 to, caller = row["to"][0], row["from"]
                 name = to["name"].split(".")[-1]
                 links[row["path"], row["line"], to["path"], to["line"], caller and caller["line"]] = ["call", row["path"], row["line"], None, name, caller["line"] if caller else 0, to["path"], to["line"], to["end_line"], name, "inferred"]
     return {"links": list(links.values()), "times": times, "cut": sum(a.get("truncated", False) for a in answers)}
+
+
+def compiled(exe: Path, tree: Path, state: Path) -> dict:
+    """The shipped tool with imported compiler evidence (relations_assist.py), which a question has to ask for."""
+    return product(exe, tree, state, tree.parent.parent / "scip" / (tree.name + ".scip"))
 
 
 def before(exe: Path, tree: Path, state: Path, sure: bool = True) -> dict:
@@ -194,14 +201,14 @@ def before_all(exe: Path, tree: Path, state: Path) -> dict:
     return before(exe, tree, state, sure=False)
 
 
-BUILDERS = {"codegraph": codegraph, "repowise": repowise, "cbm": codebase_memory, "findex": findex, "product": product, "before": before, "beforeall": before_all}
-CALLS = {"codegraph": {"call"}, "repowise": {"calls"}, "cbm": {"CALLS", "DECORATES"}, **dict.fromkeys(("findex", "product", "before", "beforeall"), {"call"})}
+BUILDERS = {"codegraph": codegraph, "repowise": repowise, "cbm": codebase_memory, "findex": findex, "product": product, "compiled": compiled, "before": before, "beforeall": before_all}
+CALLS = {"codegraph": {"call"}, "repowise": {"calls"}, "cbm": {"CALLS", "DECORATES"}, **dict.fromkeys(("findex", "product", "compiled", "before", "beforeall"), {"call"})}
 
 
 def build(job: tuple) -> str:
     home, name, tool, exe = job
     out = home / "graphs" / tool / (key(name) + ".json")
-    if out.exists():
+    if out.exists() or tool == "compiled" and not (home / "scip" / (key(name) + ".scip")).exists():
         return ""
     tree, state = clean_tree(home, name), home / "state" / tool / key(name)
     shutil.rmtree(state, ignore_errors=True)

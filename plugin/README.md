@@ -54,12 +54,13 @@ All twelve tools are available as ordinary MCP tools:
 - `findex_search` — lexical FTS5 code/file finding.
 - `findex_find_symbol` — exact definitions.
 - `findex_symbols` — syntax definitions for one file.
-- `findex_impact` — optional imported SCIP/LSP reference-backed *potential* file impact.
+- `findex_trace` — callers, callees, references, implementations, impact and call paths of one definition in TypeScript, JavaScript and Python, bound by static analysis and labelled inferred, possible or unresolved.
+- `findex_impact` — *potential* file impact from imported SCIP/LSP references, or from bound relationships where none was imported.
 - `findex_graph_symbol` — source-verified typed observations by exact opaque symbol identity.
 - `findex_capabilities` — optional, zero-scan capability and safety-limit contract to help Claude decide when to fall back.
 - `findex_overview` — on-demand, bounded project file inventory and hash-verified manifest/entry-point candidates; not an inferred architecture.
 - `findex_rank` — model-free BM25 plus definition/call-site file ranking, with scores and reasons.
-- `findex_blast_radius` — files that could be affected by a change; needs imported SCIP/LSP evidence.
+- `findex_blast_radius` — files that could be affected by a change; from imported SCIP/LSP evidence or bound relationships.
 - `findex_refresh_semantic` — lists files whose imported semantic evidence is stale.
 - `findex_benchmark` — ranked-query summary for measurement; not for navigation.
 
