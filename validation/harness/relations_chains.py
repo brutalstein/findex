@@ -14,6 +14,9 @@ same code, so only the relationships differ:
   unions     a name that may be any of several definitions has to be linked to one of them; a link to any is right.
   impact     files holding something that uses the changed file within two steps, by calls, references, types and bases.
 
+  shipped    with --shipped EXE, `findex_impact` itself is asked about the same files, two steps deep. It lists at most 32
+             files: precision covers every answer, recall only those it does not call truncated.
+
 Usage: python relations_chains.py --home DIR --split dev|holdout --tool NAME [...] [--out FILE]
 """
 from __future__ import annotations
@@ -25,10 +28,11 @@ from concurrent.futures import ProcessPoolExecutor
 import json
 from pathlib import Path
 import random
+import shutil
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from relations_bench import CALLS, NAMED, Truth, key, named_targets, repositories  # noqa: E402
+from relations_bench import CALLS, NAMED, Truth, ask, clean_tree, key, named_targets, repositories  # noqa: E402
 
 FUNCTIONS = {"function", "method", "constructor", "__init__", "__new__"}
 SAMPLE = 300
@@ -109,7 +113,7 @@ def shortest(graph: dict, start: tuple, end: tuple, depth: int) -> list | None:
 
 
 def grade(job: tuple) -> dict:
-    home, language, name, tools = job
+    home, language, name, tools, shipped = job
     truth = Truth(home / "truth" / (key(name) + ".json"))
     tree = home / "repos" / key(name)
     named_targets(truth, {f: (tree / f).read_bytes().split(b"\n") for f in truth.files})
@@ -197,6 +201,25 @@ def grade(job: tuple) -> dict:
             count["impact_want"] += len(want)
             count["impact_got"] += len(got)
         out["tools"][tool] = dict(count)
+    if shipped:
+        state = home / "state" / "impact" / key(name)
+        shutil.rmtree(state, ignore_errors=True)
+        state.mkdir(parents=True)
+        answers, _ = ask(shipped, clean_tree(home, name), state, lambda _: [("findex_impact", {"path": f, "depth": 2, "limit": 32}) for f in changed])
+        shutil.rmtree(state)
+        count = Counter()
+        for file, answer in zip(changed, answers):
+            start = {n for n in (*all_uses, *of_file[file]) if n[0] == file}
+            want, may = ({n[0] for n in reach(graph, of, 2)} - {file} for graph, of in ((uses, of_file[file]), (all_uses, start)))
+            got = {hit["path"] for hit in answer.get("hits", ())} - {file}
+            count["got"] += len(got)
+            count["good"] += len(got & may)
+            count["asked"] += 1
+            if answer and not answer.get("truncated"):
+                count["whole"] += 1
+                count["want"] += len(want)
+                count["hit"] += len(want & got)
+        out["shipped_impact"] = dict(count)
     return out
 
 
@@ -220,11 +243,12 @@ def main() -> int:
     parser.add_argument("--split", choices=("dev", "holdout"), default="dev")
     parser.add_argument("--tool", action="append", required=True)
     parser.add_argument("--against")
+    parser.add_argument("--shipped", type=Path, help="a findex executable to ask `findex_impact`")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     with ProcessPoolExecutor(args.workers) as pool:
-        rows = list(pool.map(grade, [(args.home.resolve(), l, n, args.tool) for l, n in repositories(args.split)]))
+        rows = list(pool.map(grade, [(args.home.resolve(), l, n, args.tool, args.shipped and args.shipped.resolve()) for l, n in repositories(args.split)]))
     summary = {}
     print(f"{'':36}callers <=3 P/R/F1     path right/wrong/missing   impact P/R/F1")
     show = lambda *v: " ".join(f"{100 * x:5.1f}" if x is not None else "    -" for x in v)
@@ -234,6 +258,15 @@ def main() -> int:
             got = rates(mine)
             summary[f"{language} {tool}"] = got
             print(f"{language:12}{tool:22}{show(got['callers_precision'], got['callers_recall'], f1(got['callers_precision'], got['callers_recall']))}   {show(got['path_right'], got['path_wrong'], got['path_missing'])}   {show(got['impact_precision'], got['impact_recall'], f1(got['impact_precision'], got['impact_recall']))}")
+    if args.shipped:
+        for language in ("typescript", "python", "all"):
+            total: Counter = Counter()
+            for row in rows:
+                if language in (row["language"], "all"):
+                    total.update(row["shipped_impact"])
+            got = {"precision": total["good"] / max(total["got"], 1), "recall_of_whole_answers": total["hit"] / max(total["want"], 1), "whole": total["whole"], "asked": total["asked"]}
+            summary[f"{language} shipped findex_impact"] = got
+            print(f"{language:12}shipped findex_impact {show(got['precision'], got['recall_of_whole_answers'])}   {got['whole']} of {got['asked']} answers whole")
     against = {}
     if args.against:
         rng = random.Random(20261225)

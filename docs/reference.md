@@ -7,7 +7,7 @@ Measured claims and their verdicts: [EVIDENCE.md](EVIDENCE.md).
 
 - Native Rust CLI for **Windows 10/11 x64** (`findex.exe`).
 - `findex claude [flags...]` launches the official `claude.exe` in the existing terminal and working directory, forwarding arguments.
-- Claude Code native plugin works with **official `claude` directly** (no `findex claude` required): on-demand navigation/project-map/impact skills and the MCP tools `findex_context` (discoverable upfront), `findex_search`, `findex_find_symbol`, `findex_symbols`, `findex_impact`, `findex_graph_symbol`, `findex_capabilities`, `findex_overview`. Self-contained SHA-256-checksummed ZIP artifacts and a source marketplace are available; the native binary is unsigned.
+- Claude Code native plugin works with **official `claude` directly** (no `findex claude` required): on-demand navigation/project-map/impact skills and the MCP tools `findex_context` (discoverable upfront), `findex_search`, `findex_find_symbol`, `findex_symbols`, `findex_trace`, `findex_impact`, `findex_graph_symbol`, `findex_capabilities`, `findex_overview`. Self-contained SHA-256-checksummed ZIP artifacts and a source marketplace are available; the native binary is unsigned.
 - Task-oriented context (`findex context <task>`, MCP `findex_context`): for a named identifier, its definition, every call site with the enclosing function, or its tests; for a named file, its definitions; otherwise a text search over the task words. Intent words are recognised in English and Turkish. A report with a coverage line and no truncation lists every code occurrence of the name; this claim is checked against `git grep` by `validation/harness/coverage_check.py`.
 - Definition-first retrieval: queries matching a defined identifier (`GitignoreBuilder`, `gitignore builder`, `gitignore_builder`) return the definition first; other queries use SQLite FTS5 with camelCase-aware terms, ranked by query-term coverage, same-line co-occurrence and BM25. Every returned hit is source-hash verified; excerpts mask common credential shapes.
 - Persisted Tree-sitter definitions with language-aware extraction for Rust, Python, TypeScript/JavaScript and C++.
@@ -106,7 +106,8 @@ definitions are left out, so a missing link proves nothing.
 | `findex-index` | Atomic SQLite/FTS5 lexical index, persisted definitions, evidence-backed retrieval and the task context engine |
 | `findex-syntax` | Bounded Tree-sitter definition extraction |
 | `findex-watch` | Native Windows watcher and incremental refresh |
-| `findex-relations` | SCIP and captured-LSP reference evidence, file impact |
+| `findex-semantics` | What a name refers to in TypeScript, JavaScript and Python: scopes, imports, project settings, light types |
+| `findex-relations` | Callers, callees, references, impact and call paths; SCIP and captured-LSP reference evidence |
 | `findex-mcp` | JSON-RPC over stdio exposing bounded project tools |
 | `findex-cli` | Windows executable, CLI commands, official Claude process launching |
 | `plugin/` | Official Claude Code plugin manifest and MCP registration |
@@ -240,6 +241,32 @@ named-symbol scans have a separate 400-file boundary. Rust local
 annotations can support a receiver match; unresolved receivers and import aliases
 are possible calls. This does not implement compiler type checking or cfg-aware
 name resolution. Optional imported SCIP/LSP evidence remains a separate facility.
+
+## Relationships: who calls what
+
+TypeScript, JavaScript and Python only. No compiler, language server or installed package is needed, and no project code runs.
+
+```powershell
+findex trace callers Store.save
+findex trace callees src\store.ts:42
+findex trace references Store
+findex trace implementations Store.save
+findex trace impact save --depth 3
+findex trace path main save
+```
+
+A symbol is a name, `Owner.name` or `path:line`. `--limit` (40 by default, at most 5,000) bounds the rows, `--depth` (at most 8) the steps, and
+`--json` adds the hash of every cited file. The MCP tool is `findex_trace`.
+
+| Label | Meaning |
+|---|---|
+| `inferred` | bound to that definition by scopes, imports and types in the current source |
+| `possible` | bound to a method that the asked one overrides; it may be reached at run time |
+| `unresolved` | only the name is the same; what it refers to was not found out |
+| `compiler` | from an imported SCIP or LSP index whose file is unchanged since; only with `--compiled` |
+
+A missing row is not proof that nothing calls a function. Values of unknown type, installed packages, pytest fixtures and names built at run time
+stay unknown. Accuracy: [validation/results/20261225-semantic-relations](../validation/results/20261225-semantic-relations/NOTE.md).
 
 ## Semantic reference imports and impact graph (experimental)
 

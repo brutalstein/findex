@@ -102,7 +102,9 @@ def build(job: tuple) -> str:
     if out.exists():
         return f"{name}: kept"
     began, server, documents, looked = time.perf_counter(), Server(exe, root), {}, 0
-    files = (home / "truth" / (key(name) + ".list")).read_text().split()
+    # Findex leaves hidden folders out, and refuses an index that speaks of files it does not have.
+    listed = (home / "truth" / (key(name) + ".list")).read_text().split()
+    files = [file for file in listed if not any(part.startswith(".") for part in file.split("/"))]
     for file in files:
         text = (root / file).read_text(encoding="utf-8", errors="replace")
         try:
