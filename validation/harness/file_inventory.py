@@ -24,7 +24,7 @@ PURPOSE = {
     ".gitattributes": "line-ending policy; results stored byte-exact (-text)",
     ".github/CODEOWNERS": "review ownership",
     ".github/dependabot.yml": "dependency update policy (cargo, actions)",
-    ".github/workflows/ci.yml": "Windows CI: fmt, clippy, tests, live-gate test, release build, MCP smokes, ZIP+SBOM, attestation; RustSec audit; MSRV 1.85",
+    ".github/workflows/ci.yml": "Windows CI: fmt, clippy, tests, live-gate test, release build, MCP smokes, ZIP+SBOM, attestation; RustSec audit; MSRV 1.89",
     ".gitignore": "excludes target/, local validation state and raw transcripts",
     "AGENTS.md": "agent rules: Claude separation, ranking-change evidence, Windows gate",
     "CONTRIBUTING.md": "contribution rules",

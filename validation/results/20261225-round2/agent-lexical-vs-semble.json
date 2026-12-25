@@ -1,0 +1,76 @@
+{
+  "a": "validation/results/20261225-round2/agent-lexical::findex",
+  "b": "validation/results/20261225-round2/agent-model::semble",
+  "rounds": 10000,
+  "resampled": "repositories",
+  "all": {
+    "ndcg@10": {
+      "n": 832,
+      "repositories": 42,
+      "difference": 0.0542,
+      "ci95": [
+        0.0276,
+        0.0819
+      ],
+      "better": 244,
+      "worse": 123
+    },
+    "hit@1": {
+      "n": 832,
+      "repositories": 42,
+      "difference": 0.0925,
+      "ci95": [
+        0.0405,
+        0.146
+      ],
+      "better": 156,
+      "worse": 79
+    },
+    "recall@10": {
+      "n": 832,
+      "repositories": 42,
+      "difference": 0.0138,
+      "ci95": [
+        0.0024,
+        0.0261
+      ],
+      "better": 34,
+      "worse": 17
+    }
+  },
+  "ndcg@10_by_category": {
+    "architecture": {
+      "n": 226,
+      "repositories": 42,
+      "difference": 0.0651,
+      "ci95": [
+        0.0202,
+        0.1114
+      ],
+      "better": 81,
+      "worse": 39
+    },
+    "semantic": {
+      "n": 476,
+      "repositories": 42,
+      "difference": 0.0577,
+      "ci95": [
+        0.0268,
+        0.0907
+      ],
+      "better": 142,
+      "worse": 74
+    },
+    "symbol": {
+      "n": 130,
+      "repositories": 33,
+      "difference": 0.0228,
+      "ci95": [
+        -0.0289,
+        0.0685
+      ],
+      "better": 21,
+      "worse": 10
+    }
+  }
+}

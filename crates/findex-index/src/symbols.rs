@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Component, Path};
 
 // 3: native C, Go, Java and C# definitions; unchanged sources must backfill too.
-const EXTRACTOR_REVISION: i64 = 3;
+pub(crate) const EXTRACTOR_REVISION: i64 = 3;
 const MAX_RESULTS: usize = 32;
 
 #[derive(Debug, Clone, Serialize)]
@@ -118,6 +118,29 @@ pub(crate) fn definitions_in_file(
         params![path, hash, EXTRACTOR_REVISION, limit as i64],
         definition_row,
     )?;
+    Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+}
+
+/// Names defined in `path`, in source order; `impl` blocks define nothing themselves.
+pub(crate) fn defined_names(conn: &Connection, path: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT s.name FROM symbols AS s
+         JOIN symbol_state AS st ON st.path = s.path AND st.extractor_revision = ?2
+         JOIN files AS f ON f.path = s.path AND f.hash = st.hash
+         WHERE s.path = ?1 AND s.kind <> 'impl' ORDER BY s.ordinal",
+    )?;
+    let rows = stmt.query_map(params![path, EXTRACTOR_REVISION], |row| row.get(0))?;
+    Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+}
+
+/// Ids of files that define exactly `name`.
+pub(crate) fn files_defining(conn: &Connection, name: &str, limit: usize) -> Result<Vec<i64>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT DISTINCT f.id FROM symbols AS s JOIN files AS f ON f.path = s.path
+         WHERE s.name = ?1 COLLATE NOCASE AND s.name = ?1 AND s.kind <> 'impl'
+         ORDER BY f.id LIMIT ?2",
+    )?;
+    let rows = stmt.query_map(params![name, limit as i64], |row| row.get(0))?;
     Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
 }
 

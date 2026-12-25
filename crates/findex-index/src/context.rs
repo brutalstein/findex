@@ -7,7 +7,7 @@
 
 use crate::symbols::{containing, definitions_by_identifier, definitions_in_file, DefinitionRow};
 use crate::{
-    connect, excerpt_of, live_source, search_concept_in_db, synchronize, Result, SyncStats,
+    cached_connect, excerpt_of, live_source, ranker, request, synchronize, Result, SyncStats,
 };
 use findex_core::storage_dir;
 use rusqlite::{params, Connection};
@@ -23,6 +23,7 @@ const MAX_SITE_FILES: usize = 400;
 const MAX_MANIFESTS: usize = 200;
 const MAX_IDENTIFIERS: usize = 3;
 const MAX_BUDGET: usize = 8000;
+const MAX_RANKED: usize = 32;
 /// Lines shown from a definition body when the task asks for the definition.
 const MAX_BODY_LINES: usize = 40;
 /// Indexed files one named file (`lib.rs`) may match, and definitions
@@ -69,7 +70,7 @@ pub struct ContextReport {
     /// Exhaustiveness of each identifier's site scan; rendered only when the
     /// report is not truncated, so an agent knows a text search adds nothing.
     pub coverage: Vec<String>,
-    /// Concept tasks: the best-ranked files in rank order. Packing groups evidence
+    /// The best-ranked files in rank order. Packing groups evidence
     /// by kind, so the snippets alone do not show which file ranked first.
     pub ranked: Vec<String>,
 }
@@ -88,7 +89,7 @@ pub fn context_in_db(
     budget_tokens: usize,
     sync: SyncStats,
 ) -> Result<ContextReport> {
-    let words = words(task);
+    let task_words = words(task);
     let identifiers = identifiers(task);
     let qualifiers = qualifiers(task);
     let intent = route(task);
@@ -107,22 +108,24 @@ pub fn context_in_db(
         ranked: Vec::new(),
     };
     let root = project.canonicalize()?;
-    let conn = connect(database)?;
+    let conn = cached_connect(database)?;
+    let conn = conn.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut candidates = Vec::new();
     if report.intent == "file" {
         files_named(
             &root,
             &conn,
             &file_paths(task),
+            &task_words,
             &mut report,
             &mut candidates,
         )?;
-        if candidates.is_empty() {
+        if candidates.is_empty() && report.ranked.is_empty() {
             report.intent = "concept";
-            concept(&root, database, &words, &conn, &mut report, &mut candidates)?;
+            concept(&root, task, &conn, &mut report, &mut candidates)?;
         }
     } else if report.identifiers.is_empty() || report.intent == "concept" {
-        concept(&root, database, &words, &conn, &mut report, &mut candidates)?;
+        concept(&root, task, &conn, &mut report, &mut candidates)?;
     } else {
         for identifier in report.identifiers.clone() {
             let requested_owner = qualifiers.iter().find(|(name, _)| *name == identifier);
@@ -236,28 +239,21 @@ pub fn context_in_db(
                     .to_string(),
             );
             let mut related = Vec::new();
-            concept(&root, database, &words, &conn, &mut report, &mut related)?;
+            concept(&root, task, &conn, &mut report, &mut related)?;
             related.extend(candidates);
             candidates = related;
-        } else if !asks_where_defined(&words)
-            && descriptive_words(&words, &report.identifiers) >= REPORT_WORDS
-        {
-            // A report around an identifier names where it is defined, not where it
-            // goes wrong: the definition leads, the text search covers the rest.
+        } else if is_report(task, &report.identifiers) {
+            // The named code is one signal among the task's words: the whole
+            // task decides the order, for the definitions as well.
             let mut related = Vec::new();
-            concept(&root, database, &words, &conn, &mut report, &mut related)?;
-            let defined = candidates
-                .iter()
-                .filter(|e| e.kind == "definition")
-                .map(|e| e.path.clone());
-            let mut ranked = Vec::new();
-            for path in defined.chain(std::mem::take(&mut report.ranked)) {
-                if ranked.len() < 5 && !ranked.contains(&path) {
-                    ranked.push(path);
-                }
-            }
-            report.ranked = ranked;
+            concept(&root, task, &conn, &mut report, &mut related)?;
+            let place = |path: &str| related.iter().position(|e| e.path == path);
+            candidates.sort_by_key(|e| {
+                (e.kind == "definition").then(|| place(&e.path).unwrap_or(usize::MAX))
+            });
             candidates.extend(related);
+        } else if report.intent == "definition" {
+            rank_definitions(&conn, task, &mut report, &mut candidates)?;
         }
     }
     pack(candidates, &mut report);
@@ -380,7 +376,6 @@ const CALLER_STEMS: &[&str] = &[
     "referencing",
     "using",
 ];
-const TEST_STEMS: &[&str] = &["sına", "suite", "test"];
 const IMPACT_STEMS: &[&str] = &[
     "adlandır",
     "bozar",
@@ -409,7 +404,7 @@ fn route(task: &str) -> &'static str {
         .collect::<Vec<_>>()
         .join(" ");
     let terms = words(&prose);
-    let intent = classify(&terms);
+    let intent = classify(&terms, prose.contains('`'));
     let explicit_definition = asks_where_defined(&terms);
     let defect = terms.iter().any(|word| {
         matches!(
@@ -464,8 +459,17 @@ fn descriptive_words(words: &[String], identifiers: &[String]) -> usize {
 
 /// A task with at least this many descriptive words is a report, not a lookup.
 const REPORT_WORDS: usize = 2;
+/// With this many, a `where` or `defined` in it is part of the story.
+const LONG_REPORT_WORDS: usize = 12;
 
-fn classify(words: &[String]) -> &'static str {
+fn is_report(task: &str, identifiers: &[String]) -> bool {
+    let described = descriptive_words(&words(&request::subject(task)), identifiers);
+    described >= LONG_REPORT_WORDS
+        || described >= REPORT_WORDS
+            && !asks_where_defined(&words(&request::clauses_about_code(task)))
+}
+
+fn classify(words: &[String], quoted: bool) -> &'static str {
     // Turkish passive `implement edilmiş` asks how it is built, not who implements it.
     let passive = |i: usize| {
         words[i] == "implement" && words.get(i + 1).is_some_and(|n| n.starts_with("edil"))
@@ -477,13 +481,41 @@ fn classify(words: &[String]) -> &'static str {
     };
     if has(IMPACT_WORDS, IMPACT_STEMS) {
         "impact"
-    } else if has(TEST_WORDS, TEST_STEMS) {
+    } else if asks_for_tests(words, quoted) {
         "tests"
     } else if has(CALLER_WORDS, CALLER_STEMS) {
         "callers"
     } else {
         "definition"
     }
+}
+
+/// Whether the task asks to be shown tests. Beside quoted code any test word
+/// does (`is `parse` tested?`). Otherwise a test runner, a protocol spec or a
+/// cipher suite is a subject like any other, and tests must be asked for.
+fn asks_for_tests(words: &[String], quoted: bool) -> bool {
+    let is = |w: &String, set: &[&str]| set.contains(&w.as_str());
+    let test = |w: &String| {
+        w.starts_with("test")
+            || w.starts_with("sına")
+            || is(w, &["spec", "specs", "suite", "suites"])
+    };
+    words.iter().enumerate().any(|(i, word)| {
+        let asked = || {
+            let mut before = words[..i].iter().rev().take(3);
+            before.any(|w| is(w, &["find", "which", "where", "show", "list", "hangi"]))
+        };
+        let covers = || {
+            let mut after = words[i + 1..].iter().take(3);
+            after.any(|w| w.starts_with("cover") || w.starts_with("exercis"))
+        };
+        let subject = || {
+            is(word, &["tests", "specs"]) && words.get(i + 1).is_some_and(|w| is(w, &["for", "of"]))
+        };
+        test(word) && (quoted || asked() || covers() || subject())
+            || word.starts_with("sına")
+            || word.starts_with("testl")
+    })
 }
 
 const TEXT_EXTENSIONS: &[&str] = &[
@@ -493,8 +525,8 @@ const TEXT_EXTENSIONS: &[&str] = &[
 /// Files a task names by path or file name (`src/lib.rs`, `a\b.py`,
 /// `README.md`), with `/` separators: tokens whose last segment has a known
 /// source or text extension. A Turkish suffix after `'` is dropped.
-fn file_paths(task: &str) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
+fn file_paths(task: &str) -> Vec<(String, Option<usize>)> {
+    let mut found = Vec::new();
     for token in task.split_whitespace() {
         let token = token
             .trim_matches(|c: char| {
@@ -505,6 +537,16 @@ fn file_paths(task: &str) -> Vec<String> {
             .next()
             .unwrap_or_default()
             .replace('\\', "/");
+        // Editor and compiler locations: path:line[:column].
+        let token = token.strip_prefix("./").unwrap_or(&token);
+        let location = |s: &str| s.parse::<usize>().ok().filter(|n| *n > 0);
+        let (token, line) = match token.rsplit_once(':') {
+            Some((path, n)) if location(n).is_some() => match path.rsplit_once(':') {
+                Some((path, row)) if location(row).is_some() => (path, location(row)),
+                _ => (path, location(n)),
+            },
+            _ => (token, None),
+        };
         let named = token.rsplit('/').next().unwrap_or_default();
         let known = named.rsplit_once('.').is_some_and(|(stem, ext)| {
             let ext = ext.to_ascii_lowercase();
@@ -512,8 +554,11 @@ fn file_paths(task: &str) -> Vec<String> {
                 && (CODE_EXTENSIONS.contains(&ext.as_str())
                     || TEXT_EXTENSIONS.contains(&ext.as_str()))
         });
-        if known && !token.contains("://") && !found.contains(&token) {
-            found.push(token);
+        if known && !token.contains("://") {
+            let target = (token.to_owned(), line);
+            if !found.contains(&target) {
+                found.push(target);
+            }
         }
     }
     found
@@ -1090,18 +1135,29 @@ fn definitions(
 fn files_named(
     root: &Path,
     conn: &Connection,
-    paths: &[String],
+    paths: &[(String, Option<usize>)],
+    words: &[String],
     report: &mut ContextReport,
     candidates: &mut Vec<Evidence>,
 ) -> Result<()> {
+    let hints = serde_json::to_string(
+        &words
+            .iter()
+            .filter(|w| !STOPWORDS.contains(&w.as_str()))
+            .take(12)
+            .collect::<Vec<_>>(),
+    )?;
     let mut stmt = conn.prepare(
         "SELECT path, hash FROM files
          WHERE lower(path) = lower(?1) OR substr(lower(path), -length(?1) - 1) = '/' || lower(?1)
-         ORDER BY path LIMIT ?2",
+         ORDER BY lower(path) = lower(?1) DESC,
+           (SELECT count(DISTINCT value) FROM json_each(?3)
+            WHERE instr('/' || lower(files.path), '/' || value || '/') > 0) DESC,
+           length(path), path LIMIT ?2",
     )?;
-    for named in paths {
+    for (named, line) in paths {
         let files = stmt
-            .query_map(params![named, (MAX_NAMED_FILES + 1) as i64], |row| {
+            .query_map(params![named, (MAX_NAMED_FILES + 1) as i64, hints], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -1112,7 +1168,7 @@ fn files_named(
         } else if files.len() > MAX_NAMED_FILES {
             report.truncated = true;
             report.missing.push(format!(
-                "`{named}` matches more than {MAX_NAMED_FILES} indexed files; only the first {MAX_NAMED_FILES} by path are shown"
+                "`{named}` matches more than {MAX_NAMED_FILES} indexed files; only the top {MAX_NAMED_FILES} are shown"
             ));
         }
         for (path, hash) in files.into_iter().take(MAX_NAMED_FILES) {
@@ -1121,12 +1177,8 @@ fn files_named(
                 continue;
             };
             let lines: Vec<&str> = text.lines().collect();
-            let rows = definitions_in_file(conn, &path, &hash, MAX_FILE_DEFINITIONS + 1)?;
-            if rows.len() > MAX_FILE_DEFINITIONS {
-                report.truncated = true;
-                report.missing.push(format!(
-                    "`{path}` has more than {MAX_FILE_DEFINITIONS} definitions; only the first {MAX_FILE_DEFINITIONS} are listed"
-                ));
+            if report.ranked.len() < MAX_NAMED_FILES && !report.ranked.contains(&path) {
+                report.ranked.push(path.clone());
             }
             let redacted = |range: std::ops::Range<usize>| {
                 lines
@@ -1137,17 +1189,42 @@ fn files_named(
                     .collect::<Vec<_>>()
                     .join("\n")
             };
+            let rows = if line.is_some() {
+                Vec::new()
+            } else {
+                definitions_in_file(conn, &path, &hash, MAX_FILE_DEFINITIONS + 1)?
+            };
+            if rows.len() > MAX_FILE_DEFINITIONS {
+                report.truncated = true;
+                report.missing.push(format!(
+                    "`{path}` has more than {MAX_FILE_DEFINITIONS} definitions; only the first {MAX_FILE_DEFINITIONS} are listed"
+                ));
+            }
             if rows.is_empty() {
-                let end = lines.len().clamp(1, MAX_BODY_LINES);
+                let (start, end, enclosing) = match *line {
+                    Some(n) if n <= lines.len() => (
+                        n.saturating_sub(2).max(1),
+                        (n + 2).min(lines.len()),
+                        containing(conn, &path, &hash, n)?
+                            .into_iter()
+                            .next()
+                            .map(|(name, _)| name),
+                    ),
+                    Some(n) => {
+                        report.missing.push(format!("`{path}` has no line {n}"));
+                        continue;
+                    }
+                    None => (1, lines.len().clamp(1, MAX_BODY_LINES), None),
+                };
                 candidates.push(Evidence {
-                    kind: "file",
+                    kind: if line.is_some() { "match" } else { "file" },
                     in_test: is_test_path(&path),
                     path,
-                    line: 1,
+                    line: start,
                     end_line: end,
-                    enclosing: None,
-                    text: redacted(0..end.min(lines.len())),
-                    digest: None,
+                    enclosing,
+                    text: redacted(start - 1..end.min(lines.len())),
+                    digest: Some(hash),
                     relevance_score: 0.5,
                 });
                 continue;
@@ -1658,9 +1735,10 @@ fn only_method_syntax(line: &str, identifier: &str) -> bool {
 }
 
 const CODE_EXTENSIONS: &[&str] = &[
-    "c", "cc", "cjs", "cpp", "cs", "cxx", "go", "h", "hh", "hpp", "hxx", "java", "js", "jsx", "kt",
-    "lua", "m", "mjs", "mm", "php", "ps1", "py", "pyi", "rb", "rs", "scala", "sh", "swift", "ts",
-    "tsx",
+    "bash", "bats", "c", "cc", "cjs", "clj", "cpp", "cs", "cts", "cxx", "dart", "erl", "ex", "exs",
+    "fs", "go", "h", "hh", "hpp", "hs", "hxx", "java", "jl", "js", "jsx", "kt", "kts", "lua", "m",
+    "mjs", "ml", "mm", "mts", "nim", "php", "pl", "pm", "ps1", "psm1", "py", "pyi", "r", "rake",
+    "rb", "rs", "scala", "sh", "svelte", "swift", "ts", "tsx", "vue", "zig", "zsh",
 ];
 
 pub(crate) fn is_code_path(path: &str) -> bool {
@@ -1682,6 +1760,14 @@ const DEFINITION_KEYWORDS: &[&str] = &[
 ];
 
 pub(crate) fn is_test_path(path: &str) -> bool {
+    // Match FooTest.java and FooTests.cs without treating latest.rs as a test.
+    let stem = path
+        .rsplit('/')
+        .next()
+        .unwrap_or(path)
+        .split('.')
+        .next()
+        .unwrap_or_default();
     let lower = path.to_lowercase();
     let name = lower.rsplit('/').next().unwrap_or(&lower);
     lower.split('/').any(|part| {
@@ -1690,7 +1776,9 @@ pub(crate) fn is_test_path(path: &str) -> bool {
             "test" | "tests" | "__tests__" | "spec" | "specs" | "testing"
         )
     }) || name.starts_with("test_")
-        || [".test.", ".spec.", "_test.", "_tests."]
+        || stem.ends_with("Test")
+        || stem.ends_with("Tests")
+        || [".test.", ".spec.", "_test.", "_tests.", "_spec."]
             .iter()
             .any(|marker| name.contains(marker))
 }
@@ -1744,80 +1832,165 @@ pub(crate) fn is_auxiliary_path(path: &str) -> bool {
     })
 }
 
-/// Natural-language task: lexical retrieval over the content words only,
-/// each hit shown inside its enclosing definition with two lines of context.
-fn concept(
+fn throw_site(path: &str, lines: &[&str], names: &[String]) -> Option<usize> {
+    let raises = |line: &str| {
+        let mut words = line.split_whitespace();
+        if !matches!(words.next(), Some("raise" | "throw")) {
+            return false;
+        }
+        let mut target = words.next().unwrap_or_default();
+        if target == "new" {
+            target = words.next().unwrap_or_default();
+        }
+        let class = target
+            .split(['(', '{', ';', ','])
+            .next()
+            .unwrap_or_default()
+            .rsplit(['.', ':'])
+            .next()
+            .unwrap_or_default();
+        names.iter().any(|name| name == class)
+    };
+    if !lines.iter().any(|line| raises(line)) {
+        return None;
+    }
+    let style = comment_style(path);
+    let mut carry = Carry::default();
+    lines.iter().position(|line| {
+        let in_string = carry.string.is_some();
+        let code = code_text(line, style, &mut carry);
+        !in_string && raises(&code)
+    })
+}
+
+/// The lines shown for one ranked file.
+struct Excerpt {
+    centre: usize,
+    first: usize,
+    last: usize,
+    text: String,
+    /// Centred on the line that raises an exception the task names.
+    raises: bool,
+}
+
+/// Excerpts of `files`, each read and verified now; `None` for a stale one.
+fn excerpts(
     root: &Path,
-    database: &Path,
-    words: &[String],
-    conn: &Connection,
-    report: &mut ContextReport,
-    candidates: &mut Vec<Evidence>,
-) -> Result<()> {
-    let content: Vec<&str> = words
-        .iter()
-        .flat_map(|word| word.split('_'))
-        .filter(|word| word.chars().count() > 1)
-        .filter(|w| !STOPWORDS.contains(w) && !CALLER_WORDS.contains(w) && !TEST_WORDS.contains(w))
-        .collect();
-    if content.is_empty() {
-        report
-            .missing
-            .push("the task names no code identifiers or content words".to_string());
-        return Ok(());
-    }
-    let found = search_concept_in_db(root, database, &content.join(" "), 32)?;
-    if found.truncated {
-        report.truncated = true;
-        report.missing.push("concept retrieval uses a bounded candidate window and at most 32 ranked files; narrow the task to inspect more".to_string());
-    }
-    report.stale_results_discarded += found.stale_results_discarded;
-    let mut hash_of = conn.prepare_cached("SELECT hash FROM files WHERE path = ?1")?;
-    for hit in found.hits {
-        let Ok(hash) = hash_of.query_row(params![hit.path], |row| row.get::<_, String>(0)) else {
-            continue;
-        };
-        let Some(text) = live_source(root, &hit.path, &hash) else {
-            report.stale_results_discarded += 1;
-            continue;
-        };
+    ranking: &ranker::Ranking,
+    files: &[ranker::Ranked],
+    names: &[String],
+) -> Vec<Option<Excerpt>> {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
+    let share = files.len().div_ceil(threads).max(1);
+    let read = |hit: &ranker::Ranked| {
+        let text = live_source(root, &hit.path, &hit.hash)?;
         let lines: Vec<&str> = text.lines().collect();
-        let first = hit.line.saturating_sub(2).max(1);
-        let last = (hit.line + 2).min(lines.len()).max(first);
-        let snippet = lines
+        // A report often points at an exception import. Prefer its verified
+        // raise/throw site and cite the enclosing function at that line.
+        let source = !names.is_empty()
+            && is_code_path(&hit.path)
+            && !is_test_path(&hit.path)
+            && !is_vendored_path(&hit.path)
+            && !is_auxiliary_path(&hit.path);
+        let throws = if source {
+            throw_site(&hit.path, &lines, names)
+        } else {
+            None
+        };
+        let centre = throws.map_or_else(|| ranking.line(&text), |index| index + 1);
+        let first = centre.saturating_sub(2).max(1);
+        let last = (centre + 2).min(lines.len()).max(first);
+        let text = lines
             .get(first - 1..last)
             .unwrap_or_default()
             .iter()
             .map(|line| findex_core::redact_secrets(line).into_owned())
             .collect::<Vec<_>>()
             .join("\n");
-        let enclosing = containing(conn, &hit.path, &hash, hit.line)?
+        Some(Excerpt {
+            centre,
+            first,
+            last,
+            text,
+            raises: throws.is_some(),
+        })
+    };
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = files
+            .chunks(share)
+            .map(|part| scope.spawn(|| part.iter().map(read).collect::<Vec<_>>()))
+            .collect();
+        workers
             .into_iter()
-            .next()
-            .map(|(name, _)| name);
-        candidates.push(Evidence {
-            kind: if hit.match_kind == "definition" {
-                "definition"
-            } else {
-                "match"
-            },
-            in_test: is_test_path(&hit.path),
-            path: hit.path,
-            line: first,
-            end_line: last,
-            enclosing,
-            text: snippet,
-            digest: Some(hash.clone()),
-            relevance_score: match hit.match_kind {
-                "definition" => 1.0,
-                _ => 0.7,
-            },
-        });
+            .flat_map(|w| {
+                w.join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .collect()
+    })
+}
+
+/// Natural-language task: rank files, each shown at the lines that cover the
+/// task best, inside their enclosing definition with two lines of context.
+fn concept(
+    root: &Path,
+    task: &str,
+    conn: &Connection,
+    report: &mut ContextReport,
+    candidates: &mut Vec<Evidence>,
+) -> Result<()> {
+    let tests_first = report.intent == "tests";
+    let ranking = ranker::rank_files(conn, task, tests_first)?;
+    if ranking.dense {
+        report.scope = "admitted indexed files; BLAKE3 verified when read; files ranked by lexical, syntax-name and local-embedding signals, not type-resolved";
+    }
+    if ranking.truncated || ranking.files.len() > MAX_RANKED {
+        report.truncated = true;
+        report.missing.push(format!("concept retrieval uses a bounded candidate window and at most {MAX_RANKED} ranked files; narrow the task to inspect more"));
+    }
+    let mut raised = Vec::new();
+    // Read a page of files at once; a further page only replaces stale ones.
+    for page in ranking.files.chunks(MAX_RANKED) {
+        if candidates.len() >= MAX_RANKED {
+            break;
+        }
+        let names: &[String] = if tests_first {
+            &[]
+        } else {
+            &report.identifiers
+        };
+        for (hit, shown) in page.iter().zip(excerpts(root, &ranking, page, names)) {
+            if candidates.len() >= MAX_RANKED {
+                break;
+            }
+            let Some(shown) = shown else {
+                report.stale_results_discarded += 1;
+                continue;
+            };
+            if shown.raises {
+                raised.push(hit.path.clone());
+            }
+            let enclosing = containing(conn, &hit.path, &hit.hash, shown.centre)?
+                .into_iter()
+                .next()
+                .map(|(name, _)| name);
+            candidates.push(Evidence {
+                kind: "match",
+                in_test: is_test_path(&hit.path),
+                path: hit.path.clone(),
+                line: shown.first,
+                end_line: shown.last,
+                enclosing,
+                text: shown.text,
+                digest: Some(hit.hash.clone()),
+                relevance_score: 0.7,
+            });
+        }
     }
     if candidates.is_empty() {
         report
             .missing
-            .push(format!("no indexed text matches: {}", content.join(" ")));
+            .push(format!("no indexed text matches: {task}"));
     }
     // Agents act on source; keep the lexical rank within source and prose.
     candidates.sort_by_key(|e| !is_code_path(&e.path));
@@ -1826,6 +1999,41 @@ fn concept(
             report.ranked.push(e.path.clone());
         }
     }
+    // Break a close tie only for a single throwing file in the verified window.
+    if let [path] = raised.as_slice() {
+        if let Some(index) = report.ranked.iter().take(3).position(|p| p == path) {
+            report.ranked[..=index].rotate_right(1);
+        }
+    }
+    Ok(())
+}
+
+/// A name defined in several files: the file the ranker prefers comes first.
+fn rank_definitions(
+    conn: &Connection,
+    task: &str,
+    report: &mut ContextReport,
+    candidates: &mut [Evidence],
+) -> Result<()> {
+    let paths = |candidates: &[Evidence]| {
+        let mut paths: Vec<String> = Vec::new();
+        for e in candidates.iter().filter(|e| e.kind == "definition") {
+            if !paths.contains(&e.path) {
+                paths.push(e.path.clone());
+            }
+        }
+        paths
+    };
+    if paths(candidates).len() < 2 {
+        return Ok(());
+    }
+    let ranking = ranker::rank_files(conn, task, false)?;
+    candidates.sort_by_key(|e| {
+        let place = ranking.files.iter().position(|hit| hit.path == e.path);
+        place.unwrap_or(usize::MAX)
+    });
+    report.ranked = paths(candidates);
+    report.ranked.truncate(5);
     Ok(())
 }
 
@@ -2016,6 +2224,7 @@ impl ContextReport {
             "intent": self.intent,
             "scope": self.scope,
             "identifiers": self.identifiers,
+            "ranked": self.ranked,
             "evidence": evidence,
             "missing": self.missing,
             "truncated": self.truncated,
@@ -2243,6 +2452,36 @@ mod tests {
 
     /// A task naming a file lists that file's definitions (or its head when
     /// it has none); an unknown file falls back to a text search.
+    #[test]
+    fn file_hints_rank_before_the_cap_and_support_editor_locations() {
+        let (root, _state, db) = project(&[
+            ("a/src/lib.rs", LIB),
+            ("b/src/lib.rs", LIB),
+            ("c/src/lib.rs", LIB),
+            ("d/src/lib.rs", LIB),
+            ("e/src/lib.rs", LIB),
+            ("src/lib.rs", LIB),
+            ("packages/billing/src/lib.rs", LIB),
+        ]);
+        for (task, first) in [
+            ("src/lib.rs", "src/lib.rs"),
+            (
+                "billing lib.rs dosyasını göster",
+                "packages/billing/src/lib.rs",
+            ),
+        ] {
+            let report = ask(&root, &db, task, 1200);
+            assert_eq!(report.evidence[0].path, first);
+            assert_eq!(report.ranked[0], first);
+            assert!(report.truncated);
+        }
+        let report = ask(&root, &db, r".\src\lib.rs:2:7", 1200);
+        assert_eq!(report.intent, "file");
+        assert_eq!(report.evidence[0].path, "src/lib.rs");
+        assert!(report.evidence[0].text.contains("cx + 1"));
+        assert!(report.evidence[0].digest.is_some());
+    }
+
     #[test]
     fn file_task_lists_definitions_of_the_named_file() {
         let (root, _state, db) = project(&[
@@ -2869,6 +3108,113 @@ mod tests {
     }
 
     #[test]
+    fn a_protocol_spec_is_not_necessarily_a_test_request() {
+        let (root, _state, db) = project(&[
+            ("src/parser.py", "def parse_frame(): pass"),
+            ("tests/frame.py", "def test_frame(): pass"),
+        ]);
+        for query in [
+            "frame parser ignores protocol spec",
+            "frame cipher suite mismatch",
+            "protocol spec for frame parsing",
+        ] {
+            let report = ask(&root, &db, query, 1000);
+            assert_eq!(report.ranked[0], "src/parser.py");
+            assert_eq!(report.intent, "concept");
+        }
+        assert_eq!(route("find specs for frame parsing"), "tests");
+    }
+
+    #[test]
+    fn a_question_about_test_tooling_is_not_a_request_for_tests() {
+        for task in [
+            "test runner worker pool scheduling",
+            "how the runner discovers and runs test files",
+            "how assertions report failures in tests",
+        ] {
+            assert_eq!(route(task), "concept", "{task}");
+        }
+        for task in [
+            "tests for the frame parser",
+            "which tests exercise retries",
+            "is `parse_frame` tested",
+        ] {
+            assert_eq!(route(task), "tests", "{task}");
+        }
+    }
+
+    #[test]
+    fn instructions_and_long_reports_do_not_turn_a_report_into_a_lookup() {
+        let named = ["Codec".to_owned()];
+        let report = "how Codec compresses large payloads";
+        assert!(is_report(report, &named));
+        assert!(is_report(
+            &format!("Task: {report}\nLocate the entry point and the core logic."),
+            &named
+        ));
+        assert!(!is_report("where is Codec defined", &named));
+        assert!(!is_report(
+            "Find where the Codec type is defined in this repository",
+            &named
+        ));
+        let story = "Codec fails where the payload has nested arrays, empty strings, negative \
+                     numbers, unicode keys, trailing commas or duplicate fields";
+        assert!(is_report(story, &named));
+    }
+
+    #[test]
+    fn a_type_name_in_a_question_does_not_hide_the_file_that_answers_it() {
+        let (root, _state, db) = project(&[
+            ("src/annotations.cs", "class MessagePack { }\n"),
+            (
+                "src/compression.cs",
+                "class Lz4Codec {\n  // compress the MessagePack payload with LZ4\n  void Compress() { }\n}\n",
+            ),
+        ]);
+        let report = ask(
+            &root,
+            &db,
+            "how LZ4 compression is applied to MessagePack payloads",
+            2000,
+        );
+        assert_eq!(report.ranked[0], "src/compression.cs", "{report:?}");
+    }
+
+    #[test]
+    fn a_name_defined_in_many_files_leads_with_the_file_named_after_it() {
+        let (root, _state, db) = project(&[
+            ("src/Codec.Async.cs", "partial class Codec { }\n"),
+            ("src/Codec.cs", "partial class Codec { }\n"),
+            ("src/Arrays.cs", "partial class Codec { }\n"),
+        ]);
+        let report = ask(&root, &db, "Codec", 2000);
+        assert_eq!(report.ranked[0], "src/Codec.cs", "{report:?}");
+        assert_eq!(report.evidence[0].path, "src/Codec.cs");
+        assert_eq!(report.ranked.len(), 3);
+    }
+
+    #[test]
+    fn tests_intent_selects_test_files_before_cutting_the_result_list() {
+        let (root, _state, db) = project(&[(
+            "src/InvoiceTest.java",
+            "class InvoiceTest { /* invoice */ }",
+        )]);
+        for i in 0..35 {
+            fs::write(
+                root.path().join(format!("Invoice{i}.java")),
+                "class Invoice { /* invoice */ }",
+            )
+            .expect("source");
+        }
+        synchronize_into(root.path(), &db).expect("sync");
+        let report = ask(&root, &db, "tests for invoice", 1200);
+        assert_eq!(report.ranked[0], "src/InvoiceTest.java");
+        assert_eq!(report.evidence[0].path, "src/InvoiceTest.java");
+        assert!(report.evidence[0].in_test);
+        assert!(!is_test_path("src/latest.rs"));
+    }
+
+    #[test]
     fn concept_task_ranks_test_code_after_source() {
         let (root, _state, db) = project(&[
             (
@@ -3078,6 +3424,8 @@ void render_duration() {}
         let report = ask(&root, &db, "parse header", 1200);
         let value = serde_json::to_value(&report).expect("JSON");
         assert_eq!(value["ranked"], json!(["src/loader.py", "src/notes.py"]));
+        let mcp: serde_json::Value = serde_json::from_str(&report.render_json()).expect("MCP");
+        assert_eq!(mcp["ranked"], value["ranked"]);
     }
 
     const REPORT_PROJECT: [(&str, &str); 2] = [
@@ -3102,12 +3450,62 @@ void render_duration() {}
         assert!(paths.contains(&"src/models.py"), "{report:?}");
         assert_eq!(
             report.ranked.first().map(String::as_str),
-            Some("src/exceptions.py")
+            Some("src/models.py")
         );
         assert!(
-            report.ranked.contains(&"src/models.py".to_string()),
+            report.ranked.contains(&"src/exceptions.py".to_string()),
             "{report:?}"
         );
+    }
+
+    #[test]
+    fn concept_finds_camel_case_words_when_the_named_type_is_absent() {
+        let (root, _state, db) = project(&[("src/codec.py", "def read_http_response(): pass\n")]);
+        let report = ask(&root, &db, "parseHttpResponse", 1200);
+        assert_eq!(report.ranked, ["src/codec.py"]);
+    }
+
+    #[test]
+    fn exception_evidence_skips_imports_strings_and_other_exceptions() {
+        let (root, _state, db) = project(&[
+            ("errors.py", "class InvalidToken(Exception): pass\n"),
+            ("client.py", "from errors import InvalidToken\n# InvalidToken error invalid token\n\n\n\n\ndef send():\n    raise InvalidToken()\n"),
+            ("example.py", "s = \"\"\"\nraise InvalidToken()\n\"\"\"\nraise Other(InvalidToken)\n"),
+        ]);
+        let report = ask(&root, &db, "InvalidToken error during request", 1500);
+        assert_eq!(report.ranked[0], "client.py");
+        let site = report
+            .evidence
+            .iter()
+            .find(|e| e.path == "client.py")
+            .expect("site");
+        assert!(site.text.contains("raise InvalidToken()"));
+        assert_eq!(
+            throw_site(
+                "a.java",
+                &[
+                    "/*",
+                    "throw new InvalidToken();",
+                    "*/",
+                    "throw new api.InvalidToken();"
+                ],
+                &report.identifiers
+            ),
+            Some(3)
+        );
+    }
+
+    #[test]
+    fn ambiguous_throw_sites_do_not_displace_the_definition() {
+        let (root, _state, db) = project(&[
+            ("errors.py", "class InvalidToken(Exception): pass\n"),
+            ("a.py", "def a():\n    raise InvalidToken()\n"),
+            ("b.py", "def b():\n    raise InvalidToken()\n"),
+        ]);
+        let report = ask(&root, &db, "InvalidToken error during request", 1500);
+        assert_eq!(report.ranked[0], "errors.py");
+        assert!(report.ranked.contains(&"a.py".to_string()));
+        assert!(report.ranked.contains(&"b.py".to_string()));
     }
 
     #[test]

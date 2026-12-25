@@ -19,7 +19,7 @@ Measured claims and their verdicts: [EVIDENCE.md](EVIDENCE.md).
 
 ### What is **not** implemented
 
-Live LSP orchestration, complete cross-language/type/call graph, hybrid embeddings, a general adaptive search planner, verified project memory, full source-code secret scanning (only excerpt redaction of common credential shapes exists) and token telemetry inside the CLI. Retrieval, performance, security, real Claude Code integration and a small matched Claude Code A/B study are measured by the [validation suite](../validation/README.md); see its report for what was and was not shown. Findex is still experimental. CLI searches reconcile before each query; warm MCP lexical and symbol lookups use a native watcher with safe fallbacks.
+Live LSP orchestration, complete cross-language/type/call graph, a general adaptive search planner, verified project memory, full source-code secret scanning (only excerpt redaction of common credential shapes exists) and token telemetry inside the CLI. Retrieval, performance, security, real Claude Code integration and a small matched Claude Code A/B study are measured by the [validation suite](../validation/README.md); see its report for what was and was not shown. Findex is still experimental. CLI searches reconcile before each query; warm MCP lexical and symbol lookups use a native watcher with safe fallbacks.
 
 ## Claude Code native plugin (no `findex claude` required)
 
@@ -198,7 +198,7 @@ periodically. Syntax definitions do **not** guarantee semantic references.
 
 The tracked `Cargo.lock` fixes the resolved Rust dependency graph. Windows
 CI enforces `--locked` for dependency resolution, Clippy, tests and native
-Release builds. A separate runner checks the declared minimum Rust 1.85.0
+Release builds. A separate runner checks the declared minimum Rust 1.89.0
 compatibility. Release CI provides `findex-windows-x64.zip` alongside its
 SHA-256 checksum file; the ZIP includes the build compiler versions and lock
 file. This is **not** a cryptographically signed or bit-for-bit reproducible

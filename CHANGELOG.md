@@ -10,6 +10,30 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 First release candidate. No earlier version was published.
 
+### Dependencies (2026-12-25)
+- Bundled SQLite moves to 3.54.1 (`rusqlite` 0.41), which fixes RUSTSEC-2026-0459. The minimum Rust version
+  is now 1.89, up from 1.85. Ranking is unchanged; the median question takes about 0.5 ms longer (FX-BM-026).
+- `serde_json` 1.0.157 and `rustix` 1.1.7 fix RUSTSEC-2026-0649, -0650, -0659 and -0486.
+
+### Plain-language ranking (2026-12-25)
+- `findex_context` and `findex_rank` share a new ranker with fitted weights in place of the hand-tuned
+  multipliers described below. On 42 benchmark repositories never used for fitting: NDCG@10 0.878 without a
+  model, 0.897 with it, Semble 0.865.
+- Instructions around a subject (`Find the code for X. I need to modify it, so list the files first.`, in English or
+  Turkish) no longer take part in ranking. Plain questions and names are untouched.
+- The ranker learns from the project while answering: files that define what the best matches use, or sit beside
+  them, move up. It adds no file and stores nothing.
+- Each file's words are counted once, when it is indexed. Median answer 17.9 ms to 6.1 ms on 21 repositories.
+- `findex_context` accepts tasks up to 8,000 bytes (was 1,000), and a long report that names an identifier is
+  ranked as a report.
+- Optional local embedding table in `findex-model/`; checksum-pinned, never downloaded, not required.
+- A question that mentions a type or the word "test" is ranked as a question. Tests are shown when asked for
+  (`tests for ...`, `which tests ...`, or any test word beside quoted code). A bare name defined in several files
+  lists those files in rank order.
+- `findex_rank` hits now carry `line`, `score`, `reason` and `excerpt`; `bm25_score` and `signals` are gone.
+- Known loss: without the model, the 65 issues the old multipliers were tuned on go from hit@1 0.585 to 0.462
+  (hit@10 0.923 to 0.985). The 55 later issues go from 0.382 to 0.418 (hit@10 0.800 to 0.909).
+
 ### Performance and installation
 - Bound native source reads to at most eight workers while keeping SQLite
   writes ordered and transactional; recheck cloud-only, size and link status
