@@ -4,18 +4,14 @@
 //! and adds how the leading functions use each other, from the static analysis of
 //! `findex-semantics`. A suspect is a place to look at first, not a proven cause.
 
+use crate::ranker::links::{Links, Use};
 use crate::ranker::{self, functions};
-use crate::{live_source, semantic, Result};
-use findex_semantics::{supported, LinkKind};
+use crate::{live_source, Result};
 use rusqlite::Connection;
 use serde::Serialize;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-/// Files whose names are resolved to relate the leading functions.
-const RELATED_FILES: usize = 12;
-/// Source of those files. Resolving a file costs more the larger it is.
-const RELATED_BYTES: usize = 600_000;
 const MAX_RELATIONS: usize = 4;
 
 /// How a suspect uses, or is used by, another one of the list.
@@ -79,34 +75,39 @@ pub(crate) fn located(
     limit: usize,
 ) -> Result<Located> {
     let root = project.canonicalize()?;
-    let ranked = functions::ranked(conn, ranking, report)?;
-    let best = ranked.first().map_or(0.0, |(score, _)| *score);
-    let mut files: Vec<&str> = ranked.iter().map(|(_, f)| f.path.as_str()).collect();
+    let verdict = functions::ranked(&root, database, conn, ranking, report)?;
+    let best = verdict.order.first().map_or(0.0, |i| verdict.scores[*i]);
+    let mut files: Vec<&str> = verdict.functions.iter().map(|f| f.path.as_str()).collect();
     files.sort_unstable();
     files.dedup();
     let mut out = Located {
-        functions_considered: ranked.len(),
+        functions_considered: verdict.functions.len(),
         files_considered: files.len(),
         functions: Vec::new(),
         stale_results_discarded: 0,
         scope: SCOPE,
     };
-    let mut sources: HashMap<&str, Option<usize>> = HashMap::new();
-    for (score, function) in &ranked {
+    let mut live: HashMap<&str, bool> = HashMap::new();
+    let mut shown: HashMap<usize, usize> = HashMap::new();
+    for index in &verdict.order {
+        let (function, score) = (&verdict.functions[*index], verdict.scores[*index]);
         if out.functions.len() >= limit {
             break;
         }
         let digest = &function.hash;
-        let live = sources
+        let live = live
             .entry(&function.path)
-            .or_insert_with(|| live_source(&root, &function.path, digest).map(|text| text.len()));
-        if live.is_none() {
+            .or_insert_with(|| live_source(&root, &function.path, digest).is_some());
+        if !*live {
             out.stale_results_discarded += 1;
             continue;
         }
+        shown.insert(*index, out.functions.len());
         let mut uncertain = Vec::new();
-        if function.signals[17] > 0.0 && function.signals[23] > 0.0 {
-            let same = function.signals[23].exp().round() as usize - 1;
+        if function.signals[functions::own::NAME_WRITTEN] > 0.0
+            && function.signals[functions::own::NAMESAKES] > 0.0
+        {
+            let same = function.signals[functions::own::NAMESAKES].exp().round() as usize - 1;
             uncertain.push(format!(
                 "the report names `{}`, which {same} other function{} also called",
                 function.name,
@@ -129,75 +130,27 @@ pub(crate) fn located(
             digest: digest.clone(),
         });
     }
-    let size = |path: &str| sources.get(path).copied().flatten().unwrap_or(0);
-    relate(project, database, &mut out.functions, &size)?;
+    relate(&verdict.links, &shown, &mut out.functions);
     Ok(out)
 }
 
-/// Notes which suspects call, name or replace each other.
-fn relate(
-    project: &Path,
-    database: &Path,
-    suspects: &mut [Suspect],
-    size: &dyn Fn(&str) -> usize,
-) -> Result<()> {
-    let mut files: Vec<String> = Vec::new();
-    let mut bytes = 0;
-    for suspect in suspects.iter() {
-        if files.len() < RELATED_FILES && supported(&suspect.path) && !files.contains(&suspect.path)
-        {
-            bytes += size(&suspect.path);
-            if bytes > RELATED_BYTES {
-                break;
-            }
-            files.push(suspect.path.clone());
-        }
-    }
-    if files.is_empty() || suspects.len() < 2 {
-        return Ok(());
-    }
-    let names: Vec<String> = suspects
-        .iter()
-        .map(|s| s.name.rsplit('.').next().unwrap_or(&s.name).to_owned())
-        .collect();
-    let links = semantic::ask(project, database, None, move |program| {
-        let keep = |name: &str| names.iter().any(|n| n == name);
-        let mut all = Vec::new();
-        for path in &files {
-            all.extend(program.links(path, &keep));
-        }
-        all
-    })?;
-    let at = |path: &str, line: usize| {
-        let inside = suspects
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| s.path == path && s.start_line <= line && line <= s.end_line);
-        inside.max_by_key(|(_, s)| s.start_line).map(|(i, _)| i)
-    };
+/// Notes which suspects call, name or replace each other. `shown` maps functions to places.
+fn relate(links: &Links, shown: &HashMap<usize, usize>, suspects: &mut [Suspect]) {
     type Verbs = (&'static str, &'static str, u32);
     let mut found: BTreeMap<(usize, usize), Verbs> = BTreeMap::new();
-    let mut open: BTreeMap<usize, usize> = BTreeMap::new();
-    for link in &links {
-        let Some(from) = at(&link.path, link.line as usize) else {
+    for edge in &links.edges {
+        let (Some(from), Some(to)) = (shown.get(&edge.from), shown.get(&edge.to)) else {
             continue;
         };
-        let (does, done) = match link.kind {
-            LinkKind::Call => ("calls", "called by"),
-            LinkKind::Reference => ("refers to", "referred to by"),
-            LinkKind::Override => ("overrides", "overridden by"),
-            _ => continue,
+        let (does, done) = match edge.kind {
+            Use::Call => ("calls", "called by"),
+            Use::Reference => ("refers to", "referred to by"),
+            Use::Override => ("overrides", "overridden by"),
+            Use::Type => continue,
         };
-        if link.to.is_empty() {
-            if link.kind == LinkKind::Call && link.status == findex_semantics::Status::Unresolved {
-                *open.entry(from).or_default() += 1;
-            }
-            continue;
-        }
-        for to in &link.to {
-            if let Some(to) = at(&to.path, to.line as usize).filter(|to| *to != from) {
-                found.entry((from, to)).or_insert((does, done, link.line));
-            }
+        let said = found.entry((*from, *to)).or_insert((does, done, edge.line));
+        if edge.kind == Use::Call {
+            *said = (does, done, edge.line);
         }
     }
     let names: Vec<String> = suspects.iter().map(|s| s.name.clone()).collect();
@@ -214,13 +167,20 @@ fn relate(
             }
         }
     }
+    let last = |name: &str| name.rsplit('.').next().unwrap_or(name).to_owned();
+    let known: HashSet<String> = names.iter().map(|n| last(n)).collect();
+    let mut open: BTreeMap<usize, usize> = BTreeMap::new();
+    for (from, name) in &links.open {
+        if let Some(from) = shown.get(from).filter(|_| known.contains(name)) {
+            *open.entry(*from).or_default() += 1;
+        }
+    }
     for (index, count) in open {
         suspects[index].uncertain.push(format!(
             "{count} call{} in it by the name of a suspect could not be resolved",
             if count == 1 { "" } else { "s" }
         ));
     }
-    Ok(())
 }
 
 impl Located {

@@ -11,8 +11,22 @@ use crate::{camel_parts, context, dense, request, symbols, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
 
+/// Names the places of a list of signals, and lists the names for `fit_functions.py`.
+macro_rules! signals {
+    ($all:ident: $($name:ident),* $(,)?) => {
+        #[allow(non_camel_case_types, clippy::upper_case_acronyms, dead_code)]
+        enum Place { $($name),* }
+        $(#[allow(dead_code)] pub(crate) const $name: usize = Place::$name as usize;)*
+        #[allow(dead_code)]
+        pub(crate) const $all: &[&str] = &[$(stringify!($name)),*];
+    };
+}
+pub(crate) use signals;
+
+#[rustfmt::skip]
 mod function_weights;
 pub(crate) mod functions;
+pub(crate) mod links;
 pub(crate) mod regions;
 
 /// Files scored per task, best lexical matches first.

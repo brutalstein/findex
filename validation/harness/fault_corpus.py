@@ -294,6 +294,11 @@ def checkout(tree: Path, repo: str, commit: str) -> None:
     (tree / ".ready").touch()
 
 
+def read(home: Path, split: str, name: str) -> dict:
+    with gzip.open(home / "units" / split / (key(name) + ".json.gz"), "rt", encoding="utf-8") as file:
+        return json.load(file)
+
+
 def load(home: Path, split: str) -> list[dict]:
     rows = []
     for path in sorted((home / "units" / split).glob("*.json.gz")):
