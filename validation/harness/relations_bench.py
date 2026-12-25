@@ -345,7 +345,7 @@ def grade(job: tuple) -> dict:
         rivals = [s for s in sites if s["name"] in (link[4], link[9]) and (link[3] is None or not placed or s["col"] == link[3])]
         if not rivals:
             return "nosite"
-        if any(s["status"] == "unknown" for s in rivals):
+        if any(s["status"] == "unknown" or s.get("any") for s in rivals):
             return "unjudged"
         near = [t for s in rivals for t in wanted(s)]
         return "dispatch" if near and truth.dispatch((link[6], link[7]), near) else "wrong"

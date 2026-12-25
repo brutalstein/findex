@@ -130,7 +130,7 @@ def grade(job: tuple) -> dict:
         for site in answers["sites"]:
             chain = site.get("callers") or []
             caller = nodes.node(file, chain[0][0] if chain else 0) if site["kind"] != "reference" else nodes.user(file, site["line"])
-            if site["status"] == "unknown":
+            if site["status"] == "unknown" or site.get("any"):
                 unknown.add((caller, site["name"]))
             called = site["kind"] != "reference"
             needed = [t for t in (site["callable"] if "callable" in site and called else site["targets"]) if t[3] in NAMED]
@@ -247,7 +247,7 @@ def grade(job: tuple) -> dict:
             start = {n for n in (*all_uses, *of_file[file]) if n[0] == file}
             want, may = ({n[0] for n in reach(graph, of, 2)} - {file} for graph, of in ((uses, of_file[file]), (all_uses, start)))
             got = {hit["path"] for hit in answer.get("hits", ()) if hit["interpretation"] != "possible-run-time-dispatch"
-                   and not any(s["status"] == "unknown" for s in truth.lines[(hit["path"], hit["referenced_at_line"])] if s["name"] == hit["via_symbol"].split(".")[-1])} - {file}
+                   and not any(s["status"] == "unknown" or s.get("any") for s in truth.lines[(hit["path"], hit["referenced_at_line"])] if s["name"] == hit["via_symbol"].split(".")[-1])} - {file}
             count["got"] += len(got)
             count["good"] += len(got & may)
             count["asked"] += 1

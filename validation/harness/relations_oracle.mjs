@@ -92,6 +92,8 @@ function answer(checker, node) {
   if (inside.some((t) => t[3] === "variable" || t[3] === "param" || t[3] === "property")) {
     const { fixed, via } = behind(checker, symbol, node);
     if (via.length) { out.via = via; out.fixed = fixed; }
+    // A name of type `any`: the compiler has the variable, but says nothing about what it holds.
+    else if (checker.getTypeAtLocation(node).flags & ts.TypeFlags.Any) out.any = true;
   }
   return out;
 }
