@@ -115,6 +115,10 @@ impl Program<'_> {
     fn follow(&mut self, hits: &[Hit], called: bool, depth: u32, found: &mut Found) {
         for hit in hits {
             let (file, value, fixed) = match &hit.slot {
+                Slot::Def(at) if self.is_package_block(*at) => {
+                    found.outside = true;
+                    continue;
+                }
                 Slot::Def(at) => {
                     self.add_target(*at, found);
                     continue;
@@ -353,6 +357,10 @@ impl Program<'_> {
                 Slot::Folder(dir) => {
                     let dir = self.text(dir);
                     self.submodule(&dir, import.name)
+                }
+                Slot::Def(block) => {
+                    let seen = &mut HashSet::new();
+                    self.from_package(block, import.name, Space::Any, seen)
                 }
                 other => vec![self.plain(other)],
             };

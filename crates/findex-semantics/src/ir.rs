@@ -430,6 +430,13 @@ pub struct ImportSite {
     pub module: Sym,
 }
 
+/// `declare module "x" { … }`, or `declare global { … }` without a module.
+pub struct Block {
+    pub module: Option<Sym>,
+    pub scope: ScopeId,
+    pub def: DefId,
+}
+
 pub struct File {
     pub path: Rc<str>,
     pub lang: Lang,
@@ -448,6 +455,7 @@ pub struct File {
     pub stars: Vec<Sym>,
     pub export_equals: Option<ExprId>,
     pub added: Vec<Added>,
+    pub ambient: Vec<Block>,
     pub has_errors: bool,
 }
 

@@ -49,6 +49,7 @@ impl<'a> Lower<'a> {
                 types: Vec::new(),
                 sites: Vec::new(),
                 imports: Vec::new(),
+                ambient: Vec::new(),
                 exports: HashMap::new(),
                 stars: Vec::new(),
                 export_equals: None,

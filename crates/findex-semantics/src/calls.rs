@@ -654,14 +654,17 @@ impl Program<'_> {
             }
             (Tuple(a), Tuple(b)) => {
                 let rest = |all: &[Ty]| all.iter().any(|t| matches!(t, Rest(_)));
-                if rest(a) || rest(b) {
+                if rest(b) || rest(&a[..a.len().saturating_sub(1)]) {
                     return None;
                 }
-                if a.len() != b.len() {
+                // `[A, ...infer Others]`
+                let ends_open = rest(a);
+                let least = a.len() - usize::from(ends_open);
+                if b.len() < least || !ends_open && b.len() > least {
                     return Some(false);
                 }
                 let mut known = Some(true);
-                for (x, y) in a.iter().zip(b.iter()) {
+                for (x, y) in a[..least].iter().zip(b.iter()) {
                     match self.fits(x, y) {
                         Some(true) => {}
                         Some(false) => return Some(false),
@@ -718,8 +721,26 @@ impl Program<'_> {
                 })
             }
             (Inst(at, _), Func(..)) => {
-                let def = self.def(*at);
-                (def.kind == DefKind::Class && !self.is_lib(at.0)).then_some(false)
+                let (class, lib) = (self.def(*at).kind == DefKind::Class, self.is_lib(at.0));
+                if class && !lib {
+                    return Some(false);
+                }
+                // `f({ name: … })`: a plain function is no set of options.
+                let mut plain = !lib && !self.is_py(at.0);
+                for (one, _) in self.linear(*at).iter() {
+                    plain &= one.0 != OUTSIDE && !self.is_lib(one.0);
+                    plain = plain
+                        && self.def(*one).members.iter().all(|m| {
+                            let field = matches!(m.kind, MemberKind::Field(_) | MemberKind::Def(_));
+                            let own = |n: Sym| matches!(&*self.text(n), "name" | "length");
+                            field
+                                && m.name.is_some_and(|n| {
+                                    !own(n) || self.is_optional(&self.files[one.0 as usize], m)
+                                })
+                        });
+                }
+                let written = matches!(given, Func(f, _) if !self.is_lib(f.0));
+                (plain && written).then_some(false)
             }
             _ => None,
         }
@@ -758,8 +779,7 @@ impl Program<'_> {
                     return None;
                 }
                 let text = self.text(name);
-                let after = f.source.get(member.at as usize + text.len()..);
-                let optional = after.is_some_and(|s| s.trim_start().starts_with('?'));
+                let optional = self.is_optional(&f, member);
                 match self.present(given, name) {
                     Some(true) => {}
                     // `[symbolObservable]` may be the same key under another name.
@@ -786,6 +806,13 @@ impl Program<'_> {
             }
         }
         known
+    }
+
+    /// `name?: …`
+    fn is_optional(&self, f: &File, member: &Member) -> bool {
+        let length = member.name.map_or(0, |n| self.text(n).len());
+        let after = f.source.get(member.at as usize + length..);
+        after.is_some_and(|s| s.trim_start().starts_with('?'))
     }
 
     /// Is there a member of this name? Looks at names only, without types.
@@ -984,8 +1011,19 @@ impl Program<'_> {
                 }
             }
             (Ty::Tuple(a), Ty::Tuple(b)) => {
-                for (x, y) in a.iter().zip(b.iter()) {
-                    self.unify(x, y, out, depth + 1);
+                for (i, x) in a.iter().enumerate() {
+                    match (x, b.get(i)) {
+                        (Ty::Rest(all), y) if !matches!(y, Some(Ty::Rest(_))) => {
+                            // The rest of the list, unless more follows it.
+                            if i + 1 == a.len() {
+                                let tail = b.get(i..).unwrap_or_default().to_vec();
+                                self.unify(all, &Ty::Tuple(Rc::new(tail)), out, depth + 1);
+                            }
+                            break;
+                        }
+                        (_, Some(y)) => self.unify(x, y, out, depth + 1),
+                        _ => break,
+                    }
                 }
             }
             (Ty::Tuple(a), _) => {
@@ -1127,6 +1165,13 @@ impl Program<'_> {
                 let theirs = self.hits_type(&theirs);
                 self.unify(&ours, &theirs, out, depth + 1);
             }
+        }
+        // `theClass: new () => T` given a class.
+        let news = |d: &Def| d.members.iter().any(|m| matches!(m.kind, MemberKind::New(_)));
+        if matches!(given, Ty::Class(..)) && news(self.def(at)) {
+            let ours = self.made_by(wanted, Vec::new());
+            let theirs = self.made_by(given, Vec::new());
+            self.unify(&ours, &theirs, out, depth + 1);
         }
         let ours = self.index_signature(wanted);
         if ours != Ty::Unknown {

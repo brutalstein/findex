@@ -107,6 +107,10 @@ impl Program<'_> {
                     return lazy();
                 }
                 let wanted = self.node_in(file, *extends, env);
+                // `number extends Ms["length"]` is decided once Ms is known, or asked for all the same.
+                if waits(&wanted) && self.forcing.last() != Some(&(file, node)) {
+                    return lazy();
+                }
                 let parts: Vec<Ty> = match &check {
                     Ty::Union(all) => all.to_vec(),
                     other => vec![other.clone()],
@@ -172,6 +176,14 @@ impl Program<'_> {
     /// `T[K]`
     pub(crate) fn indexed(&mut self, object: &Ty, index: &Ty) -> Ty {
         match index {
+            Ty::Str(name) if matches!(object, Ty::Tuple(_)) && &*self.text(*name) == "length" => {
+                match object {
+                    Ty::Tuple(all) if !all.iter().any(|t| matches!(t, Ty::Rest(_))) => {
+                        Ty::Int(all.len() as u32)
+                    }
+                    _ => Ty::Prim(Prim::Num),
+                }
+            }
             Ty::Str(name) => self.member_type(object, *name),
             Ty::Int(n) => self.element(object, *n),
             Ty::Union(all) => {
@@ -380,6 +392,10 @@ impl Program<'_> {
                 Slot::Folder(dir) => {
                     let dir = self.text(*dir);
                     out.extend(self.submodule(&dir, *name));
+                }
+                Slot::Def(at) if self.is_package_block(*at) => {
+                    let seen = &mut HashSet::new();
+                    out.extend(self.from_package(*at, *name, Space::Type, seen));
                 }
                 Slot::Def(at) => match self.def(*at).kind {
                     DefKind::Namespace => {

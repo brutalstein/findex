@@ -392,6 +392,7 @@ impl Program<'_> {
                     }
                 }
                 Slot::Outside => Ty::Outside,
+                Slot::Def(block) => Ty::Class(block, self.empty.clone()),
                 _ => Ty::Unknown,
             },
             Expr::Written(_) | Expr::Unknown => Ty::Unknown,

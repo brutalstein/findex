@@ -180,9 +180,7 @@ impl<'a> Lower<'a> {
             "ambient_declaration" => {
                 for child in children(node) {
                     if child.kind() == "statement_block" {
-                        for item in children(child) {
-                            self.statement(item);
-                        }
+                        self.block_for(None, node, child);
                     } else {
                         self.statement(child);
                     }
@@ -1393,6 +1391,25 @@ impl<'a> Lower<'a> {
         }
     }
 
+    fn block_for(&mut self, module: Option<Sym>, node: Node, body: Node) {
+        let def = self.new_def(DefKind::Namespace, None, node.start_byte(), node);
+        let (scope, outer) = (self.scope, self.def);
+        self.enter(def, node, ScopeKind::Block);
+        self.def = outer;
+        let own = self.scope;
+        self.file.ambient.push(Block {
+            module,
+            scope: own,
+            def,
+        });
+        let exports = std::mem::take(&mut self.file.exports);
+        for item in children(body) {
+            self.statement(item);
+        }
+        self.file.exports = exports;
+        self.leave(scope, outer);
+    }
+
     fn namespace(&mut self, node: Node) {
         let Some(name) = node.part("name") else {
             return;
@@ -1402,14 +1419,8 @@ impl<'a> Lower<'a> {
         };
         if name.kind() == "string" {
             // `declare module "x" { … }`: declarations for another module; read for the names it uses.
-            let outer = self.scope;
-            self.push_scope(ScopeKind::Block, self.def, node.start_byte());
-            let exports = std::mem::take(&mut self.file.exports);
-            for item in children(body) {
-                self.statement(item);
-            }
-            self.file.exports = exports;
-            self.scope = outer;
+            let module = self.string(name);
+            self.block_for(Some(module), node, body);
             return;
         }
         let sym = self.sym(name);

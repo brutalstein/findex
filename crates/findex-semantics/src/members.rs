@@ -87,10 +87,11 @@ impl Program<'_> {
             // Interfaces merged with this class, or its other declarations.
             for other in &def.also {
                 if f.defs[*other as usize].kind != DefKind::Alias {
-                    out.push(((at.0, *other), self.empty.clone()));
+                    out.push(((at.0, *other), self.same_params(at, (at.0, *other))));
                 }
             }
         }
+        out.extend(self.declared_elsewhere(at));
         lists.push(direct);
         // The merge of C3: the first head that no other list still has further on.
         loop {
@@ -130,7 +131,7 @@ impl Program<'_> {
     ) -> Vec<Hit> {
         let line = self.linear(at);
         let mut empty_so_far: Vec<Hit> = Vec::new();
-        for (class, own) in line.iter().skip(skip) {
+        for (place, (class, own)) in line.iter().skip(skip).enumerate() {
             if class.0 == OUTSIDE {
                 return vec![self.plain(Slot::Outside)];
             }
@@ -222,6 +223,14 @@ impl Program<'_> {
                 }
             }
             if !found.is_empty() {
+                // Python: what a base declares counts before what this one only assigns.
+                let assigned = |h: &Hit| matches!(&h.slot, Slot::Var(_, v, _) if v.ty.is_none());
+                if python && !declared && !f.library && found.iter().all(assigned) {
+                    let above = place + skip + 1;
+                    if let Some(better) = self.declared_above(at, env, name, on_class, above) {
+                        return better;
+                    }
+                }
                 // Python: `x = None` in one class and a value in one it inherits from: keep looking for the value.
                 if python && only_none && !declared {
                     if empty_so_far.is_empty() {
@@ -253,6 +262,32 @@ impl Program<'_> {
             }
         }
         empty_so_far
+    }
+
+    /// A method, property or annotated field of that name further up, if the classes between are known.
+    fn declared_above(
+        &mut self,
+        at: At,
+        env: &Env,
+        name: Sym,
+        on_class: bool,
+        skip: usize,
+    ) -> Option<Vec<Hit>> {
+        let line = self.linear(at);
+        let named = |p: &Self, class: At| {
+            class.0 != OUTSIDE && p.def(class).members.iter().any(|m| m.name == Some(name))
+        };
+        let next = line[skip.min(line.len())..]
+            .iter()
+            .take_while(|(c, _)| c.0 != OUTSIDE && !self.is_lib(c.0))
+            .position(|(c, _)| named(self, *c))?;
+        let found = self.class_members(at, env, name, on_class, skip + next);
+        let declared = |h: &Hit| match &h.slot {
+            Slot::Def(_) => true,
+            Slot::Var(_, v, _) => v.ty.is_some(),
+            _ => false,
+        };
+        (!found.is_empty() && found.iter().all(declared)).then_some(found)
     }
 
     pub(crate) fn is_overload(&self, f: &File, def: DefId) -> bool {
@@ -328,6 +363,9 @@ impl Program<'_> {
                     return vec![self.plain(Slot::Type(signature))];
                 }
                 self.library_member(Lang::Ts, "Object", name)
+            }
+            Ty::Class(at, _) if self.is_package_block(*at) => {
+                self.from_package(*at, name, Space::Any, &mut HashSet::new())
             }
             Ty::Class(at, env) => {
                 let python = self.is_py(at.0);

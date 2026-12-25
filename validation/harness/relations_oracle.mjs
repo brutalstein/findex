@@ -129,7 +129,7 @@ function behind(checker, symbol, node) {
   while (call && (ts.isPropertyAccessExpression(call) || strip(call) !== call)) call = call.parent;
   if (call && ts.isCallExpression(call) && strip(call.expression) && (strip(call.expression) === node || strip(call.expression).name === node)) {
     const d = checker.getResolvedSignature(call)?.declaration;
-    if (d && ["function", "method"].includes(kindOf(d)) && !ts.isCallSignatureDeclaration(d) && !ts.isFunctionTypeNode(d)) add(d);
+    if (d && ["function", "method"].includes(kindOf(d)) && !ts.isCallSignatureDeclaration(d) && !ts.isFunctionTypeNode(d)) for (const one of d.symbol?.declarations ?? [d]) add(one);
   }
   return { fixed, via };
 }

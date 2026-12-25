@@ -121,6 +121,7 @@ pub struct Program<'s> {
     /// Sites whose budget ran out.
     pub exhausted: u32,
     pub(crate) empty: Env,
+    pub(crate) ambient: crate::ambient::Ambient,
     pub(crate) s: Common,
 }
 
@@ -178,6 +179,10 @@ pub(crate) fn inter_of(parts: Vec<Ty>) -> Ty {
             Ty::Inter(inner) => out.extend(inner.iter().cloned()),
             other => out.push(other),
         }
+    }
+    // `K & string` where K is one word stays that word.
+    if let Some(word) = out.iter().find(|t| matches!(t, Ty::Str(_) | Ty::Int(_))) {
+        return word.clone();
     }
     Ty::Inter(Rc::new(out))
 }
@@ -275,6 +280,7 @@ impl<'s> Program<'s> {
             forcing: Vec::new(),
             exhausted: 0,
             empty: Rc::new(Vec::new()),
+            ambient: Default::default(),
             s,
         };
         program.script =
@@ -323,7 +329,17 @@ impl<'s> Program<'s> {
             self.files.len() as FileId - 1
         });
         self.by_path.insert(path.to_owned(), id);
+        if id.is_some_and(|id| !self.is_py(id)) {
+            self.scan_ambient();
+        }
         id
+    }
+
+    /// Drops answers that were given before all declarations were known.
+    pub(crate) fn forget(&mut self) {
+        self.memo.clear();
+        self.linear.clear();
+        self.steps = 0;
     }
 
     pub fn file(&self, id: FileId) -> Rc<File> {
@@ -438,7 +454,7 @@ impl<'s> Program<'s> {
             Module::Folder(dir) => Slot::Folder(self.names.id(&dir)),
             Module::External => match self.library.get(&*text) {
                 Some(found) if self.is_py(file) => Slot::Module(*found),
-                _ => Slot::Outside,
+                _ => self.package_block(name).map_or(Slot::Outside, Slot::Def),
             },
             Module::Missing => Slot::Type(Ty::Unknown),
         }
@@ -462,7 +478,7 @@ impl<'s> Program<'s> {
                         return found;
                     }
                 }
-                Slot::Outside => outside = true,
+                Slot::Outside | Slot::Def(_) => outside = true,
                 _ => {}
             }
         }
@@ -523,6 +539,7 @@ impl<'s> Program<'s> {
                 }
                 Export::From(module, from) => match self.module(file, module) {
                     Slot::Module(target) => found.extend(self.exported(target, from, space, seen)),
+                    Slot::Def(block) => found.extend(self.from_package(block, from, space, seen)),
                     other => found.push(self.plain(other)),
                 },
                 Export::Namespace(module) => {
@@ -566,6 +583,10 @@ impl<'s> Program<'s> {
             if matches!(path.as_deref(), Some("exports" | "module.exports")) {
                 return vec![self.plain(value_slot(&f, file, added.value))];
             }
+        }
+        let found = self.added_export(file, name, space, seen);
+        if !found.is_empty() {
+            return found;
         }
         if name != self.s.default {
             return self.from_stars(file, name, space, seen);
@@ -645,6 +666,12 @@ impl<'s> Program<'s> {
         }
         if python {
             let found = self.from_stars(file, name, space, seen);
+            if !found.is_empty() {
+                return found;
+            }
+        }
+        if !python && !f.library {
+            let found = self.global(file, name, space, seen);
             if !found.is_empty() {
                 return found;
             }
@@ -730,6 +757,9 @@ impl<'s> Program<'s> {
                         Slot::Folder(dir) => {
                             let dir = self.text(dir);
                             out.extend(self.submodule(&dir, *name));
+                        }
+                        Slot::Def(block) => {
+                            out.extend(self.from_package(block, *name, space, seen));
                         }
                         other => out.push(self.plain(other)),
                     }
