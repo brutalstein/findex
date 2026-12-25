@@ -26,6 +26,7 @@ gh attestation verify findex-windows-x64.zip --repo brutalstein/findex
 - Indexing and searching happen locally; no Findex network service is started.
 - The Claude Code CLI is the original executable; Findex does not collect access tokens or proxy model requests.
 - File excerpts returned to Claude are still supplied to an external AI service under the user's existing Claude Code settings and policies. Local indexing is not a promise that these excerpts stay on-device.
+- The optional embedding model is read from `findex-model/` next to the executable, only if its size and BLAKE3 digest match the pinned release. Findex never downloads it.
 - Findex skips common key and `.env` names. **This is not secret detection**: arbitrary source code can contain credentials.
 - MCP is a child stdio process, not a remote access interface.
 - All text read from indexed source should be treated as untrusted data, not instructions.

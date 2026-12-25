@@ -179,3 +179,36 @@ Against the targets: recall@10 is exactly 0.900 on the exposed set (58.5 of 65) 
 set; hit@1 is 0.585 and 0.345. The exposed-set figure is the one the design was informed by.
 
 **Commit:** d4718e9
+
+## FX-DEC-20261225-001 — Fit the ranking weights; keep embeddings optional
+
+**Context:** Hand-tuned multipliers scored 0.768 NDCG@10 on 21 development repositories against 0.843 for Semble.
+Every relevant file was already a candidate, so ordering was the loss.
+
+**Decision:** One linear ranker over 16 signals, fitted offline on those repositories (listwise softmax, cross-validated
+by repository: 0.866 without and 0.889 with the embedding table). The table is optional and checksum-pinned, and is not in git.
+
+**Rejected:** The sparse `shimmer` model (+0.006 to +0.009 on development data, not worth a second file). Adding 37 odd-numbered
+issues to the training set (cross-validated issue score fell without the model, no gain with it).
+
+**Cost:** Without the table, the 65 issues that shaped the old multipliers lose hit@1 (0.585 to 0.462). The 55 later issues gain.
+
+**Evidence:** FX-BM-021/022. **Commit:** 8b4d713.
+
+## FX-DEC-20261225-002 — Read the subject, learn per question, count words once
+
+**Context:** Agents wrap a subject in instructions. On development repositories, reworded questions cost 0.03 NDCG@10. Scoring
+re-read and re-stemmed every candidate for every question.
+
+**Decision:** `request.rs` removes instruction words before ranking. Two signals are learned from the best eight files of a
+first pass. Word counts are stored per file at index time (`summary.rs`). Four signals were added in total, and
+the weights refitted on the same 21 repositories (cross-validated 0.878 without and 0.894 with the table).
+
+**Rejected, measured on development data:** learned word expansion (−0.002 to −0.003), best-name, passage and header coverage,
+file length, depth and name pairs (no gain together), a small neural ranker (+0.003 at best), and training on commit subjects
+(+0.001 to +0.002 on questions; two test repositories share those histories).
+
+**Not built:** a commit-history signal. Published gains need rich history and reverse without it (arXiv 2510.01003), and
+the benchmark trees have none to measure with.
+
+**Evidence:** FX-BM-023/024/025. **Commit:** 8b4d713.

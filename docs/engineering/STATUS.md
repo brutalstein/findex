@@ -1,6 +1,14 @@
 # Findex Engineering Status
 
-## Current checkpoint — 2026-10-30 fresh holdout and report routing
+## Current checkpoint — 2026-12-25 fitted ranker
+
+One fitted ranker serves `findex_context` and `findex_rank`, with an optional local embedding table. It leads Semble
+on 42 held-out benchmark repositories with the table and is level without it; on agent-worded questions it leads both ways
+(FX-BM-021 to 025, FX-DEC-20261225-001/002). Open: agent-level outcomes, recorded agent requests, Turkish subjects against
+English code, speed (6.1 ms against 2.2 ms median, one worker), hit@1 60% on fresh issues (38.2% with the table, 45.5%
+without), packaging the table with the release.
+
+## Earlier checkpoint — 2026-10-30 fresh holdout and report routing
 
 Base `2559464` (PR #41 merged), plus branch `feat/fresh-holdout-v2`: a 55-issue localization holdout frozen
 before scoring, a candidate-recall diagnostic, and one routing change (a problem report around an

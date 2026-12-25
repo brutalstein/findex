@@ -72,10 +72,11 @@ Claude Code's official status line or OpenTelemetry where authorized; distinguis
 
 ## Context retrieval and receiver annotations (2026-10-28)
 
-Natural-language defect queries use a context-specific BM25 path rather than
-identifier-first lexical ranking. The existing search/symbol MCP ranking stays
-unchanged. Context considers at most 128 lexical candidates and returns at most
-32 ranked lexical files before rendered-budget packing. Named-symbol site scans
+Plain-language tasks and `findex_rank` share one ranker (`ranker.rs`, 2026-12-25);
+the search/symbol MCP ranking stays unchanged. It scores at most 256 full-text
+candidates, plus files whose path or identifiers match, that define a named symbol,
+or that the optional model finds similar, and returns at most 32 files before
+rendered-budget packing. Named-symbol site scans
 retain their separate 400-file limit. Split snake-case terms help
 locate related implementations when a requested identifier does not exist.
 Candidate and output caps propagate to `truncated` and `missing`.
@@ -93,12 +94,30 @@ Import aliases, trait dispatch, cfg selection and inferred receiver types remain
 partial. Caller precision must be reported alongside site recall and confident
 function/site coverage; abstaining more is not by itself a complete quality win.
 
-The 2026-10-29 concept ranker adds a bounded BM25 contribution for complete
-basename words (at least three characters), without changing exact search/symbol
-ranking. Snippets select the five-line window covering the most distinct query
-terms, using a 12-term bit mask. All current source checks, candidate/output caps,
-redaction and rendered budgets still apply. These are lexical features, not
-semantic similarity or compiler resolution. Imported semantic identities remain
+`request.rs` first separates the subject of a request from its instructions. It acts only when the text addresses
+someone, never drops anything written as code, and falls back to the full text when nothing else matches.
+
+`summary.rs` stores each file's hashed word stems per passage and its defined names in the `summaries` table when the
+file is indexed, keyed by file hash and format revision. Scoring reads those rows instead of the text; a missing
+or outdated row is recomputed. Shown lines never come from a summary: they are read from the live file and hash-checked.
+
+The ranker is a linear model over 20 signals: text and definition-name relevance,
+term coverage, file and directory names, the best passages, defined names, and test,
+vendored or auxiliary paths. Two are learned per question from the eight best files of a
+first pass: definitions those files use, and their directories. They reorder candidates and
+never add one. `ranker_weights.rs` holds its weights, fitted by
+`validation/harness/fit_ranker.py` on the development repositories only, with
+separate weights for one-word lookups. Refit after changing a signal. Snippets
+select the five-line window covering the most query weight. All current source
+checks, candidate/output caps, redaction and rendered budgets still apply.
+
+Three signals need an optional model (`dense.rs`): a static 62,500-token embedding
+table, `minishlab/blink-code-16M-int8` (MIT, 17.6 MB), in `findex-model/` next to the
+executable. Findex never downloads it, checks its size and BLAKE3 digest, runs no
+inference engine and opens no connection. `findex index` embeds changed source; otherwise
+the first question does. Vectors live in the project index and leave with their
+file. Without the model, or above 20,000 files, ranking uses its lexical weights.
+Similarity is evidence of topic, not of a compiler-resolved relation. Imported semantic identities remain
 an explicit separate lookup; live harness SCIP preparation is opt-in.
 
 ## Open engineering risks

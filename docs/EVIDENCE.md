@@ -1,9 +1,29 @@
 # Evidence status
 
-Living summary of what Findex has demonstrated, as of **2026-10-29**
+Living summary of what Findex has demonstrated, as of **2026-12-25**
 (version 0.2.0 release candidate, not yet released). Every number points to a committed run under
 `validation/results/` or a campaign record; campaign records themselves are
 historical and are not rewritten. Machine: native Windows 11, NVMe.
+
+## Agent wording, learned signals and speed — 2026-12-25
+
+Same 42 repositories, scored a second time after a ranker change. NDCG@10 on the published questions: 0.897 with
+the model, 0.878 without, Semble 0.865 (+0.032 [+0.012, +0.054]; +0.013 [−0.009, +0.036]). On the same questions reworded
+as agent requests by held-out templates: 0.887, 0.868, Semble 0.814 (+0.073 [+0.049, +0.098]; +0.054 [+0.028, +0.082]).
+120 issue titles and 109 commit subjects: level with Semble. Median answer 6.1 ms (17.9 ms before), Semble 2.2 ms.
+Not shown: recorded agent requests, agent task success.
+[Protocol and limits](../validation/results/20261225-round2/NOTE.md).
+
+## Ranking against Semble, first run — 2026-12-25
+
+Semble's public benchmark, 42 repositories (832 questions) held out by a hash rule frozen before
+scoring, run once. NDCG@10: Findex with its optional model 0.895, without 0.873, Semble 0.9.2 0.865.
+Difference with the model +0.030 (95% interval +0.009 to +0.052, repositories resampled); without it
++0.008 (−0.012 to +0.031), which is level. Recall@10 is level. Exact-symbol questions lean to Semble
+(0.942 against 0.965, within chance). Semble is about eight times faster per question.
+120 real issues: Findex with the model leads at every cut-off, within chance.
+Not shown: agent task success, other rivals rerun on the same split, SWE-bench.
+[Protocol and limits](../validation/results/20261225-semble-heldout/NOTE.md).
 
 ## Context locality checkpoint — 2026-10-29
 
