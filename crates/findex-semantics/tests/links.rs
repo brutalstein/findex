@@ -295,16 +295,15 @@ fn a_package_can_import_its_own_modules_by_its_full_name() {
 
 #[test]
 fn a_limit_on_all_files_together_keeps_the_first_and_is_lifted_again() {
-    let files = [
-        ("a.py", "def run(): pass\nrun()\nrun()\n"),
-        ("b.py", "from a import run\nrun()\n"),
-    ];
+    let body = "class Box:\n    def open(self): return self\nBox().open().open()\nBox().open()\n";
+    let files = [("a.py", body), ("b.py", body)];
     let paths = ["a.py".to_owned(), "b.py".to_owned()];
     let all = program(&files).links_within(&paths, u64::MAX);
     let mut bounded = program(&files);
     let some = bounded.links_within(&paths, 1);
     assert!(!some.is_empty() && some.len() < all.len());
     assert!(some.iter().zip(&all).all(|(a, b)| a.line == b.line));
-    assert!(bounded.links_within(&paths, 0).len() < all.len());
-    assert_eq!(bounded.links("b.py", &|_| true).len(), 2);
+    assert!(bounded.links_within(&paths, 0).is_empty());
+    let after = bounded.links("b.py", &|_| true).len();
+    assert_eq!(after, program(&files).links("b.py", &|_| true).len());
 }

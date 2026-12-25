@@ -214,7 +214,7 @@ def write(alone=None, together=None, forest=None) -> None:
 
 def control(out: Path, name: str) -> None:
     """`full` is what ships; `linear` is without trees; `unrelated` learned without callers, callees and file. `plain`: words and file rank
-    with weights set by hand, no training; `graph`: that and what a walk along uses adds to it."""
+    with weights set by hand, no training; `graph`: that and one step along calls from and to the best (weight chosen on `dev`)."""
     if name not in ("plain", "graph"):
         weights, (roots, nodes, leaves) = json.loads((out / "fits.json").read_text())[name]
         write(together=np.array(weights), forest=(roots, [(f, np.float32(l), a, b) for f, l, a, b in nodes], leaves))
@@ -223,7 +223,8 @@ def control(out: Path, name: str) -> None:
     for signal, weight in {"own_text": 4, "file_share": 2, "name_written": 1, "role_sample": -2, "role_built": -2, "role_declared": -2}.items():
         alone[OWN.index(signal)] = weight
     near = np.zeros(len(NEAR))
-    near[NEAR.index("walk")] = 1.0 if name == "graph" else 0.0
+    for signal in ("callee_of_best", "caller_of_best"):
+        near[NEAR.index(signal)] = float(os.environ.get("USES", 0.3)) if name == "graph" else 0.0
     write(alone=alone, together=np.r_[alone, near], forest=([], [], []))
 
 

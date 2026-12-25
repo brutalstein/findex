@@ -21,7 +21,7 @@ Reports whose fix changes no existing function are counted and not scored. Added
 | `bm25` | BM25 over functions |
 | `swerank` | SweRankEmbed-Small, the published retriever, 1,024 tokens per function, float32 on a CPU |
 | `spider-bound` | SpIDER's published setting over that ranking with a judge that is always right. Its real judge is a paid model, so this is its ceiling, not a run |
-| `plain`, `graph` | words and file rank with weights set by hand; the same plus a walk along uses |
+| `plain`, `graph` | words and file rank with weights set by hand; the same plus one step along calls from and to the best functions (weight chosen on `dev`) |
 | `unrelated`, `linear` | the learned order without callers, callees and file; without trees |
 
 **Primary comparison:** `findex` against `swerank`: hit@1, hit@5, recall@10, recall@20, all@10 and MRR; difference with a 95% interval from resampling repositories.
