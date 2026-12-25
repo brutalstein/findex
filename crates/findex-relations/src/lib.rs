@@ -8,6 +8,7 @@
 mod lsp;
 mod resolve;
 mod scip_import;
+mod trace;
 
 use findex_core::{
     is_disallowed_project_path, normalized_relative_key, storage_dir, MAX_SOURCE_BYTES,
@@ -24,6 +25,9 @@ pub type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 pub use lsp::import_lsp_snapshot;
 pub use resolve::{symbol_at, SymbolAtReport};
 pub use scip_import::{import_scip, import_scip_bytes};
+pub use trace::{
+    trace, trace_in_db, Answer, Definition, Question, Relationship, Row, MAX_ROWS, MAX_STEPS,
+};
 
 fn language_for_path(path: &str) -> &'static str {
     let extension = path
@@ -768,8 +772,12 @@ pub fn impact(project: &Path, relative: &Path, depth: usize, limit: usize) -> Re
     let origin: Option<String> = conn
         .query_row("SELECT source FROM snapshot WHERE id=1", [], |r| r.get(0))
         .optional()?;
-    let source =
-        origin.ok_or("no semantic snapshot: import SCIP or captured LSP references first")?;
+    let Some(source) = origin else {
+        if findex_semantics::supported(&changed) {
+            return trace::impact_from_source(project, relative, depth, limit);
+        }
+        return Err("no semantic snapshot: import SCIP or captured LSP references first".into());
+    };
     let mut report = ImpactReport {
         changed_file: changed.clone(),
         source,

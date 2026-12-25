@@ -33,7 +33,7 @@ fn enqueue_event(
     // Excluded build storms must not consume the bounded queue or signal loss.
     if event
         .as_ref()
-        .is_ok_and(|event| excluded_event(root, event))
+        .is_ok_and(|event| excluded_event(root, event) || is_read(event))
     {
         return;
     }
@@ -43,6 +43,12 @@ fn enqueue_event(
             overflow.store(true, Ordering::Release);
         }
     }
+}
+
+/// Linux reports every file that is opened and closed. The scan of a large project would fill the queue with its own reads
+/// and so ask for the next scan, for ever.
+fn is_read(event: &Event) -> bool {
+    !event.need_rescan() && matches!(event.kind, EventKind::Access(_))
 }
 
 fn excluded_event(root: &Path, event: &Event) -> bool {
@@ -123,6 +129,24 @@ impl SearchBackend {
             },
             Self::Scanning(project) => findex_index::context(project, task, budget_tokens),
         }
+    }
+
+    /// Brings the index up to date, for a reader that opens it itself.
+    pub fn reconcile(&mut self) -> Result<()> {
+        if let Self::Watched(index) = self {
+            match index.refresh_before_search() {
+                Ok(_) => return Ok(()),
+                Err(err) => {
+                    let project = index.project.clone();
+                    eprintln!("findex: native watcher failed ({err}); switching to full scans");
+                    *self = Self::Scanning(project);
+                }
+            }
+        }
+        if let Self::Scanning(project) = self {
+            findex_index::synchronize(project)?;
+        }
+        Ok(())
     }
 
     pub fn search(&mut self, query: &str, limit: usize) -> Result<SearchReport> {
@@ -571,5 +595,19 @@ mod tests {
             .expect("search")
             .hits
             .is_empty());
+    }
+
+    #[test]
+    fn reading_files_never_asks_for_a_scan() {
+        let root = Path::new("project");
+        let (sender, receiver) = mpsc::sync_channel(4);
+        let overflow = AtomicBool::new(false);
+        for _ in 0..16 {
+            let read = Event::new(EventKind::Access(notify::event::AccessKind::Any));
+            let event = read.add_path(root.join("src").join("main.rs"));
+            enqueue_event(root, &sender, &overflow, Ok(event));
+        }
+        assert!(receiver.try_recv().is_err());
+        assert!(!overflow.load(Ordering::Acquire));
     }
 }

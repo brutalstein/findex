@@ -194,7 +194,7 @@ Details are in [SECURITY.md](SECURITY.md).
 ## What it can't do
 
 - It only runs on Windows.
-- Callers are matched by name. Two unrelated functions called `run` can both show up, and Findex marks what it isn't sure of.
+- In TypeScript, JavaScript and Python, callers are bound to the right definition by reading imports and types. It is not a compiler: values of unknown type stay unresolved, and Findex says so. In other languages callers are matched by name, so two unrelated functions called `run` can both show up.
 - If you describe a concept in Turkish, it won't find code written in English.
 - The program isn't code-signed, so Windows may warn you about it.
 

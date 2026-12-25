@@ -194,6 +194,7 @@ version = "0.2.0"
 dependencies = [
  "blake3",
  "findex-core",
+ "findex-semantics",
  "findex-syntax",
  "ignore",
  "proptest",
@@ -222,12 +223,25 @@ dependencies = [
  "blake3",
  "findex-core",
  "findex-index",
+ "findex-semantics",
  "protobuf",
  "rusqlite",
  "scip",
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "findex-semantics"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-python",
+ "tree-sitter-typescript",
 ]
 
 [[package]]

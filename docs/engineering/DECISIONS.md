@@ -247,3 +247,37 @@ JavaScript, TypeScript and Python only where the import leads to the defining fi
 and called `onMounted` in n8n a local function used by 359 files.
 
 **Evidence:** FX-BM-029.
+
+## FX-DEC-20261225-005 — Lines compete for the token budget
+
+**Context:** Five-line snippets and five regions of fixed size ignored how sure the ranking was. At 2,000 tokens 24% of the lines shown for development
+reports were needed ones, and at 4,000 about two fifths of the budget stayed unused.
+
+**Decision:** `ranker/regions.rs` cuts files along definitions, estimates a chance for every file and segment, and spends the budget step by step on the
+most expected lines per token. Nothing is reserved for tests. Questions still open all ranked files first, because one place per file is what a short
+question needs. Weights come from development issues only.
+
+**Rejected:** More line signals and passage similarity from the model (no gain, more time); no growth limit (more lines, lower F1).
+**Not tried:** openings shorter than three lines. They would likely score higher on Semble's benchmark, but its labels are whole files, so it cannot see what a reader loses.
+
+**Trade-off:** At 1,000 tokens a report shows fewer of the needed files than before, and answers take 2 to 3 ms longer.
+
+**Reverse if:** agent sessions, or labels finer than whole files, show that breadth helps more than depth, or that reading the best file
+from the top is as good.
+
+**Evidence:** FX-BM-030 to FX-BM-032.
+
+## FX-DEC-20261225-006 — Relationships are worked out on demand
+
+**Context:** Callers were found by name: 86% precision and 36% recall against compilers in 24 development repositories.
+
+**Decision:** `findex-semantics` binds names in TypeScript, JavaScript and Python by scopes, imports, project settings and light types when asked, and stores no
+edges. Rows state how they are known; a name match alone is never called a caller.
+
+**Rejected:** a stored graph, a language server, embedding ty or Ruff, copying a rival's resolver. Reasons in `docs/adr/0008-demand-driven-static-binding.md`.
+
+**Trade-off:** slower than a stored graph (median 1.4 to 3.5 ms against 0.2 ms, slowest up to 1.1 s) and more server memory, for no migration and no stale edges.
+
+**Reverse if:** questions over whole projects become common, or the slow tail shows up in real sessions.
+
+**Evidence:** `validation/results/20261225-semantic-relations/NOTE.md`

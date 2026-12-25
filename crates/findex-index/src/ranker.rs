@@ -11,6 +11,8 @@ use crate::{camel_parts, context, dense, request, symbols, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
 
+pub(crate) mod regions;
+
 /// Files scored per task, best lexical matches first.
 const WINDOW: usize = 256;
 /// Further files whose path or compound identifiers match, however long their text.
@@ -23,8 +25,6 @@ const REPORT_LOOKUPS: usize = 160;
 /// Names of a report whose definitions are looked up, and how many definers still say something.
 const REPORT_NAMES: usize = 48;
 const MAX_DEFINERS: usize = 32;
-/// Definitions much longer than this must cover more of a report to be shown.
-const REGION_LINES: f32 = 30.0;
 /// What the embedding model reads of a report.
 const REPORT_BYTES: usize = 1200;
 /// Target size of one scored passage, in bytes.
@@ -112,52 +112,6 @@ impl Ranking {
     /// Where to look first in a ranked file: the centre of the lines that cover the task best.
     pub fn line(&self, text: &str) -> usize {
         best_line(&line_masks(text, &self.query), &self.query)
-    }
-
-    /// The lines of a ranked file a report is about: the definition that covers most of it,
-    /// or the best window inside one longer than `limit` lines. `named` lines come from the
-    /// report itself, and `definitions` are the 1-based spans in this file.
-    pub fn region(
-        &self,
-        text: &str,
-        definitions: &[(usize, usize)],
-        named: &[usize],
-        limit: usize,
-    ) -> (usize, usize) {
-        let masks = line_masks(text, &self.query);
-        let total = masks.len().max(1);
-        let cover = |first: usize, last: usize| {
-            let lines = masks.get(first - 1..last.min(total)).unwrap_or_default();
-            self.query
-                .weight(lines.iter().fold(0, |all, mask| all | mask))
-        };
-        let around = |line: usize, first: usize, last: usize| {
-            let start = line.saturating_sub(limit / 2).max(first);
-            let end = (start + limit - 1).min(last);
-            ((end + 1).saturating_sub(limit).max(first), end)
-        };
-        let mut best = (0.0, around(best_line(&masks, &self.query), 1, total));
-        for &(first, last) in definitions {
-            let last = last.min(total);
-            if first == 0 || first > last {
-                continue;
-            }
-            let length = last + 1 - first;
-            let span = if length <= limit {
-                (first, last)
-            } else {
-                let inside = &masks[first - 1..last];
-                around(first - 1 + best_line(inside, &self.query), first, last)
-            };
-            let holds = named.iter().any(|line| (first..=last).contains(line));
-            let size = (span.1 + 1 - span.0) as f32;
-            let score = cover(span.0, span.1) / (1.0 + size / REGION_LINES).sqrt()
-                * if holds { 2.0 } else { 1.0 };
-            if score > best.0 {
-                best = (score, span);
-            }
-        }
-        best.1
     }
 }
 
@@ -1243,23 +1197,5 @@ mod tests {
                 "M.load"
             ]
         );
-    }
-
-    #[test]
-    fn a_region_is_the_definition_that_covers_most_or_a_window_of_a_long_one() {
-        let (_dir, conn) = index(&[("a.rs", "fn session_key() {}\n")]);
-        let ranking = rank_files(&conn, "session key rotation", false).expect("rank");
-        let filler = "    step();\n".repeat(60);
-        let text = format!(
-            "fn session() {{}}\nfn rotate() {{\n    session_key();\n    rotation();\n}}\nfn long() {{\n{filler}    session_key_rotation();\n}}\n"
-        );
-        let spans = [(1, 1), (2, 5), (6, 68)];
-        assert_eq!(ranking.region(&text, &spans[..2], &[], 20), (2, 5));
-        let (first, last) = ranking.region(&text, &spans[2..], &[], 20);
-        assert!(first <= 67 && last == 68 && last + 1 - first == 20);
-        // A line the report names decides between definitions that say the same.
-        let twins = "fn one() { session_key() }\nfn two() { session_key() }\n";
-        assert_eq!(ranking.region(twins, &[(1, 1), (2, 2)], &[2], 20), (2, 2));
-        assert_eq!(ranking.region("", &[(1, 9)], &[], 20), (1, 1));
     }
 }

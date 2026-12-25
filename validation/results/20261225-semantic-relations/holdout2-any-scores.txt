@@ -1,0 +1,24 @@
+typescript  findex                 85.7   83.7   84.7    92.9   88.1   90.4    84.2   80.2   82.1    99.5   91.2   95.2    79.8   83.0   81.4  overrides 0.789
+typescript  product                98.6   82.4   89.8    98.2   86.1   91.7       -      -      -       -      -      -       -      -      -
+typescript  codegraph              91.4   75.9   83.0    91.6   77.9   84.2    93.8   73.2   82.2   100.0   48.8   65.6       -      -      -
+typescript  repowise               99.0   71.9   83.3    99.1   68.4   80.9       -      -      -    98.2   81.5   89.1       -      -      -
+typescript  cbm                    72.7   23.7   35.8    75.7   62.7   68.6       -      -      -    89.8   55.1   68.3       -      -      -  overrides 0.022
+typescript  before                 89.0   50.5   64.5    88.8   18.3   30.4       -      -      -       -      -      -       -      -      -
+typescript  findex-imports         99.7   63.4   77.5    99.7   67.4   80.5    99.4   65.5   79.0   100.0   52.7   69.0    98.2   82.7   89.8  overrides 0.092
+typescript  compiled                  -      -      -       -      -      -       -      -      -       -      -      -       -      -      -  FAILED sindresorhus/execa,pmndrs/valtio,Rea
+python      findex                 99.4   98.4   98.9    99.4   98.5   99.0    99.5   98.5   99.0   100.0   99.7   99.8    99.0   99.4   99.2  overrides 0.997
+python      product                99.8   93.9   96.8    99.8   94.0   96.8       -      -      -       -      -      -       -      -      -
+python      codegraph              94.7   86.8   90.6    95.0   87.8   91.3    96.4   83.8   89.6    99.8   79.8   88.7       -      -      -
+python      repowise               99.9   92.3   95.9    99.9   92.6   96.1       -      -      -    88.2   68.8   77.3       -      -      -
+python      cbm                    75.8   60.4   67.2    77.7   73.5   75.5       -      -      -    95.8   76.0   84.7       -      -      -  overrides 0.922
+python      before                 85.1   43.9   57.9    80.5    0.7    1.3       -      -      -       -      -      -       -      -      -
+python      findex-imports         99.6   69.4   81.8    99.6   69.8   82.1    99.7   73.2   84.4   100.0   99.7   99.8    99.7   99.4   99.5  overrides 0.997
+python      compiled               99.8   99.7   99.7    99.8   99.4   99.6       -      -      -       -      -      -       -      -      -  FAILED pyinvoke/invoke
+all         findex                 90.6   89.0   89.8    96.6   93.9   95.2    89.5   86.5   88.0    99.9   97.4   98.6    86.4   88.7   87.5  overrides 0.910
+all         product                99.1   86.6   92.4    99.1   90.5   94.6       -      -      -       -      -      -       -      -      -
+all         codegraph              92.7   79.9   85.8    93.6   83.4   88.2    94.8   76.9   84.9    99.8   71.6   83.4       -      -      -
+all         repowise               99.3   79.3   88.2    99.6   81.9   89.9       -      -      -    91.0   72.1   80.5       -      -      -
+all         cbm                    74.5   37.0   49.4    76.9   68.7   72.6       -      -      -    94.5   70.5   80.7       -      -      -  overrides 0.546
+all         before                 87.7   48.1   62.1    88.4    8.5   15.5       -      -      -       -      -      -       -      -      -
+all         findex-imports         99.7   65.6   79.1    99.6   68.8   81.4    99.5   68.2   80.9   100.0   87.3   93.2    98.7   88.6   93.4  overrides 0.619
+all         compiled               99.8   99.7   99.7    99.8   99.4   99.6       -      -      -       -      -      -       -      -      -  FAILED sindresorhus/execa,pmndrs/valtio,Rea

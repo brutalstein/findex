@@ -10,10 +10,33 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 First release candidate. No earlier version was published.
 
+### Who calls what, bound to the right definition (2026-12-25)
+- New: `findex trace` and the MCP tool `findex_trace` list callers, callees, references, implementations, impact and call paths in TypeScript, JavaScript and
+  Python. Each row has its line and says how it is known: `inferred`, `possible` or `unresolved`. No compiler or language server is needed.
+- `findex_context` uses the same analysis: calls that belong to a namesake are left out and counted.
+- `findex_impact` no longer needs an imported index in these languages.
+- Two held-out sets, 32 repositories, against TypeScript and Pyright, precision / recall of caller-to-callee pairs: 99.7 / 98.0 on the first,
+  92.7 / 90.5 on the second. Codegraph 94.8 / 87.2 and 93.6 / 83.4; Repowise 99.9 / 81.6 and 99.5 / 81.9.
+- On the second set call-site precision as registered is only 69%, below both, mostly because of names TypeScript types as `any`; without judging those, 99%.
+  TypeScript recall there is 82%.
+- Codegraph answers faster (0.2 ms against 1.4 to 3.5 ms) and more shortly. [Method, both tables and limits](validation/results/20261225-semantic-relations/NOTE.md).
+- Fixed: on Linux the watcher took its own reads for changes and scanned the project again and again.
+
+### Lines chosen by evidence (2026-12-25)
+- `findex_context` no longer shows a fixed number of lines per file or keeps a place for a test. It spends the budget where it expects
+  the most useful lines: one more file, or more of a likely file already open. File order is unchanged.
+- Answers fit the budget they were given: 1 of 3,328 benchmark answers exceeds it, 453 before. The token estimate now counts
+  words and punctuation, so `used_tokens` is higher than before for the same text.
+- Held-out Semble benchmark, recall at 500 / 1,000 / 2,000 / 4,000 tokens with the model: 0.931 / 0.971 / 0.983 / 0.983; before 0.886 / 0.958 / 0.975 / 0.976;
+  Semble 0.834 / 0.910 / 0.958 / 0.982. At 4,000 tokens the two are level, and Semble's chunks cut to three lines beat both.
+- 140 fresh issue reports at 2,000 tokens: 70% of the shown lines are needed ones (29% before, Semble 25%) and 14% of the needed lines
+  are shown (4%, 3%). At 1,000 tokens reports show fewer of the needed files than before (54%, 58%).
+- Answers take 2 to 3 ms longer at the median. [Method, controls and limits](validation/results/20261225-region-budget/NOTE.md).
+
 ### Whole bug reports (2026-12-25)
 - `findex_context` reads a pasted issue report as a document: title, prose, code blocks, stack frames, file paths and links
   each count for what they are. Before, words such as "calls" or "test" inside a report sent it to the wrong kind of search.
-- It answers with up to ten likely files and five regions, the last one a test, and calls them suspects.
+- It answers with up to ten likely files and calls them suspects.
 - On 237 reports from 32 repositories never used for fitting, scored once: a file the fix changed comes first in 53.6%
   (44.3% before, Semble 38.4%), and is among the first five in 83.5% (66.2%, 63.7%). With the model 54.4% and 85.2%.
 - Short questions are untouched: 3,753 benchmark answers rank the same files in the same order as before.

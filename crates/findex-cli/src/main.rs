@@ -267,6 +267,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 print!("{}", report.render());
             }
         }
+        "trace" => trace(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
         "graph-import-scip" => {
             let file = args
                 .next()
@@ -508,6 +509,48 @@ fn doctor(project: &Path) {
     );
 }
 
+const TRACE_USAGE: &str = "usage: findex trace <callers|callees|references|implementations|impact> <name|Owner.name|path:line> [--depth N] [--limit N] [--compiled] [--json]\n       findex trace path <from> <to>";
+
+fn trace(
+    project: &Path,
+    mut args: impl Iterator<Item = String>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use findex_relations::{Question, Relationship, MAX_STEPS};
+    let relationship = args.next().and_then(|word| Relationship::parse(&word));
+    let relationship = relationship.ok_or(TRACE_USAGE)?;
+    let far = relationship == Relationship::Path;
+    let (mut names, mut as_json) = (Vec::new(), false);
+    let mut question = Question {
+        symbol: String::new(),
+        relationship,
+        from: None,
+        depth: if far { MAX_STEPS } else { 1 },
+        limit: 40,
+        compiled: false,
+    };
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--depth" => question.depth = args.next().ok_or(TRACE_USAGE)?.parse()?,
+            "--limit" => question.limit = args.next().ok_or(TRACE_USAGE)?.parse()?,
+            "--compiled" => question.compiled = true,
+            "--json" => as_json = true,
+            _ => names.push(arg),
+        }
+    }
+    question.symbol = names.pop().ok_or(TRACE_USAGE)?;
+    question.from = names.pop();
+    if far != question.from.is_some() || !names.is_empty() {
+        return Err(TRACE_USAGE.into());
+    }
+    let answer = findex_relations::trace(project, &question)?;
+    if as_json {
+        println!("{}", serde_json::to_string(&answer)?);
+    } else {
+        print!("{}", answer.render());
+    }
+    Ok(())
+}
+
 fn print_help() {
     println!(
         "Findex v{} - native, local-first code retrieval for Claude Code",
@@ -529,6 +572,7 @@ fn print_help() {
         "  findex blast-radius <file> [depth]  Blast radius from a changed file (semantic graph)"
     );
     println!("  findex context <task> [--budget N] [--json]  Definitions, call sites or tests for a task");
+    println!("  findex trace <relationship> <symbol>  Callers, callees, references, implementations, impact or path (TS/JS/Python)");
     println!("  findex symbols <relative-file>  Parse definitions with Tree-sitter");
     println!("  findex find-symbol <exact-name>  Search persistent project definitions");
     println!("  findex graph-import-scip <file> Import bounded SCIP protobuf references");

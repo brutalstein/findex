@@ -77,7 +77,7 @@ def git(repo: str, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(HOME / "git" / repo.replace("/", "__")), *args], capture_output=True)
 
 
-def fetch(split: str) -> None:
+def fetch(chosen: dict[str, list[str]]) -> None:
     issues, _ = load()
 
     def one(item: tuple[str, list[str]]) -> str:
@@ -93,7 +93,6 @@ def fetch(split: str) -> None:
                 return f"FAILED {repo}: {done.stderr.decode(errors='replace')[-200:]}"
         return f"ok {repo} {len(ids)}"
 
-    chosen = json.loads(SPLIT.read_text(encoding="utf-8"))[split]
     with ThreadPoolExecutor(6) as pool:
         for line in pool.map(one, chosen.items()):
             print(line, flush=True)
@@ -223,7 +222,7 @@ def main() -> int:
         freeze()
         return 0
     if args.command == "fetch":
-        fetch(args.split)
+        fetch(json.loads(SPLIT.read_text(encoding="utf-8"))[args.split])
         return 0
     issues, truth = load()
     chosen = json.loads(SPLIT.read_text(encoding="utf-8"))[args.split]

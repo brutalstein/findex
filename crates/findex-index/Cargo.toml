@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 findex-core = { path = "../findex-core" }
 findex-syntax = { path = "../findex-syntax" }
+findex-semantics = { path = "../findex-semantics" }
 blake3 = "1.8"
 ignore = "=0.4.25"
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }

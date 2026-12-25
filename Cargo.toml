@@ -7,6 +7,7 @@ members = [
     "crates/findex-syntax",
     "crates/findex-cli",
     "crates/findex-relations",
+    "crates/findex-semantics",
 ]
 resolver = "2"
 
