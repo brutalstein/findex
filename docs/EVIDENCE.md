@@ -5,6 +5,17 @@ Living summary of what Findex has demonstrated, as of **2026-12-25**
 `validation/results/` or a campaign record; campaign records themselves are
 historical and are not rewritten. Machine: native Windows 11, NVMe.
 
+## Lines shown under a token budget — 2026-12-25
+
+Semble's own benchmark was reproduced within 0.002, then scored on 42 held-out repositories (832 questions). Recall at 500 / 1,000 / 2,000 / 4,000
+tokens: Findex with the model 0.931 / 0.971 / 0.983 / 0.983, before 0.886 / 0.958 / 0.975 / 0.976, Semble 0.834 / 0.910 / 0.958 / 0.982. Ahead of Semble
+at the first three (+0.097 [+0.056, +0.144], +0.061 [+0.029, +0.103], +0.025 [+0.001, +0.054]), level at 4,000. Labels are whole files, so
+showing less of each one is rewarded: Semble's chunks cut to three lines score 0.983 / 0.988 / 0.991 / 0.991.
+140 fresh issue reports (SWE-Explore, scored once), 2,000 tokens: line precision 0.705, 0.294 before, Semble 0.250; recall 0.141, 0.040, 0.032. Printing the
+best ranked file from the top scores higher on both (0.770, 0.226) and shows half as many needed files (0.307 against 0.632).
+Not shown: that lines inside a file are chosen better than by reading from the top, that agents fix more, or any of these numbers on Windows.
+[Protocol, controls and limits](../validation/results/20261225-region-budget/NOTE.md).
+
 ## Whole issue reports — 2026-12-25
 
 237 reports from 32 repositories never used for fitting (SWE-Explore, split frozen by hash, scored once). A file the fix changed

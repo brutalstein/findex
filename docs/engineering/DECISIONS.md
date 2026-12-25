@@ -247,3 +247,22 @@ JavaScript, TypeScript and Python only where the import leads to the defining fi
 and called `onMounted` in n8n a local function used by 359 files.
 
 **Evidence:** FX-BM-029.
+
+## FX-DEC-20261225-005 — Lines compete for the token budget
+
+**Context:** Five-line snippets and five regions of fixed size ignored how sure the ranking was. On reports 24% of the shown lines were needed ones,
+and a third of the larger budgets stayed unused.
+
+**Decision:** `ranker/regions.rs` cuts files along definitions, estimates a chance for every file and segment, and spends the budget step by step on the
+most expected lines per token. Nothing is reserved for tests. Questions still open all ranked files first, because one place per file is what a short
+question needs. Weights come from development issues only.
+
+**Rejected:** More line signals and passage similarity from the model (no gain, more time); no growth limit (more lines, lower F1);
+opening files at one line, or trimming harder, to win Semble's benchmark: its labels are whole files, so it cannot see what a reader loses.
+
+**Trade-off:** At 1,000 tokens a report shows fewer of the needed files than before, and answers take 2 to 3 ms longer.
+
+**Reverse if:** agent sessions, or labels finer than whole files, show that breadth helps more than depth, or that reading the best file
+from the top is as good.
+
+**Evidence:** FX-BM-030 to FX-BM-032.

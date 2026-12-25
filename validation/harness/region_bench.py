@@ -8,6 +8,7 @@ Each answer is read twice. `top5` is the benchmark's protocol: the first five re
 answer that fits the budget in cl100k_base tokens, location line included, which is what an agent pays for.
 Trees and indexes are kept between runs under --home, so a variant only pays for its questions.
 Usage: python region_bench.py freeze | python region_bench.py score --split dev|test|fresh [--semble] --exe NAME=PATH --out FILE
+       python region_bench.py control --scored FILE --exe NAME --out FILE
 """
 from __future__ import annotations
 
@@ -156,6 +157,53 @@ def one(job: tuple) -> dict:
     return row
 
 
+def heads(job: tuple) -> dict:
+    """Control without any choice of lines: the best ranked file (`head-1`), or the best five in equal shares
+    (`head-5`), printed from its first line until the budget is spent."""
+    row, name, issue_truth, home = job
+    import tiktoken
+    enc = tiktoken.get_encoding("cl100k_base")
+    tree, out = home / explore.digest(row["id"])[:12] / "t", {}
+    for files in (1, 5):
+        got = {}
+        for budget in BUDGETS:
+            regions = []
+            for path in row[name]["ranked"][:files]:
+                lines = (tree / path).read_text(encoding="utf-8", errors="replace").splitlines()
+                left, last = budget // files - len(enc.encode(f"{path}:1-{len(lines)}\n")), 0
+                while last < len(lines) and left >= (cost := len(enc.encode(lines[last] + "\n", disallowed_special=()))):
+                    left, last = left - cost, last + 1
+                if last:
+                    regions.append([path, 1, last])
+            got[str(budget)] = {"top5": measure(regions, issue_truth, tree)}
+        out[f"head-{files}"] = got
+    core = explore.lines_of(issue_truth["read_core_regions"], tree)
+    sizes = {p: len((tree / p).read_text(encoding="utf-8", errors="replace").splitlines()) 
+             for p in {p for p, _ in core} if (tree / p).is_file()}
+    whole = any(sum(p == path for p, _ in core) >= 0.9 * size for path, size in sizes.items())
+    return {"id": row["id"], "repo": row["repo"], "whole": whole, "core_lines": len(core), **{k: row[k] for k in row if isinstance(row[k], dict)}, **out}
+
+
+def control(args: argparse.Namespace) -> int:
+    """Compares a finished run with the `head` controls on its own ranking."""
+    name = args.exe[0]
+    rows, (_, truth) = json.loads(args.scored.read_text(encoding="utf-8"))["rows"], explore.load()
+    with ProcessPoolExecutor(args.workers) as pool:
+        rows = list(pool.map(heads, [(r, name, truth[r["id"]], args.home) for r in rows]))
+    # A label that is a whole file cannot tell one choice of lines from another; those issues are set apart.
+    others = [s for s in rows[0] if isinstance(rows[0][s], dict) and s != name]
+    out = {"system": name, "whole": "issues where at least one core file is core in 90% of its lines or more"}
+    for part, kept in (("all", rows), ("whole", [r for r in rows if r["whole"]]), ("partial", [r for r in rows if not r["whole"]])):
+        out[part] = {"issues": len(kept), "core_lines": round(sum(r["core_lines"] for r in kept) / len(kept), 1), "budgets": {
+            b: {k: {**{s: round(sum(r[s][b]["top5"][k] for r in kept) / len(kept), 4) for s in (name, *others)},
+                    **{f"{name} - {o}": compare(kept, name, o, b, "top5", k) for o in others}} for k in KEYS} for b in map(str, BUDGETS)}}
+        for b, got in out[part]["budgets"].items():
+            print(part, len(kept), b, {k: {s: got[k][s] for s in (name, *others)} for k in ("precision", "recall", "f1", "hit_file")})
+    if args.out:
+        write_json(args.out, out)
+    return 0
+
+
 def compare(rows: list[dict], a: str, b: str, budget: str, view: str, key: str) -> dict:
     """Difference a - b with a repository-clustered bootstrap interval."""
     repos: dict[str, list[float]] = {}
@@ -172,17 +220,21 @@ def compare(rows: list[dict], a: str, b: str, budget: str, view: str, key: str) 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("freeze", "fetch", "score"))
+    parser.add_argument("command", choices=("freeze", "fetch", "score", "control"))
     parser.add_argument("--split", choices=("dev", "test", "fresh"), default="dev")
     parser.add_argument("--exe", action="append", default=[], help="NAME=PATH; the first one is the reference")
     parser.add_argument("--semble", action="store_true", help="also score Semble; run with a Python that has it")
     parser.add_argument("--home", type=Path, default=explore.HOME / "kept")
+    parser.add_argument("--resume", type=Path, help="score: an earlier output; only its failed issues are run")
+    parser.add_argument("--scored", type=Path, help="control: the output of a finished `score`; --exe names the system in it")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
     if args.command == "freeze":
         freeze()
         return 0
+    if args.command == "control":
+        return control(args)
     picked = chosen(args.split)
     issues, truth = explore.load()
     if args.command == "fetch":
@@ -192,9 +244,17 @@ def main() -> int:
         raise SystemExit("Preserve attempted measurements; select a new output file")
     paths = {name: Path(path).resolve() for name, path in (e.split("=", 1) for e in args.exe)}
     args.systems = {name: (path, sha256_file(path)) for name, path in paths.items()}
-    jobs = [(r, i, issues[i], truth[i], args) for r, ids in picked.items() for i in ids]
+    known: list[dict] = []
+    if args.resume:
+        # Issues that failed before they were scored, never a second try at a score.
+        before = json.loads(args.resume.read_text(encoding="utf-8"))
+        if before["findex_sha256"] != {n: d for n, (_, d) in args.systems.items()} or before["split"] != args.split:
+            raise SystemExit("--resume needs the same split and the same executables")
+        known = before["rows"]
+    scored = {r["id"] for r in known}
+    jobs = [(r, i, issues[i], truth[i], args) for r, ids in picked.items() for i in ids if i not in scored]
     with ProcessPoolExecutor(args.workers) as pool:
-        every = list(pool.map(one, jobs))
+        every = known + list(pool.map(one, jobs))
     rows = [r for r in every if "error" not in r]
     failed = [r for r in every if "error" in r]
     systems = [*(["semble"] if args.semble else []), *args.systems]
