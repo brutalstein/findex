@@ -231,6 +231,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "findex-semantics"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-python",
+ "tree-sitter-typescript",
+]
+
+[[package]]
 name = "findex-syntax"
 version = "0.2.0"
 dependencies = [

@@ -1,0 +1,60 @@
+{
+ "rule": "candidates ranked by sha256('findex-relations-1:'+name); first 10 per language held out, next 6 plus the repositories competitors develop on are for development; default branch of 2026-12-25",
+ "holdout": {
+  "typescript": {
+   "typestack/class-validator": "2e1a5c27dbd65b80e27fe96b49bd6e6641fa3603",
+   "winstonjs/winston": "ff0b79de8562bb322c390fbc82fe71c11f373428",
+   "markedjs/marked": "59f801ed6b8ed7c7313cbc38832c07a5263768a1",
+   "tj/commander.js": "6d7d1143f1a681dae2116f216cf255212a6208f8",
+   "ianstormtaylor/superstruct": "e414c8afd3b69f6bc0173b8ee25f71d8e5694f01",
+   "dubzzz/fast-check": "dc26c14f9b75d884cb793c98eeac166dd60587a3",
+   "hapijs/joi": "7cfb3ce20017a4289f7efdcd8803625d4be889df",
+   "gvergnaud/ts-pattern": "05e20b6698228090ed3d86039db75a81eca2a673",
+   "bgub/eta": "f1119dee575a28bc52a181d274cfe0e9e4a5f878",
+   "handlebars-lang/handlebars.js": "13a7a679910d2adbfe7f6fad61ce8f98426b0378"
+  },
+  "python": {
+   "fastapi/fastapi": "242dc302c21cd1ac2577008ef1c9bd7b301eae7d",
+   "andialbrecht/sqlparse": "7d5bbe37a381913c2e86c135833ce4329c642cd0",
+   "paramiko/paramiko": "e93073265bd7d3347ccf9f04fc1d37708edf5ea2",
+   "falconry/falcon": "826d95e8de58ebec0ef1179b7f7523a6ad0affc3",
+   "marshmallow-code/marshmallow": "91094c2c2ce05ac4a1a3f8d4748843e6c928d3a4",
+   "pypa/virtualenv": "63129fe2c1a9afa0d84cca0aa991a803ff9d19ce",
+   "arrow-py/arrow": "2224255c4acc594d734cef0bbc83360452a67983",
+   "tornadoweb/tornado": "e58d19ff023d2454598251feac2c3162c1770c74",
+   "pytest-dev/pluggy": "0484f3b0ac17c056a1ddcb0edf1cde924146b63f",
+   "jd/tenacity": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd"
+  }
+ },
+ "dev": {
+  "typescript": {
+   "statelyai/xstate": "a431abd579c0f709bd230816ecf9cc85391ddf6e",
+   "markdown-it/markdown-it": "3bd0cd70eb915e955b7270f41d60676a2f88cbcd",
+   "motdotla/dotenv": "4c5450405612e4368e0d46d44da01942cf22a707",
+   "oclif/core": "f249848eb5bf51df3f33d75e58b5c9dd3ea17b2e",
+   "immerjs/immer": "06364d1444eb72619418154391762dc589c65890",
+   "websockets/ws": "3a8b9b9eda836eeaf96149b123d6fae52eec4bb0",
+   "sindresorhus/ky": "1feef4d0774c3704a5bf1e36f3c9f4e10367b72a",
+   "mobxjs/mobx": "781f62129da63793bb90cc6234c854c81bebe84b",
+   "pmndrs/zustand": "6fd8b3920fcfeab8d3b977db40e548ff66e5264b",
+   "honojs/hono": "4e045df87f25992af6ec0be559f1e372ca10a382",
+   "colinhacks/zod": "43ef1883df72bf73116cd49c5f9e5be057a6ced1",
+   "TypeStrong/typedoc": "6d8c856bbb46b089371952981f113c3e318818fd"
+  },
+  "python": {
+   "python-attrs/cattrs": "150d96fa9ed27bafd5e7be744e236e6e1efc214d",
+   "urllib3/urllib3": "2cb4be9effbdb919d95b20b7142d71826f5d103b",
+   "python-hyper/h11": "db194cfc436a6f803cc5f0640029f5453d025f0e",
+   "benoitc/gunicorn": "5ced50eedef45f46fa77702f6a6c5e3272bb9278",
+   "pytest-dev/pytest": "083dabb1e5bd283e70a1fa1ed46cb44aecb95e61",
+   "psf/black": "5e66582788b1b7f418060f8b1ed60b8c10019237",
+   "pallets/click": "433aba86a63681012bf7173a8881d3aca0ecc9e8",
+   "encode/httpx": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+   "pallets/werkzeug": "48d43973bb934b4dd918a071f88c59deea84fdf0",
+   "python-attrs/attrs": "bc28ba9b990378ae74de9243aba5adcad562f9f7",
+   "fastapi/typer": "22c3b597b15ea3d154108adaff709ac3de299fcb",
+   "sqlalchemy/alembic": "adf1e1f9a95e56b63b71b38bbf3234167368c20c"
+  }
+ },
+ "unreachable": []
+}

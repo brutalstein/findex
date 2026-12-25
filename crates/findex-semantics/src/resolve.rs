@@ -1,0 +1,489 @@
+//! From written names to links: what a call, a name, a base class or an import leads to.
+
+use crate::infer::*;
+use crate::ir::*;
+use serde::Serialize;
+use std::collections::HashSet;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum LinkKind {
+    Call,
+    Reference,
+    Type,
+    Base,
+    Override,
+    Import,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum Status {
+    /// Bound to declarations of the project.
+    Inferred,
+    /// Bound to a variable, parameter or field that holds no single known function.
+    Value,
+    /// Leads outside the project: a package or the language's own library.
+    External,
+    /// Not known.
+    Unresolved,
+}
+
+/// A declaration and where it stands.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Place {
+    pub path: String,
+    pub name: String,
+    pub kind: &'static str,
+    pub line: u32,
+    pub column: u32,
+    pub end_line: u32,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Link {
+    pub kind: LinkKind,
+    pub path: String,
+    pub line: u32,
+    pub column: u32,
+    pub name: String,
+    /// Innermost named definition around the place.
+    pub from: Option<Place>,
+    pub to: Vec<Place>,
+    pub status: Status,
+}
+
+struct Answer {
+    targets: Vec<At>,
+    status: Status,
+}
+
+#[derive(Default)]
+struct Found {
+    targets: Vec<At>,
+    covered: HashSet<At>,
+    outside: bool,
+    value: bool,
+}
+
+impl Program<'_> {
+    pub fn place(&self, at: At) -> Place {
+        let file = &self.files[at.0 as usize];
+        let def = &file.defs[at.1 as usize];
+        let (line, column) = file.line_col(def.name_at);
+        Place {
+            path: file.path.to_string(),
+            name: def
+                .name
+                .map(|n| self.names.text(n).to_string())
+                .unwrap_or_default(),
+            kind: match def.kind {
+                DefKind::Function | DefKind::Signature => "function",
+                DefKind::Method => "method",
+                DefKind::Class => "class",
+                DefKind::Interface => "interface",
+                DefKind::Alias => "type",
+                DefKind::Enum => "enum",
+                DefKind::Namespace => "namespace",
+            },
+            line,
+            column,
+            end_line: file.line_col(def.end.saturating_sub(1).max(def.start)).0,
+        }
+    }
+
+    /// Declarations behind a set of hits. A constant that holds a function stands for it; a parameter never does.
+    fn targets(&mut self, hits: &[Hit], called: bool) -> Answer {
+        let mut found = Found::default();
+        for hit in hits {
+            let (file, value, fixed) = match &hit.slot {
+                Slot::Def(at) => {
+                    self.add_target(*at, &mut found);
+                    continue;
+                }
+                Slot::Outside | Slot::Type(Ty::Outside) => {
+                    found.outside = true;
+                    continue;
+                }
+                Slot::Module(file) | Slot::Var(file, ..) if self.is_lib(*file) => {
+                    found.outside = true;
+                    continue;
+                }
+                Slot::Type(Ty::Unknown) => continue,
+                Slot::Var(file, var, _) => {
+                    let whole = var.path.is_empty() && var.from == From::Value;
+                    let fixed = var.from == From::Value
+                        && (var.constant || self.is_py(*file) && hits.len() == 1);
+                    (*file, var.value.filter(|_| whole), fixed)
+                }
+                Slot::Value(file, value) => (*file, Some(*value), true),
+                _ => {
+                    found.value = true;
+                    continue;
+                }
+            };
+            if let Some(def) = value.and_then(|v| self.files[file as usize].literal(v)) {
+                self.add_target((file, def), &mut found);
+                continue;
+            }
+            match self.hit_type(hit) {
+                Ty::Func(at, _) | Ty::Class(at, _) if fixed && self.stands_for(at, called) => {
+                    self.add_target(at, &mut found);
+                }
+                Ty::Outside => found.outside = true,
+                _ => found.value = true,
+            }
+        }
+        found.targets.truncate(8);
+        let status = if !found.targets.is_empty() {
+            Status::Inferred
+        } else if found.value {
+            Status::Value
+        } else if found.outside {
+            Status::External
+        } else {
+            Status::Unresolved
+        };
+        Answer {
+            targets: found.targets,
+            status,
+        }
+    }
+
+    /// Can a constant of this function type be answered with the function? One without a name only when it is called.
+    fn stands_for(&self, at: At, called: bool) -> bool {
+        let def = self.def(at);
+        def.kind != DefKind::Signature && (def.name.is_some() || called && def.has_body)
+    }
+
+    fn add_target(&mut self, at: At, found: &mut Found) {
+        if self.is_lib(at.0) {
+            found.outside = true;
+            return;
+        }
+        if found.covered.contains(&at) {
+            return;
+        }
+        // Overloads are one function: the declaration with a body stands for them.
+        let function = |k: DefKind| matches!(k, DefKind::Function | DefKind::Method);
+        let mut chosen = at;
+        if function(self.def(at).kind) {
+            for other in self.def(at).also.clone() {
+                let other = (at.0, other);
+                let (a, b) = (self.def(other), self.def(chosen));
+                if !function(a.kind) {
+                    continue;
+                }
+                let better = a.has_body && !b.has_body
+                    || self.is_py(at.0) && a.name_at > b.name_at && a.accessor == Accessor::None;
+                found.covered.insert(other);
+                if better {
+                    chosen = other;
+                }
+            }
+        }
+        found.covered.insert(at);
+        found.targets.push(chosen);
+    }
+
+    /// What one written name leads to.
+    fn answer(&mut self, file: FileId, site: &Site) -> Answer {
+        self.begin();
+        let hits = match site.what {
+            What::Expr(expr) => self.expr_hits(file, expr),
+            What::Type(ty) => self.type_hits(file, ty),
+        };
+        if hits.is_empty() {
+            let mut status = Status::Unresolved;
+            if let What::Expr(expr) = site.what {
+                let f = self.file(file);
+                if let Expr::Member(object, _) = f.exprs[expr as usize].kind {
+                    // Primitives have no members of the project.
+                    let ty = self.expr_type(file, object);
+                    if matches!(ty, Ty::Prim(_) | Ty::Str(_) | Ty::Int(_)) {
+                        status = Status::External;
+                    }
+                }
+            }
+            return Answer {
+                targets: Vec::new(),
+                status,
+            };
+        }
+        self.targets(
+            &hits,
+            matches!(site.role, Role::Call | Role::New | Role::Decorator),
+        )
+    }
+
+    fn link(
+        &self,
+        kind: LinkKind,
+        file: FileId,
+        at: u32,
+        name: Sym,
+        from: Option<At>,
+        answer: &Answer,
+    ) -> Link {
+        let f = &self.files[file as usize];
+        let (line, column) = f.line_col(at);
+        Link {
+            kind,
+            path: f.path.to_string(),
+            line,
+            column,
+            name: self.names.text(name).to_string(),
+            from: from.map(|d| self.place(d)),
+            to: answer.targets.iter().map(|t| self.place(*t)).collect(),
+            status: answer.status,
+        }
+    }
+
+    /// Every link of one file. `keep` decides from the written name which places are worth resolving.
+    pub fn links(&mut self, path: &str, keep: &dyn Fn(&str) -> bool) -> Vec<Link> {
+        let Some(file) = self.load(path) else {
+            return Vec::new();
+        };
+        let f = self.file(file);
+        let mut out = Vec::new();
+        for site in &f.sites {
+            if !keep(&self.names.text(site.name)) {
+                continue;
+            }
+            let answer = self.answer(file, site);
+            let kind = match site.role {
+                Role::Call | Role::New | Role::Decorator => LinkKind::Call,
+                Role::Value | Role::Jsx => LinkKind::Reference,
+                Role::Type => LinkKind::Type,
+            };
+            out.push(self.link(
+                kind,
+                file,
+                site.at,
+                site.name,
+                site.owner.map(|d| (file, d)),
+                &answer,
+            ));
+        }
+        for import in &f.imports {
+            if !keep(&self.names.text(import.name)) && !keep(&self.names.text(import.local)) {
+                continue;
+            }
+            self.begin();
+            let hits = match self.module(file, import.module) {
+                Slot::Module(target) => {
+                    self.exported(target, import.name, Space::Any, &mut HashSet::new())
+                }
+                Slot::Folder(dir) => {
+                    let dir = self.text(dir);
+                    self.submodule(&dir, import.name)
+                }
+                other => vec![self.plain(other)],
+            };
+            let answer = self.targets(&hits, false);
+            out.push(self.link(
+                LinkKind::Import,
+                file,
+                import.at,
+                import.name,
+                None,
+                &answer,
+            ));
+        }
+        for id in 0..f.defs.len() as DefId {
+            self.class_links((file, id), keep, &mut out);
+        }
+        out
+    }
+
+    /// Bases of a class, and the methods of theirs that its own replace.
+    fn class_links(&mut self, class: At, keep: &dyn Fn(&str) -> bool, out: &mut Vec<Link>) {
+        let f = self.file(class.0);
+        let def = &f.defs[class.1 as usize];
+        if !matches!(def.kind, DefKind::Class | DefKind::Interface) || def.bases.is_empty() {
+            return;
+        }
+        for base in &def.bases {
+            if !keep(&self.names.text(base.name)) {
+                continue;
+            }
+            self.begin();
+            let hits = match (base.value, base.ty) {
+                (Some(value), _) => self.expr_hits(class.0, value),
+                (None, Some(ty)) => self.type_hits(class.0, ty),
+                _ => Vec::new(),
+            };
+            let answer = self.targets(&hits, false);
+            out.push(self.link(
+                LinkKind::Base,
+                class.0,
+                base.at,
+                base.name,
+                Some(class),
+                &answer,
+            ));
+        }
+        for member in &def.members {
+            let Some(name) = member.name else { continue };
+            let method = match &member.kind {
+                MemberKind::Def(d) => *d,
+                MemberKind::Field(Var { value: Some(v), .. }) => match f.exprs[*v as usize].kind {
+                    Expr::Def(d) => d,
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            let text = self.names.text(name);
+            if !keep(&text) || &*text == "constructor" || member.is_static && f.lang == Lang::Ts {
+                continue;
+            }
+            self.begin();
+            let targets = self.overridden(class, name);
+            if targets.is_empty() {
+                continue;
+            }
+            let answer = Answer {
+                targets,
+                status: Status::Inferred,
+            };
+            let at = f.defs[method as usize].name_at;
+            out.push(self.link(
+                LinkKind::Override,
+                class.0,
+                at,
+                name,
+                Some((class.0, method)),
+                &answer,
+            ));
+        }
+    }
+
+    /// Nearest declarations of a method in each base and implemented interface.
+    pub fn overridden(&mut self, class: At, name: Sym) -> Vec<At> {
+        let mut out = Vec::new();
+        for base in self.base_types(class, true) {
+            for hit in self.find(&base, name) {
+                if let Slot::Def(at) = hit.slot {
+                    if !self.is_lib(at.0) {
+                        out.push(at);
+                    }
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+}
+
+impl Program<'_> {
+    /// For diagnosis: what is known about the names written on a line.
+    pub fn probe(&mut self, path: &str, line: u32) -> String {
+        let Some(file) = self.load(path) else {
+            return "no such file".to_owned();
+        };
+        let f = self.file(file);
+        let mut out = String::new();
+        for site in f.sites.iter().filter(|s| f.line(s.at) == line) {
+            self.begin();
+            out += &format!("{:?} {}", site.role, self.text(site.name));
+            match site.what {
+                What::Expr(expr) => {
+                    let mut at = expr;
+                    loop {
+                        let ty = self.expr_type(file, at);
+                        out += &format!("\n    {:?} : {}", kind_of(&f, at), self.show(&ty, 0));
+                        match f.exprs[at as usize].kind {
+                            Expr::Member(o, _)
+                            | Expr::Call(o, ..)
+                            | Expr::Index(o, _)
+                            | Expr::Await(o)
+                            | Expr::Same(o) => at = o,
+                            _ => break,
+                        }
+                    }
+                }
+                What::Type(ty) => {
+                    let ty = self.node_type(file, ty);
+                    out += &format!(" : {}", self.show(&ty, 0));
+                }
+            }
+            out += &format!("   [{} steps]\n", self.steps);
+        }
+        out
+    }
+
+    fn show(&self, ty: &Ty, depth: u32) -> String {
+        if depth > 3 {
+            return "…".to_owned();
+        }
+        let named = |at: &At| {
+            if at.0 >= OUTSIDE - 1 {
+                return "?".to_owned();
+            }
+            let name = self
+                .def(*at)
+                .name
+                .map_or("<anonymous>".into(), |n| self.text(n));
+            let f = &self.files[at.0 as usize];
+            format!(
+                "{name}@{}:{}",
+                f.path.rsplit('/').next().unwrap_or_default(),
+                f.line(self.def(*at).start)
+            )
+        };
+        let env = |e: &Env| {
+            if e.is_empty() {
+                return String::new();
+            }
+            let parts: Vec<String> = e
+                .iter()
+                .take(5)
+                .map(|(_, t)| self.show(t, depth + 1))
+                .collect();
+            format!("<{}>", parts.join(", "))
+        };
+        let list = |all: &[Ty], by: &str| {
+            all.iter()
+                .take(5)
+                .map(|t| self.show(t, depth + 1))
+                .collect::<Vec<_>>()
+                .join(by)
+        };
+        match ty {
+            Ty::Str(s) => format!("{:?}", self.text(*s)),
+            Ty::Inst(at, e) => named(at) + &env(e),
+            Ty::Class(at, e) => format!("class {}{}", named(at), env(e)),
+            Ty::Func(at, e) => format!("fn {}{}", named(at), env(e)),
+            Ty::Module(f) => format!("module {}", self.files[*f as usize].path),
+            Ty::Obj(f, x, _) => format!(
+                "{{object {}:{}}}",
+                self.files[*f as usize].path,
+                self.files[*f as usize].line(self.files[*f as usize].exprs[*x as usize].start)
+            ),
+            Ty::Union(all) => format!("({})", list(all, " | ")),
+            Ty::Inter(all) => format!("({})", list(all, " & ")),
+            Ty::Tuple(all) => format!("[{}]", list(all, ", ")),
+            Ty::Rest(t) => format!("...{}", self.show(t, depth + 1)),
+            Ty::Param((at, i)) if at.1 & TYPE_VAR == 0 => format!("param {}#{i}", named(at)),
+            Ty::This(at) => format!("this {}", named(at)),
+            Ty::Lazy(f, t, _) => format!(
+                "lazy {}:{}",
+                self.files[*f as usize].path,
+                self.files[*f as usize].line(self.files[*f as usize].types[*t as usize].at)
+            ),
+            other => format!("{other:?}"),
+        }
+    }
+}
+
+fn kind_of(f: &File, expr: ExprId) -> &'static str {
+    match f.exprs[expr as usize].kind {
+        Expr::Name(_) => "name",
+        Expr::Member(..) => "member",
+        Expr::Call(..) => "call",
+        Expr::Index(..) => "index",
+        Expr::Await(_) => "await",
+        _ => "other",
+    }
+}
