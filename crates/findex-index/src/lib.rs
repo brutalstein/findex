@@ -7,6 +7,7 @@
 
 mod context;
 mod dense;
+mod locate;
 mod map;
 mod overview;
 mod rank;
@@ -20,6 +21,7 @@ mod summary;
 mod symbols;
 
 pub use context::{context, context_in_db, ContextReport, Evidence};
+pub use locate::{locate, Located, Relation, Suspect};
 pub use map::project_map;
 pub use overview::{overview, InventoryCount, ProjectOverview};
 pub use rank::{rank, rank_in_db, RankReport, RankedHit};
@@ -31,6 +33,7 @@ pub use symbols::{
 
 use findex_core::{is_disallowed_project_path, storage_dir, MAX_FILES_PER_SYNC, MAX_SOURCE_BYTES};
 use ignore::WalkBuilder;
+pub use ranker::functions::Function;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -658,6 +661,24 @@ pub fn region_signals(database: &Path, task: &str) -> Result<Vec<FileSegments>> 
         out.push((hit.path.clone(), signals.to_vec(), segments.collect()));
     }
     Ok(out)
+}
+
+/// Functions that compete for a report, with their signals, for offline weight fitting.
+pub fn function_signals(database: &Path, task: &str) -> Result<Vec<Function>> {
+    let conn = connect(database)?;
+    let ranking = ranker::rank_report(&conn, task)?;
+    ranker::functions::candidates(&conn, &ranking, task)
+}
+
+/// The stems of a text and of some functions with their counts, for offline weight fitting.
+pub fn function_words(
+    database: &Path,
+    task: &str,
+    spans: &[(String, usize, usize)],
+) -> Result<Vec<Vec<(String, u32)>>> {
+    let mut all = ranker::functions::words(&connect(database)?, spans)?;
+    all.push(ranker::functions::asked(task));
+    Ok(all)
 }
 
 /// Constructs an FTS expression without allowing user input to act as query operators.

@@ -6,6 +6,7 @@ mod look;
 
 use std::env;
 use std::ffi::OsString;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command};
 
@@ -267,6 +268,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 print!("{}", report.render());
             }
         }
+        "locate" => locate(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
         "trace" => trace(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
         "graph-import-scip" => {
             let file = args
@@ -509,6 +511,43 @@ fn doctor(project: &Path) {
     );
 }
 
+const LOCATE_USAGE: &str = "usage: findex locate [--limit N] [--json] <report...>, or - to read the report from standard input";
+
+/// The functions a problem report most likely wants changed.
+fn locate(
+    project: &Path,
+    mut args: impl Iterator<Item = String>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let (mut limit, mut as_json, mut words) = (10, false, Vec::new());
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--limit" => limit = args.next().ok_or(LOCATE_USAGE)?.parse()?,
+            "--json" => as_json = true,
+            _ => words.push(arg),
+        }
+    }
+    let mut report = words.join(" ");
+    if report == "-" {
+        // As much as anyone writes into an issue.
+        let mut bytes = Vec::new();
+        std::io::stdin()
+            .lock()
+            .take(1 << 20)
+            .read_to_end(&mut bytes)?;
+        report = String::from_utf8_lossy(&bytes).into_owned();
+    }
+    if report.trim().is_empty() || !(1..=100).contains(&limit) {
+        return Err(LOCATE_USAGE.into());
+    }
+    let found = findex_index::locate(project, &report, limit)?;
+    if as_json {
+        println!("{}", serde_json::to_string(&found)?);
+    } else {
+        print!("{}", found.render());
+    }
+    Ok(())
+}
+
 const TRACE_USAGE: &str = "usage: findex trace <callers|callees|references|implementations|impact> <name|Owner.name|path:line> [--depth N] [--limit N] [--compiled] [--json]\n       findex trace path <from> <to>";
 
 fn trace(
@@ -572,6 +611,7 @@ fn print_help() {
         "  findex blast-radius <file> [depth]  Blast radius from a changed file (semantic graph)"
     );
     println!("  findex context <task> [--budget N] [--json]  Definitions, call sites or tests for a task");
+    println!("  findex locate <report>|- [--limit N] [--json]  Functions a problem report most likely wants changed");
     println!("  findex trace <relationship> <symbol>  Callers, callees, references, implementations, impact or path (TS/JS/Python)");
     println!("  findex symbols <relative-file>  Parse definitions with Tree-sitter");
     println!("  findex find-symbol <exact-name>  Search persistent project definitions");

@@ -11,6 +11,8 @@ use crate::{camel_parts, context, dense, request, symbols, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
 
+mod function_weights;
+pub(crate) mod functions;
 pub(crate) mod regions;
 
 /// Files scored per task, best lexical matches first.
@@ -80,6 +82,18 @@ pub struct Ranked {
 }
 
 impl Ranked {
+    /// A file that holds no word of the task.
+    fn unmatched(path: String, hash: String, score: f32) -> Self {
+        Self {
+            path,
+            hash,
+            signals: Signals::default(),
+            score,
+            named: false,
+            lines: Vec::new(),
+        }
+    }
+
     /// The signals an agent can check for itself.
     pub fn reason(&self) -> String {
         let [_, _, coverage, stem, _, directory, _, _, defines, named, not_source, ..] =
@@ -749,15 +763,20 @@ impl Reported {
 pub fn rank_files(conn: &Connection, task: &str, tests_first: bool) -> Result<Ranking> {
     if report::read(task).is_some() {
         // A report tells a story line by line; nothing in it is an instruction.
-        return rank_subject(conn, task, tests_first);
+        return rank_subject(conn, task, tests_first, report::read(task));
     }
     let subject = request::subject(task);
-    let ranking = rank_subject(conn, &subject, tests_first)?;
+    let ranking = rank_subject(conn, &subject, tests_first, report::read(&subject))?;
     // What was left out as an instruction may be all this project knows about.
     if ranking.files.is_empty() && subject != task {
-        return rank_subject(conn, task, tests_first);
+        return rank_subject(conn, task, tests_first, None);
     }
     Ok(ranking)
+}
+
+/// Rank indexed files for a text that is known to report a problem, however short.
+pub fn rank_report(conn: &Connection, task: &str) -> Result<Ranking> {
+    rank_subject(conn, task, false, Some(report::parse(task)))
 }
 
 /// How much finding this word says: more when fewer files hold it.
@@ -767,9 +786,14 @@ fn rarity(conn: &Connection, lookup: &str, files: f32) -> Result<f32> {
     Ok((1.0 + (files - found + 0.5).max(0.5) / (found + 0.5)).ln())
 }
 
-fn rank_subject(conn: &Connection, task: &str, tests_first: bool) -> Result<Ranking> {
+fn rank_subject(
+    conn: &Connection,
+    task: &str,
+    tests_first: bool,
+    report: Option<Report>,
+) -> Result<Ranking> {
     let files: f32 = conn.query_row("SELECT count(*) FROM files", [], |row| row.get(0))?;
-    let mut query = match report::read(task) {
+    let mut query = match report {
         Some(report) => Query::of_report(conn, report, files)?,
         None => Query::parse(task),
     };

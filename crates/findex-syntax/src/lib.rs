@@ -205,12 +205,15 @@ fn is_cpp_function_declarator(mut node: Node<'_>) -> bool {
 }
 
 fn is_function_value(node: Node<'_>) -> bool {
-    node.child_by_field_name("value").is_some_and(|value| {
-        matches!(
-            value.kind(),
-            "arrow_function" | "function_expression" | "function" | "generator_function"
-        )
-    })
+    node.child_by_field_name("value")
+        .is_some_and(is_function_expression)
+}
+
+fn is_function_expression(node: Node<'_>) -> bool {
+    matches!(
+        node.kind(),
+        "arrow_function" | "function_expression" | "function" | "generator_function"
+    )
 }
 
 /// Map a syntax node to a definition kind and its name node. Declarations
@@ -270,6 +273,27 @@ fn definition<'tree>(language: &str, node: Node<'tree>) -> Option<(&'static str,
                 .child_by_field_name("name")
                 .or_else(|| node.child_by_field_name("property"))
                 .map(|name| ("method", name));
+        }
+        // `exports.parse = function`, `Router.prototype.find = function`, `run = () => ...`.
+        ("TypeScript" | "JavaScript", "assignment_expression")
+            if node
+                .child_by_field_name("right")
+                .is_some_and(is_function_expression) =>
+        {
+            let left = node.child_by_field_name("left")?;
+            let (kind, name) = match left.kind() {
+                "identifier" => ("function", left),
+                "member_expression" => ("method", left.child_by_field_name("property")?),
+                _ => return None,
+            };
+            return Some((kind, name));
+        }
+        // `{ parse: function () {...} }`; one-line callbacks of options are not worth a name.
+        ("TypeScript" | "JavaScript", "pair")
+            if is_function_value(node) && node.end_position().row > node.start_position().row =>
+        {
+            let key = node.child_by_field_name("key")?;
+            return (key.kind() == "property_identifier").then_some(("method", key));
         }
         (
             "TypeScript" | "JavaScript",
@@ -708,6 +732,30 @@ mod tests {
         .expect("javascript");
         assert!(!analysis.has_syntax_errors);
         assert_eq!(names(&analysis), vec![("View", "function")]);
+    }
+
+    #[test]
+    fn functions_assigned_to_a_property_are_definitions() {
+        let source = "exports.parse = function (text) {\n  return text;\n};\n\
+            Router.prototype.find = function find(path) { return path; };\n\
+            module.exports = {\n  run: function () {\n    return 1;\n  },\n  size: 3,\n  key: () => 1,\n};\n\
+            total = count(3);\n";
+        let found = analyze(Path::new("lib/router.js"), source)
+            .expect("analysis")
+            .expect("supported");
+        let found: Vec<_> = found
+            .symbols
+            .iter()
+            .map(|s| (s.name.as_str(), s.kind, s.start_line, s.end_line))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("parse", "method", 1, 3),
+                ("find", "method", 4, 4),
+                ("run", "method", 6, 8)
+            ]
+        );
     }
 
     #[test]

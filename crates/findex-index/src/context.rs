@@ -5,6 +5,7 @@
 //! Relationship kinds are named for what was actually checked. Call sites are
 //! lexical name matches followed by a call token, not type-resolved calls.
 
+use crate::locate;
 use crate::ranker::regions::{self, FileSignals, Segment, Span, Subject};
 use crate::semantic::{self, Bindings, Bound};
 use crate::symbols::{containing, definitions_by_identifier, definitions_in_file, DefinitionRow};
@@ -84,6 +85,9 @@ pub struct ContextReport {
     /// The best-ranked files in rank order. Packing groups evidence
     /// by kind, so the snippets alone do not show which file ranked first.
     pub ranked: Vec<String>,
+    /// Functions a report most likely wants changed, likeliest first. Empty for other intents.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub suspects: Vec<locate::Suspect>,
 }
 
 /// Standalone entry point: reconcile the project, then answer.
@@ -121,13 +125,14 @@ pub fn context_in_db(
         sync,
         coverage: Vec::new(),
         ranked: Vec::new(),
+        suspects: Vec::new(),
     };
     let root = project.canonicalize()?;
     let conn = cached_connect(database)?;
     let conn = conn.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut candidates = Vec::new();
     if report.intent == "report" {
-        suspects(&root, task, &conn, &mut report, &mut candidates)?;
+        suspects(&root, database, task, &conn, &mut report, &mut candidates)?;
     } else if report.intent == "file" {
         files_named(
             &root,
@@ -2329,6 +2334,10 @@ fn concept(
 /// Files listed for a report; the best ranked test competes with them wherever it is.
 const MAX_SUSPECTS: usize = 10;
 
+/// Functions listed for a report, and the share of the budget the list may take.
+const MAX_FUNCTIONS: usize = 10;
+const SHARE_OF_FUNCTIONS: usize = 25;
+
 /// The files that compete for the lines of an answer to a report, with their signals.
 pub(crate) fn contenders(ranking: &ranker::Ranking) -> Vec<(&ranker::Ranked, FileSignals)> {
     let files = &ranking.files;
@@ -2346,6 +2355,7 @@ pub(crate) fn contenders(ranking: &ranker::Ranking) -> Vec<(&ranker::Ranked, Fil
 /// depends on how sure the ranking is and on what the budget buys.
 fn suspects(
     root: &Path,
+    database: &Path,
     task: &str,
     conn: &Connection,
     report: &mut ContextReport,
@@ -2375,6 +2385,22 @@ fn suspects(
         report
             .missing
             .push("no indexed text matches the report".to_owned());
+    }
+    let found = locate::located(root, database, conn, &ranking, task, MAX_FUNCTIONS)?;
+    report.stale_results_discarded += found.stale_results_discarded;
+    // The list says where to look; most of the budget is for what is there.
+    let mut room = report.budget_tokens * SHARE_OF_FUNCTIONS / 100;
+    for (index, suspect) in found.functions.into_iter().enumerate() {
+        let cost = estimate(&suspect.line(index + 1, true));
+        if cost > room {
+            break;
+        }
+        room -= cost;
+        report.suspects.push(suspect);
+    }
+    let listed = report.suspects.len();
+    for suspect in &mut report.suspects {
+        suspect.relations.retain(|r| r.rank <= listed);
     }
     // One more file is worth more once the likeliest one has been shown at some length.
     let discovery = (report.budget_tokens as f32 / 100.0).clamp(10.0, 20.0);
@@ -2612,6 +2638,12 @@ impl ContextReport {
                 self.ranked.join(", ")
             ));
         }
+        if !self.suspects.is_empty() {
+            out.push_str("suspect functions, likeliest first:\n");
+            for (index, suspect) in self.suspects.iter().enumerate() {
+                out.push_str(&suspect.line(index + 1, true));
+            }
+        }
         for evidence in &self.evidence {
             out.push_str(&render_evidence(evidence));
         }
@@ -2687,6 +2719,7 @@ impl ContextReport {
             "scope": self.scope,
             "identifiers": self.identifiers,
             "ranked": self.ranked,
+            "suspects": self.suspects,
             "evidence": evidence,
             "missing": self.missing,
             "truncated": self.truncated,

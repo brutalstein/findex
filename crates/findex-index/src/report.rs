@@ -134,7 +134,7 @@ fn module_path(token: &str) -> Option<Vec<String>> {
 }
 
 /// Lines that belong to a stack trace name a file and a line of it.
-fn is_frame(line: &str) -> bool {
+pub(crate) fn is_frame(line: &str) -> bool {
     let line = line.trim_start();
     let numbered = |separator: &str| {
         line.split(separator)
@@ -157,9 +157,11 @@ pub(crate) fn is_pasted(task: &str) -> bool {
 
 /// The report in `task`, or `None` when it is a question or a lookup.
 pub(crate) fn read(task: &str) -> Option<Report> {
-    if task.split_whitespace().count() < MIN_WORDS {
-        return None;
-    }
+    (task.split_whitespace().count() >= MIN_WORDS).then(|| parse(task))
+}
+
+/// Reads a text that is known to be a report, however short.
+pub(crate) fn parse(task: &str) -> Report {
     let mut report = Report::default();
     let (mut words, mut names) = (Tally::new(), Tally::new());
     let (mut fenced, mut comment) = (false, false);
@@ -270,7 +272,7 @@ pub(crate) fn read(task: &str) -> Option<Report> {
     report.places.extend(frames);
     report.words = words.order;
     report.names = names.order;
-    Some(report)
+    report
 }
 
 /// How strongly a report points at a file, by naming it or by a trace that runs through it.

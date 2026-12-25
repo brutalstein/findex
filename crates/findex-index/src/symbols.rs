@@ -10,8 +10,8 @@ use serde::Serialize;
 use std::fs;
 use std::path::{Component, Path};
 
-// 3: native C, Go, Java and C# definitions; unchanged sources must backfill too.
-pub(crate) const EXTRACTOR_REVISION: i64 = 3;
+// 4: functions assigned to a property in JavaScript; unchanged sources must backfill too.
+pub(crate) const EXTRACTOR_REVISION: i64 = 4;
 const MAX_RESULTS: usize = 32;
 
 #[derive(Debug, Clone, Serialize)]

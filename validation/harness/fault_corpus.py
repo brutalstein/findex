@@ -225,7 +225,7 @@ def edits(patch: str) -> list[tuple]:
                     if line.value.strip():
                         gaps.append(at)
                 else:
-                    at = line.source_line_no
+                    at = line.source_line_no or at  # none on "No newline at end of file"
                     if line.is_removed and line.value.strip():
                         removed.append(at)
         found.append((old, removed, gaps))
