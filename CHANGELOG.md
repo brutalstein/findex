@@ -10,6 +10,18 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 First release candidate. No earlier version was published.
 
+### Who calls what, bound to the right definition (2026-12-25)
+- New: `findex trace` and the MCP tool `findex_trace` list callers, callees, references, implementations, impact and call paths in TypeScript, JavaScript and
+  Python. Each row has its line and says how it is known: `inferred`, `possible` or `unresolved`. No compiler or language server is needed.
+- `findex_context` uses the same analysis: calls that belong to a namesake are left out and counted.
+- `findex_impact` no longer needs an imported index in these languages.
+- Two held-out sets, 32 repositories, against TypeScript and Pyright, precision / recall of caller-to-callee pairs: 99.7 / 98.0 on the first,
+  92.7 / 90.5 on the second. Codegraph 94.8 / 87.2 and 93.6 / 83.4; Repowise 99.9 / 81.6 and 99.5 / 81.9.
+- On the second set call-site precision as registered is only 69%, below both, mostly because of names TypeScript types as `any`; without judging those, 99%.
+  TypeScript recall there is 82%.
+- Codegraph answers faster (0.2 ms against 1.4 to 3.5 ms) and more shortly. [Method, both tables and limits](validation/results/20261225-semantic-relations/NOTE.md).
+- Fixed: on Linux the watcher took its own reads for changes and scanned the project again and again.
+
 ### Lines chosen by evidence (2026-12-25)
 - `findex_context` no longer shows a fixed number of lines per file or keeps a place for a test. It spends the budget where it expects
   the most useful lines: one more file, or more of a likely file already open. File order is unchanged.

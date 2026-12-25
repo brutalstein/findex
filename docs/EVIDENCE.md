@@ -216,7 +216,8 @@ was called in 3 of 18 sessions. Run 4 superseded it.
 
 ## Not done
 
-- Typed multi-language relationship graph. Only Rust has a compiler oracle (SCIP); other languages use name-based call sites.
+- Typed relationships beyond TypeScript, JavaScript and Python. Those three are bound to definitions and were checked against compilers on 32 held-out
+  repositories ([results](../validation/results/20261225-semantic-relations/NOTE.md)); Rust keeps its name-based rules, C++ and others are not checked.
 - Windows 10, and a remote (non-loopback) SMB file server.
 - Authenticode signing (no certificate was purchased).
 - Token savings for non-navigation tasks and for models other than Haiku.

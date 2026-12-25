@@ -266,3 +266,18 @@ question needs. Weights come from development issues only.
 from the top is as good.
 
 **Evidence:** FX-BM-030 to FX-BM-032.
+
+## FX-DEC-20261225-006 — Relationships are worked out on demand
+
+**Context:** Callers were found by name: 86% precision and 36% recall against compilers in 24 development repositories.
+
+**Decision:** `findex-semantics` binds names in TypeScript, JavaScript and Python by scopes, imports, project settings and light types when asked, and stores no
+edges. Rows state how they are known; a name match alone is never called a caller.
+
+**Rejected:** a stored graph, a language server, embedding ty or Ruff, copying a rival's resolver. Reasons in `docs/adr/0008-demand-driven-static-binding.md`.
+
+**Trade-off:** slower than a stored graph (median 1.4 to 3.5 ms against 0.2 ms, slowest up to 1.1 s) and more server memory, for no migration and no stale edges.
+
+**Reverse if:** questions over whole projects become common, or the slow tail shows up in real sessions.
+
+**Evidence:** `validation/results/20261225-semantic-relations/NOTE.md`

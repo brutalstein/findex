@@ -184,3 +184,14 @@ Evidence: `docs/EVIDENCE.md`, `validation/results/20261026-*`.
 - [x] Live tests bill only the subscription (per-session `apiKeySource` check).
 - [ ] Typed multi-language graph, Authenticode, Windows 10/SMB/OneDrive tests,
   token results beyond Haiku navigation tasks.
+
+## Relationship accuracy milestone (2026-12-25)
+
+Evidence: `validation/results/20261225-semantic-relations/NOTE.md`. Accuracy and speed were measured on Linux; Windows CI ran the tests.
+
+- [x] Static binding of calls, references, bases and imports in TypeScript, JavaScript and Python, with tiers and hash-checked lines.
+- [x] Call precision ≥ 98%, recall ≥ 95%, F1 ≥ 96% on the first held-out set, and for Python on both.
+- [ ] The same for TypeScript on the second held-out set (recall 84%), and reference recall ≥ 98% on held-out code.
+- [ ] Functions whose `.d.ts` declares them as constants; types from workspace packages that are not built.
+- [ ] Slowest new questions below 100 ms (up to 1.1 s measured).
+- [ ] Accuracy and speed measured on Windows.
