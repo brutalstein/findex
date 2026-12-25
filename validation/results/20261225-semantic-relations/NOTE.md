@@ -87,6 +87,28 @@ Impact on set 2 is no better than Codegraph's graph (84.7 / 63.1). `findex_impac
 
 An earlier version of `relations_chains.py` melted a class with a call in its body into one node, for every tool. The figures above are after that was fixed.
 
+## What was wrong before
+
+Development set, share of calls found, by the kind of name (`relations_kinds.py`):
+
+| | Calls | Before | Codegraph | Repowise | Findex |
+|---|---|---|---|---|---|
+| Method, several definitions share the name | 51,502 | 1.8% | 47.0% | 66.0% | 98.1% |
+| Imported from another file | 36,846 | 50.5% | 92.4% | 97.5% | 99.8% |
+| Same file | 28,551 | 61.2% | 99.2% | 82.7% | 99.5% |
+| Method, name defined once | 25,368 | 52.2% | 86.2% | 95.8% | 99.5% |
+| Method of `this` or `self` | 7,354 | 47.7% | 96.9% | 96.5% | 99.1% |
+| Called by another name (alias) | 760 | 0.0% | 26.1% | 30.5% | 94.2% |
+
+| Wrong links, number | Before | Codegraph | Repowise | Findex |
+|---|---|---|---|---|
+| Name from outside the project, linked to a local namesake | 5,641 | 1,117 | 14 | 12 |
+| Another definition of the same name | 1,129 | 3,360 | 328 | 83 |
+| A local variable or parameter | 2,065 | 858 | 84 | 160 |
+| Another override of the method | 33 | 206 | 3 | 30 |
+
+Wrong links are plain numbers: a tool that links fewer calls has fewer chances to be wrong.
+
 ## What each part contributes
 
 Call-site F1 of the engine with a part left out:
@@ -136,6 +158,15 @@ Linux, 4 cores, ranges over click, mobx, pytest, zod and xstate; Repowise on cli
 
 Codegraph stores its edges, so it answers faster and more shortly. Findex works them out when asked: the slowest one in a hundred new questions took up to **1.1 s** (xstate),
 and its server now uses up to four times the memory it did.
+
+## Changes to a project, and what was there before
+
+- **Staleness.** Nothing derived is stored, so there is no edge to go stale. Tests compare the answer after edits, renames, deletions, changed imports, a branch
+  switched and switched back, a cut-off index and random edits with that of a new index, and check under concurrent edits that no line is cited that was never there
+  (`crates/findex-relations/tests/trace.rs`; run on Windows in CI). These are tests on small projects, not a measured rate.
+- **Regions under a token budget.** On its two development benchmarks (167 issues, and Semble's questions) `8c7ed35` and the last build before this work differ by
+  at most 0.002 in any score at any budget, with and without the model.
+- **Rust.** Of 1,806 Rust questions 1,803 return the same evidence as before; measured on a build before `9abc326`.
 
 ## Rejected
 
