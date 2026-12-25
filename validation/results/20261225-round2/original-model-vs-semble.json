@@ -1,0 +1,76 @@
+{
+  "a": "validation/results/20261225-round2/original-model::findex",
+  "b": "validation/results/20261225-semble-heldout/with-model::semble",
+  "rounds": 10000,
+  "resampled": "repositories",
+  "all": {
+    "ndcg@10": {
+      "n": 832,
+      "repositories": 42,
+      "difference": 0.0319,
+      "ci95": [
+        0.0118,
+        0.0537
+      ],
+      "better": 178,
+      "worse": 103
+    },
+    "hit@1": {
+      "n": 832,
+      "repositories": 42,
+      "difference": 0.0637,
+      "ci95": [
+        0.0218,
+        0.1083
+      ],
+      "better": 109,
+      "worse": 56
+    },
+    "recall@10": {
+      "n": 832,
+      "repositories": 42,
+      "difference": -0.0036,
+      "ci95": [
+        -0.0133,
+        0.0055
+      ],
+      "better": 15,
+      "worse": 16
+    }
+  },
+  "ndcg@10_by_category": {
+    "architecture": {
+      "n": 226,
+      "repositories": 42,
+      "difference": 0.04,
+      "ci95": [
+        0.0022,
+        0.0798
+      ],
+      "better": 71,
+      "worse": 46
+    },
+    "semantic": {
+      "n": 476,
+      "repositories": 42,
+      "difference": 0.0419,
+      "ci95": [
+        0.0192,
+        0.0674
+      ],
+      "better": 102,
+      "worse": 48
+    },
+    "symbol": {
+      "n": 130,
+      "repositories": 33,
+      "difference": -0.0189,
+      "ci95": [
+        -0.0584,
+        0.0175
+      ],
+      "better": 5,
+      "worse": 9
+    }
+  }
+}

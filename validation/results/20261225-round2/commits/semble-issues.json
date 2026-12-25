@@ -1,0 +1,1056 @@
+{
+  "status": "EXECUTED",
+  "findex_sha256": "8c8b59bbc7aca02d07c329e343dfd8689c3ae05f4987e4276b9536c68a8ae912",
+  "results": {
+    "all": {
+      "findex-model": {
+        "n": 109,
+        "hit@1": 0.4404,
+        "hit@3": 0.7523,
+        "hit@5": 0.8807,
+        "hit@10": 1.0,
+        "mrr": 0.6281
+      },
+      "findex-lexical": {
+        "n": 109,
+        "hit@1": 0.4587,
+        "hit@3": 0.7248,
+        "hit@5": 0.8991,
+        "hit@10": 0.9633,
+        "mrr": 0.6322
+      },
+      "semble": {
+        "n": 109,
+        "hit@1": 0.3853,
+        "hit@3": 0.7982,
+        "hit@5": 0.9083,
+        "hit@10": 0.9541,
+        "mrr": 0.603
+      },
+      "against_semble": {
+        "findex-model": {
+          "hit@1": {
+            "difference": 0.055,
+            "ci95": [
+              -0.0183,
+              0.1284
+            ]
+          },
+          "hit@3": {
+            "difference": -0.0459,
+            "ci95": [
+              -0.1284,
+              0.0367
+            ]
+          },
+          "hit@5": {
+            "difference": -0.0275,
+            "ci95": [
+              -0.0826,
+              0.0275
+            ]
+          },
+          "hit@10": {
+            "difference": 0.0459,
+            "ci95": [
+              0.0092,
+              0.0917
+            ]
+          }
+        },
+        "findex-lexical": {
+          "hit@1": {
+            "difference": 0.0734,
+            "ci95": [
+              0.0,
+              0.156
+            ]
+          },
+          "hit@3": {
+            "difference": -0.0734,
+            "ci95": [
+              -0.1651,
+              0.0183
+            ]
+          },
+          "hit@5": {
+            "difference": -0.0092,
+            "ci95": [
+              -0.0826,
+              0.0642
+            ]
+          },
+          "hit@10": {
+            "difference": 0.0092,
+            "ci95": [
+              -0.0367,
+              0.055
+            ]
+          }
+        }
+      }
+    },
+    "commits": {
+      "findex-model": {
+        "n": 109,
+        "hit@1": 0.4404,
+        "hit@3": 0.7523,
+        "hit@5": 0.8807,
+        "hit@10": 1.0,
+        "mrr": 0.6281
+      },
+      "findex-lexical": {
+        "n": 109,
+        "hit@1": 0.4587,
+        "hit@3": 0.7248,
+        "hit@5": 0.8991,
+        "hit@10": 0.9633,
+        "mrr": 0.6322
+      },
+      "semble": {
+        "n": 109,
+        "hit@1": 0.3853,
+        "hit@3": 0.7982,
+        "hit@5": 0.9083,
+        "hit@10": 0.9541,
+        "mrr": 0.603
+      },
+      "against_semble": {
+        "findex-model": {
+          "hit@1": {
+            "difference": 0.055,
+            "ci95": [
+              -0.0183,
+              0.1284
+            ]
+          },
+          "hit@3": {
+            "difference": -0.0459,
+            "ci95": [
+              -0.1284,
+              0.0367
+            ]
+          },
+          "hit@5": {
+            "difference": -0.0275,
+            "ci95": [
+              -0.0826,
+              0.0275
+            ]
+          },
+          "hit@10": {
+            "difference": 0.0459,
+            "ci95": [
+              0.0092,
+              0.0917
+            ]
+          }
+        },
+        "findex-lexical": {
+          "hit@1": {
+            "difference": 0.0734,
+            "ci95": [
+              0.0,
+              0.156
+            ]
+          },
+          "hit@3": {
+            "difference": -0.0734,
+            "ci95": [
+              -0.1651,
+              0.0183
+            ]
+          },
+          "hit@5": {
+            "difference": -0.0092,
+            "ci95": [
+              -0.0826,
+              0.0642
+            ]
+          },
+          "hit@10": {
+            "difference": 0.0092,
+            "ci95": [
+              -0.0367,
+              0.055
+            ]
+          }
+        }
+      }
+    }
+  },
+  "per_task": [
+    {
+      "id": "ripgrep-bf63fe8f25",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-e2362d4d51",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-163ac157d3",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-004370bd16",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 7,
+      "findex-lexical": 6,
+      "semble": 5
+    },
+    {
+      "id": "ripgrep-5fbc4fee64",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 6,
+      "findex-lexical": 3,
+      "semble": 7
+    },
+    {
+      "id": "ripgrep-90a680ab45",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 3,
+      "semble": 4
+    },
+    {
+      "id": "ripgrep-2acf25c689",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-bb8601b2ba",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 5,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-f1d23c06e3",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-0a0893a765",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-c9ebcbd8ab",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-f722268814",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-e92e2ef813",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 4,
+      "semble": 4
+    },
+    {
+      "id": "ripgrep-9da0995df4",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-14f4957b3d",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-7c004f224e",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 4
+    },
+    {
+      "id": "ripgrep-483628469a",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-edafb612d2",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 11,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-67dd809a80",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-56af4d4a74",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-6d7550d58e",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-cddb5f57f8",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-96f01b92a0",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 3,
+      "semble": 17
+    },
+    {
+      "id": "ripgrep-be9e308999",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 4,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-b9de003f81",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 8
+    },
+    {
+      "id": "ripgrep-f7ff34fdf9",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 6,
+      "findex-lexical": 1,
+      "semble": 9
+    },
+    {
+      "id": "ripgrep-c21302b409",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-8b766a2522",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-53679e4c43",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 3,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-7227e94ce5",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 6,
+      "findex-lexical": 9,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-19b6a45abb",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 4
+    },
+    {
+      "id": "ripgrep-962d47e6a1",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 5,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-6cd9479634",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-d596f6ebd0",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 4,
+      "findex-lexical": 5,
+      "semble": 2
+    },
+    {
+      "id": "zod-eda7df3143",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-c6bc80de50",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-8e74db34cd",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-1d0a4b9530",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-6407bed5a2",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-37551462f4",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-c73c12ef87",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-3575727516",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 7,
+      "findex-lexical": 7,
+      "semble": 5
+    },
+    {
+      "id": "zod-59a2c8f5b1",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-485abbf7e1",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 11
+    },
+    {
+      "id": "zod-81d2e894c7",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-bfdfe5ce6a",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-9894ce3140",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-b2ed20cd70",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "zod-907e5f2e4b",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "zod-7d1197c7d4",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-59f48723d3",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-c1910bdfc9",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-4d016b772b",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 3,
+      "findex-lexical": 15,
+      "semble": 3
+    },
+    {
+      "id": "zod-ac0135e00d",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-15de22a3ba",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-09699501ff",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-af08390139",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-36fef58410",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-2281caa1e1",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "zod-2147e29cbc",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-dfdfaf465a",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-c6285c9fe0",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-497d44b031",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-dabd5ac563",
+      "set": "commits",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-601e122e9f",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 8,
+      "findex-lexical": 6,
+      "semble": 7
+    },
+    {
+      "id": "ripgrep-31d3f16254",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-23adbd6795",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 7,
+      "findex-lexical": 10,
+      "semble": 7
+    },
+    {
+      "id": "ripgrep-ee1360cc07",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 4,
+      "semble": 4
+    },
+    {
+      "id": "ripgrep-99bf2b01dc",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 5,
+      "semble": 4
+    },
+    {
+      "id": "ripgrep-7313dca472",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 4,
+      "findex-lexical": 3,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-a4e3d56de1",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 6,
+      "findex-lexical": 6,
+      "semble": 4
+    },
+    {
+      "id": "ripgrep-f34fd5c4b6",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-792451e331",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 5,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-07cbfee225",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 8,
+      "findex-lexical": 4,
+      "semble": 11
+    },
+    {
+      "id": "ripgrep-e902e2fef4",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 5,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-0f6181d309",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-803c447845",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-335aa4937a",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 5,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-949092fd22",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-4fcb1b2202",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-51480d57a6",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-04dde9a4eb",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-ca740d9ace",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-545a7dc759",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-da8ecddce9",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-96cfc0ed13",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 5,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-0c1cbd99f3",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 9,
+      "findex-lexical": 12,
+      "semble": 20
+    },
+    {
+      "id": "ripgrep-e70778e89d",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-6a13a4f64d",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 8,
+      "findex-lexical": 23,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-87b33c96c0",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-bdf10ab7c0",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 5,
+      "semble": 5
+    },
+    {
+      "id": "ripgrep-a66315d232",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 6,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-eab044d829",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 4,
+      "findex-lexical": 5,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-a726d03641",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-48646e3451",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-c032cda4b7",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 2,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-25a4eaf5ae",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 5,
+      "semble": 4
+    },
+    {
+      "id": "ripgrep-826f3fad5b",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-30ee6f08ee",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 5,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-d161acb0a3",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 2,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-4dc6c73c5a",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 8,
+      "findex-lexical": 4,
+      "semble": 11
+    },
+    {
+      "id": "ripgrep-457f53b7ee",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 4,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-ba535fb5a3",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-009dda1488",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-07f97d42cf",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 3,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-431ea38620",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 4
+    },
+    {
+      "id": "ripgrep-5d0f2b0fc0",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 7,
+      "findex-lexical": 5,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-a28e664abd",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-7534d5144f",
+      "set": "commits",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 1
+    }
+  ]
+}

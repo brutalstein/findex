@@ -1,0 +1,1232 @@
+{
+  "status": "EXECUTED",
+  "findex_sha256": "8c8b59bbc7aca02d07c329e343dfd8689c3ae05f4987e4276b9536c68a8ae912",
+  "results": {
+    "all": {
+      "findex-model": {
+        "n": 120,
+        "hit@1": 0.5167,
+        "hit@3": 0.7417,
+        "hit@5": 0.85,
+        "hit@10": 0.925,
+        "mrr": 0.6594
+      },
+      "findex-lexical": {
+        "n": 120,
+        "hit@1": 0.4583,
+        "hit@3": 0.7167,
+        "hit@5": 0.8417,
+        "hit@10": 0.9417,
+        "mrr": 0.6164
+      },
+      "semble": {
+        "n": 120,
+        "hit@1": 0.4833,
+        "hit@3": 0.7167,
+        "hit@5": 0.825,
+        "hit@10": 0.9,
+        "mrr": 0.6256
+      },
+      "against_semble": {
+        "findex-model": {
+          "hit@1": {
+            "difference": 0.0333,
+            "ci95": [
+              -0.0417,
+              0.1083
+            ]
+          },
+          "hit@3": {
+            "difference": 0.025,
+            "ci95": [
+              -0.0417,
+              0.0917
+            ]
+          },
+          "hit@5": {
+            "difference": 0.025,
+            "ci95": [
+              -0.0333,
+              0.0833
+            ]
+          },
+          "hit@10": {
+            "difference": 0.025,
+            "ci95": [
+              -0.0167,
+              0.0667
+            ]
+          }
+        },
+        "findex-lexical": {
+          "hit@1": {
+            "difference": -0.025,
+            "ci95": [
+              -0.125,
+              0.075
+            ]
+          },
+          "hit@3": {
+            "difference": 0.0,
+            "ci95": [
+              -0.075,
+              0.075
+            ]
+          },
+          "hit@5": {
+            "difference": 0.0167,
+            "ci95": [
+              -0.05,
+              0.0833
+            ]
+          },
+          "hit@10": {
+            "difference": 0.0417,
+            "ci95": [
+              -0.0083,
+              0.0917
+            ]
+          }
+        }
+      }
+    },
+    "v1": {
+      "findex-model": {
+        "n": 65,
+        "hit@1": 0.6308,
+        "hit@3": 0.8154,
+        "hit@5": 0.9385,
+        "hit@10": 0.9846,
+        "mrr": 0.7504
+      },
+      "findex-lexical": {
+        "n": 65,
+        "hit@1": 0.4615,
+        "hit@3": 0.7846,
+        "hit@5": 0.9077,
+        "hit@10": 0.9846,
+        "mrr": 0.6447
+      },
+      "semble": {
+        "n": 65,
+        "hit@1": 0.6,
+        "hit@3": 0.8154,
+        "hit@5": 0.9077,
+        "hit@10": 0.9385,
+        "mrr": 0.7239
+      },
+      "against_semble": {
+        "findex-model": {
+          "hit@1": {
+            "difference": 0.0308,
+            "ci95": [
+              -0.0769,
+              0.1385
+            ]
+          },
+          "hit@3": {
+            "difference": 0.0,
+            "ci95": [
+              -0.0923,
+              0.0923
+            ]
+          },
+          "hit@5": {
+            "difference": 0.0308,
+            "ci95": [
+              -0.0462,
+              0.1231
+            ]
+          },
+          "hit@10": {
+            "difference": 0.0462,
+            "ci95": [
+              0.0,
+              0.1077
+            ]
+          }
+        },
+        "findex-lexical": {
+          "hit@1": {
+            "difference": -0.1385,
+            "ci95": [
+              -0.2769,
+              0.0
+            ]
+          },
+          "hit@3": {
+            "difference": -0.0308,
+            "ci95": [
+              -0.1231,
+              0.0615
+            ]
+          },
+          "hit@5": {
+            "difference": 0.0,
+            "ci95": [
+              -0.0923,
+              0.0923
+            ]
+          },
+          "hit@10": {
+            "difference": 0.0462,
+            "ci95": [
+              0.0,
+              0.1077
+            ]
+          }
+        }
+      }
+    },
+    "v2": {
+      "findex-model": {
+        "n": 55,
+        "hit@1": 0.3818,
+        "hit@3": 0.6545,
+        "hit@5": 0.7455,
+        "hit@10": 0.8545,
+        "mrr": 0.5519
+      },
+      "findex-lexical": {
+        "n": 55,
+        "hit@1": 0.4545,
+        "hit@3": 0.6364,
+        "hit@5": 0.7636,
+        "hit@10": 0.8909,
+        "mrr": 0.583
+      },
+      "semble": {
+        "n": 55,
+        "hit@1": 0.3455,
+        "hit@3": 0.6,
+        "hit@5": 0.7273,
+        "hit@10": 0.8545,
+        "mrr": 0.5094
+      },
+      "against_semble": {
+        "findex-model": {
+          "hit@1": {
+            "difference": 0.0364,
+            "ci95": [
+              -0.0727,
+              0.1455
+            ]
+          },
+          "hit@3": {
+            "difference": 0.0545,
+            "ci95": [
+              -0.0364,
+              0.1455
+            ]
+          },
+          "hit@5": {
+            "difference": 0.0182,
+            "ci95": [
+              -0.0545,
+              0.0909
+            ]
+          },
+          "hit@10": {
+            "difference": 0.0,
+            "ci95": [
+              -0.0727,
+              0.0727
+            ]
+          }
+        },
+        "findex-lexical": {
+          "hit@1": {
+            "difference": 0.1091,
+            "ci95": [
+              -0.0182,
+              0.2364
+            ]
+          },
+          "hit@3": {
+            "difference": 0.0364,
+            "ci95": [
+              -0.0727,
+              0.1455
+            ]
+          },
+          "hit@5": {
+            "difference": 0.0364,
+            "ci95": [
+              -0.0545,
+              0.1455
+            ]
+          },
+          "hit@10": {
+            "difference": 0.0364,
+            "ci95": [
+              -0.0545,
+              0.1273
+            ]
+          }
+        }
+      }
+    }
+  },
+  "per_task": [
+    {
+      "id": "requests-3844",
+      "set": "v1",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "requests-5223",
+      "set": "v1",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "requests-1070",
+      "set": "v1",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "requests-1019",
+      "set": "v1",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "requests-1015",
+      "set": "v1",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 5
+    },
+    {
+      "id": "requests-971",
+      "set": "v1",
+      "corpus": "requests",
+      "findex-model": 4,
+      "findex-lexical": 3,
+      "semble": 5
+    },
+    {
+      "id": "requests-711",
+      "set": "v1",
+      "corpus": "requests",
+      "findex-model": 4,
+      "findex-lexical": 4,
+      "semble": 5
+    },
+    {
+      "id": "requests-575",
+      "set": "v1",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "requests-593",
+      "set": "v1",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "requests-407",
+      "set": "v1",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2884",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 7,
+      "findex-lexical": 10,
+      "semble": 5
+    },
+    {
+      "id": "ripgrep-2767",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2736",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 4,
+      "findex-lexical": 3,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-2694",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-2690",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 9,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-2664",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 4,
+      "semble": 11
+    },
+    {
+      "id": "ripgrep-2658",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 11,
+      "findex-lexical": 15,
+      "semble": 17
+    },
+    {
+      "id": "ripgrep-2659",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-1622",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 4,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-1635",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 4,
+      "semble": 9
+    },
+    {
+      "id": "ripgrep-1709",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2046",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2122",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 8,
+      "findex-lexical": 9,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-2337",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 3,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2505",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2418",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2645",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 4,
+      "semble": 5
+    },
+    {
+      "id": "ripgrep-2458",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2479",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 5,
+      "findex-lexical": 5,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-2524",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2643",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2392",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-1823",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-1757",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 3,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2574",
+      "set": "v1",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "zod-3437",
+      "set": "v1",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 3
+    },
+    {
+      "id": "zod-2280",
+      "set": "v1",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "zod-2184",
+      "set": "v1",
+      "corpus": "zod",
+      "findex-model": 5,
+      "findex-lexical": 5,
+      "semble": 32
+    },
+    {
+      "id": "zod-2127",
+      "set": "v1",
+      "corpus": "zod",
+      "findex-model": 5,
+      "findex-lexical": 3,
+      "semble": 3
+    },
+    {
+      "id": "zod-1046",
+      "set": "v1",
+      "corpus": "zod",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 3
+    },
+    {
+      "id": "fmt-4049",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 4
+    },
+    {
+      "id": "fmt-4053",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 6,
+      "findex-lexical": 7,
+      "semble": 2
+    },
+    {
+      "id": "fmt-3948",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-3813",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-3643",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-3725",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-3688",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-3631",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 5,
+      "findex-lexical": 7,
+      "semble": 13
+    },
+    {
+      "id": "fmt-3541",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "fmt-3342",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 3,
+      "findex-lexical": 2,
+      "semble": 10
+    },
+    {
+      "id": "fmt-3105",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "fmt-2818",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-2817",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "fmt-2816",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "fmt-2681",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 3,
+      "semble": 1
+    },
+    {
+      "id": "fmt-2695",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 2,
+      "findex-lexical": 3,
+      "semble": 1
+    },
+    {
+      "id": "fmt-2642",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "fmt-2639",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-2401",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-2185",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-2118",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-2116",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-1819",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-1778",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-1747",
+      "set": "v1",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 4,
+      "semble": 1
+    },
+    {
+      "id": "requests-6628",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "requests-3578",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "requests-3138",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 9
+    },
+    {
+      "id": "requests-2250",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "requests-2247",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 5,
+      "findex-lexical": 4,
+      "semble": 4
+    },
+    {
+      "id": "requests-2207",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "requests-2196",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 11,
+      "findex-lexical": 11,
+      "semble": 5
+    },
+    {
+      "id": "requests-2045",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 11,
+      "findex-lexical": 9,
+      "semble": 14
+    },
+    {
+      "id": "requests-2048",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "requests-1711",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "requests-1723",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 12,
+      "findex-lexical": 9,
+      "semble": 32
+    },
+    {
+      "id": "requests-1293",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "requests-1287",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "requests-1280",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "requests-1106",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "requests-1079",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 4,
+      "findex-lexical": 4,
+      "semble": 21
+    },
+    {
+      "id": "requests-1036",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "requests-858",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 6,
+      "findex-lexical": 5,
+      "semble": 6
+    },
+    {
+      "id": "requests-785",
+      "set": "v2",
+      "corpus": "requests",
+      "findex-model": 3,
+      "findex-lexical": 3,
+      "semble": 5
+    },
+    {
+      "id": "ripgrep-2243",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-1941",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 7,
+      "findex-lexical": 7,
+      "semble": 9
+    },
+    {
+      "id": "ripgrep-2060",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 3,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2108",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 5,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-1857",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-364",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 19,
+      "findex-lexical": 16,
+      "semble": 18
+    },
+    {
+      "id": "ripgrep-2195",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 8,
+      "findex-lexical": 4,
+      "semble": 6
+    },
+    {
+      "id": "ripgrep-2198",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 5
+    },
+    {
+      "id": "ripgrep-2386",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-2288",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 4,
+      "findex-lexical": 4,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-2516",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": null,
+      "findex-lexical": null,
+      "semble": null
+    },
+    {
+      "id": "ripgrep-1962",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 3,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2236",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-2095",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 7,
+      "findex-lexical": 8,
+      "semble": 8
+    },
+    {
+      "id": "ripgrep-1990",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-1939",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "ripgrep-1918",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 20,
+      "findex-lexical": 14,
+      "semble": 15
+    },
+    {
+      "id": "ripgrep-1911",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": null,
+      "findex-lexical": null,
+      "semble": null
+    },
+    {
+      "id": "ripgrep-1891",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 4
+    },
+    {
+      "id": "ripgrep-1739",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 7,
+      "findex-lexical": 10,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-1401",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 11,
+      "findex-lexical": 16,
+      "semble": 9
+    },
+    {
+      "id": "ripgrep-1311",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 4,
+      "findex-lexical": 7,
+      "semble": 4
+    },
+    {
+      "id": "ripgrep-1866",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 3,
+      "findex-lexical": 5,
+      "semble": 2
+    },
+    {
+      "id": "ripgrep-1842",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 3
+    },
+    {
+      "id": "ripgrep-1380",
+      "set": "v2",
+      "corpus": "ripgrep",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 2
+    },
+    {
+      "id": "fmt-1369",
+      "set": "v2",
+      "corpus": "fmt",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 4
+    },
+    {
+      "id": "fmt-1336",
+      "set": "v2",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-1232",
+      "set": "v2",
+      "corpus": "fmt",
+      "findex-model": 2,
+      "findex-lexical": 2,
+      "semble": 2
+    },
+    {
+      "id": "fmt-993",
+      "set": "v2",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 2,
+      "semble": 1
+    },
+    {
+      "id": "fmt-873",
+      "set": "v2",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-687",
+      "set": "v2",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-678",
+      "set": "v2",
+      "corpus": "fmt",
+      "findex-model": 2,
+      "findex-lexical": 1,
+      "semble": 3
+    },
+    {
+      "id": "fmt-505",
+      "set": "v2",
+      "corpus": "fmt",
+      "findex-model": 4,
+      "findex-lexical": 3,
+      "semble": 13
+    },
+    {
+      "id": "fmt-491",
+      "set": "v2",
+      "corpus": "fmt",
+      "findex-model": 7,
+      "findex-lexical": 9,
+      "semble": 9
+    },
+    {
+      "id": "fmt-413",
+      "set": "v2",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 1
+    },
+    {
+      "id": "fmt-125",
+      "set": "v2",
+      "corpus": "fmt",
+      "findex-model": 1,
+      "findex-lexical": 1,
+      "semble": 3
+    }
+  ]
+}

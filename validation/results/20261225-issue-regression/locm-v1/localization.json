@@ -1,0 +1,4027 @@
+{
+  "status": "EXECUTED",
+  "dataset": "validation/golden/issue_localization.jsonl",
+  "tasks": 65,
+  "systems": {
+    "gitgrep-words": {
+      "all": {
+        "n": 65,
+        "hit@1": 0.06153846153846154,
+        "hit@3": 0.3230769230769231,
+        "hit@5": 0.47692307692307695,
+        "hit@10": 0.6461538461538462,
+        "mrr": 0.25301500042684827,
+        "gold_recall@10": 0.6256410256410256,
+        "empty_rate": 0.0,
+        "output_bytes": {
+          "n": 65,
+          "mean": 206.3846153846154,
+          "variance": 893.1778846153846,
+          "stdev": 29.88608178760449,
+          "min": 113.0,
+          "p50": 204.0,
+          "p95": 265.0,
+          "p99": 299.0,
+          "max": 299.0
+        },
+        "latency_s": {
+          "n": 65,
+          "mean": 0.2959307692307692,
+          "variance": 0.011274552163461538,
+          "stdev": 0.10618169410713665,
+          "min": 0.095,
+          "p50": 0.2751,
+          "p95": 0.5013,
+          "p99": 0.5859,
+          "max": 0.5859
+        }
+      },
+      "by_split": {
+        "dev": {
+          "n": 37,
+          "hit@1": 0.10810810810810811,
+          "hit@3": 0.3783783783783784,
+          "hit@5": 0.4864864864864865,
+          "hit@10": 0.5675675675675675,
+          "mrr": 0.2944996497324124,
+          "gold_recall@10": 0.5405405405405406,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 37,
+            "mean": 206.94594594594594,
+            "variance": 1094.0525525525527,
+            "stdev": 33.076465236668696,
+            "min": 113.0,
+            "p50": 204.0,
+            "p95": 287.0,
+            "p99": 299.0,
+            "max": 299.0
+          },
+          "latency_s": {
+            "n": 37,
+            "mean": 0.2894810810810811,
+            "variance": 0.013751343798798797,
+            "stdev": 0.11726612383292456,
+            "min": 0.095,
+            "p50": 0.2641,
+            "p95": 0.5084,
+            "p99": 0.5859,
+            "max": 0.5859
+          }
+        },
+        "test": {
+          "n": 28,
+          "hit@1": 0.0,
+          "hit@3": 0.25,
+          "hit@5": 0.4642857142857143,
+          "hit@10": 0.75,
+          "mrr": 0.1981959995587815,
+          "gold_recall@10": 0.7380952380952381,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 28,
+            "mean": 205.64285714285714,
+            "variance": 657.4232804232805,
+            "stdev": 25.640266777537253,
+            "min": 167.0,
+            "p50": 205.0,
+            "p95": 261.0,
+            "p99": 265.0,
+            "max": 265.0
+          },
+          "latency_s": {
+            "n": 28,
+            "mean": 0.3044535714285714,
+            "variance": 0.008257405542328042,
+            "stdev": 0.09087026764749867,
+            "min": 0.1439,
+            "p50": 0.289,
+            "p95": 0.4554,
+            "p99": 0.5013,
+            "max": 0.5013
+          }
+        }
+      },
+      "by_corpus": {
+        "fmt": {
+          "n": 25,
+          "hit@1": 0.08,
+          "hit@3": 0.32,
+          "hit@5": 0.48,
+          "hit@10": 0.64,
+          "mrr": 0.26889920389540883,
+          "gold_recall@10": 0.6266666666666666,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 25,
+            "mean": 198.04,
+            "variance": 339.45666666666665,
+            "stdev": 18.424349830229197,
+            "min": 167.0,
+            "p50": 202.0,
+            "p95": 226.0,
+            "p99": 240.0,
+            "max": 240.0
+          },
+          "latency_s": {
+            "n": 25,
+            "mean": 0.31146,
+            "variance": 0.007993749166666666,
+            "stdev": 0.08940776905094247,
+            "min": 0.1585,
+            "p50": 0.2945,
+            "p95": 0.4554,
+            "p99": 0.5049,
+            "max": 0.5049
+          }
+        },
+        "requests": {
+          "n": 10,
+          "hit@1": 0.0,
+          "hit@3": 0.3,
+          "hit@5": 0.5,
+          "hit@10": 0.6,
+          "mrr": 0.21397527910685804,
+          "gold_recall@10": 0.5333333333333333,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 10,
+            "mean": 224.3,
+            "variance": 3238.6777777777775,
+            "stdev": 56.90938215951547,
+            "min": 113.0,
+            "p50": 209.0,
+            "p95": 299.0,
+            "p99": 299.0,
+            "max": 299.0
+          },
+          "latency_s": {
+            "n": 10,
+            "mean": 0.22329,
+            "variance": 0.022550367666666665,
+            "stdev": 0.15016779836791463,
+            "min": 0.095,
+            "p50": 0.1868,
+            "p95": 0.5859,
+            "p99": 0.5859,
+            "max": 0.5859
+          }
+        },
+        "ripgrep": {
+          "n": 25,
+          "hit@1": 0.08,
+          "hit@3": 0.4,
+          "hit@5": 0.48,
+          "hit@10": 0.72,
+          "mrr": 0.2817133219352899,
+          "gold_recall@10": 0.72,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 25,
+            "mean": 208.96,
+            "variance": 364.9566666666667,
+            "stdev": 19.103839055715127,
+            "min": 170.0,
+            "p50": 214.0,
+            "p95": 228.0,
+            "p99": 247.0,
+            "max": 247.0
+          },
+          "latency_s": {
+            "n": 25,
+            "mean": 0.32314,
+            "variance": 0.0092142025,
+            "stdev": 0.09599063756429582,
+            "min": 0.1549,
+            "p50": 0.3015,
+            "p95": 0.5013,
+            "p99": 0.5084,
+            "max": 0.5084
+          }
+        },
+        "zod": {
+          "n": 5,
+          "hit@1": 0.0,
+          "hit@3": 0.0,
+          "hit@5": 0.4,
+          "hit@10": 0.4,
+          "mrr": 0.10818181818181818,
+          "gold_recall@10": 0.3333333333333333,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 5,
+            "mean": 199.4,
+            "variance": 1437.3000000000002,
+            "stdev": 37.9117396066179,
+            "min": 175.0,
+            "p50": 182.0,
+            "p95": 265.0,
+            "p99": 265.0,
+            "max": 265.0
+          },
+          "latency_s": {
+            "n": 5,
+            "mean": 0.22752,
+            "variance": 0.0012306820000000003,
+            "stdev": 0.03508107752050955,
+            "min": 0.1873,
+            "p50": 0.2345,
+            "p95": 0.2767,
+            "p99": 0.2767,
+            "max": 0.2767
+          }
+        }
+      }
+    },
+    "findex-baseline-context": {
+      "all": {
+        "n": 65,
+        "hit@1": 0.5846153846153846,
+        "hit@3": 0.8,
+        "hit@5": 0.8615384615384616,
+        "hit@10": 0.9230769230769231,
+        "mrr": 0.7060863068555376,
+        "gold_recall@10": 0.9,
+        "empty_rate": 0.0,
+        "output_bytes": {
+          "n": 65,
+          "mean": 15393.938461538462,
+          "variance": 45941520.08990385,
+          "stdev": 6778.017415874929,
+          "min": 4789.0,
+          "p50": 14516.0,
+          "p95": 22249.0,
+          "p99": 61260.0,
+          "max": 61260.0
+        },
+        "latency_s": {
+          "n": 65,
+          "mean": 0.16193538461538462,
+          "variance": 0.00029454513461538466,
+          "stdev": 0.01716231728571013,
+          "min": 0.1286,
+          "p50": 0.1638,
+          "p95": 0.1851,
+          "p99": 0.224,
+          "max": 0.224
+        }
+      },
+      "by_split": {
+        "dev": {
+          "n": 37,
+          "hit@1": 0.5675675675675675,
+          "hit@3": 0.7837837837837838,
+          "hit@5": 0.8378378378378378,
+          "hit@10": 0.9459459459459459,
+          "mrr": 0.6910975660975661,
+          "gold_recall@10": 0.9054054054054054,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 37,
+            "mean": 14338.621621621622,
+            "variance": 13125094.241741741,
+            "stdev": 3622.857193120057,
+            "min": 4789.0,
+            "p50": 14003.0,
+            "p95": 21086.0,
+            "p99": 22249.0,
+            "max": 22249.0
+          },
+          "latency_s": {
+            "n": 37,
+            "mean": 0.15854054054054054,
+            "variance": 0.0002547746996996997,
+            "stdev": 0.01596166343774043,
+            "min": 0.1286,
+            "p50": 0.1607,
+            "p95": 0.1803,
+            "p99": 0.1851,
+            "max": 0.1851
+          }
+        },
+        "test": {
+          "n": 28,
+          "hit@1": 0.6071428571428571,
+          "hit@3": 0.8214285714285714,
+          "hit@5": 0.8928571428571429,
+          "hit@10": 0.8928571428571429,
+          "mrr": 0.7258928571428571,
+          "gold_recall@10": 0.8928571428571429,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 28,
+            "mean": 16788.464285714286,
+            "variance": 87855391.29497354,
+            "stdev": 9373.1206807004,
+            "min": 10089.0,
+            "p50": 14906.0,
+            "p95": 26501.0,
+            "p99": 61260.0,
+            "max": 61260.0
+          },
+          "latency_s": {
+            "n": 28,
+            "mean": 0.16642142857142855,
+            "variance": 0.00032181804232804236,
+            "stdev": 0.017939287676160456,
+            "min": 0.1309,
+            "p50": 0.1661,
+            "p95": 0.1923,
+            "p99": 0.224,
+            "max": 0.224
+          }
+        }
+      },
+      "by_corpus": {
+        "fmt": {
+          "n": 25,
+          "hit@1": 0.6,
+          "hit@3": 0.76,
+          "hit@5": 0.8,
+          "hit@10": 0.92,
+          "mrr": 0.7150466200466201,
+          "gold_recall@10": 0.92,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 25,
+            "mean": 15063.6,
+            "variance": 19916700.25,
+            "stdev": 4462.813042241407,
+            "min": 4789.0,
+            "p50": 13598.0,
+            "p95": 25896.0,
+            "p99": 26501.0,
+            "max": 26501.0
+          },
+          "latency_s": {
+            "n": 25,
+            "mean": 0.16716799999999998,
+            "variance": 0.00015236309999999998,
+            "stdev": 0.01234354487171331,
+            "min": 0.1436,
+            "p50": 0.1676,
+            "p95": 0.1865,
+            "p99": 0.1923,
+            "max": 0.1923
+          }
+        },
+        "requests": {
+          "n": 10,
+          "hit@1": 0.8,
+          "hit@3": 0.9,
+          "hit@5": 1.0,
+          "hit@10": 1.0,
+          "mrr": 0.8583333333333334,
+          "gold_recall@10": 0.9333333333333333,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 10,
+            "mean": 12089.5,
+            "variance": 12625520.277777778,
+            "stdev": 3553.2408133671124,
+            "min": 4803.0,
+            "p50": 11780.0,
+            "p95": 18413.0,
+            "p99": 18413.0,
+            "max": 18413.0
+          },
+          "latency_s": {
+            "n": 10,
+            "mean": 0.13596,
+            "variance": 5.3842666666666706e-05,
+            "stdev": 0.007337756241976611,
+            "min": 0.1286,
+            "p50": 0.1358,
+            "p95": 0.1535,
+            "p99": 0.1535,
+            "max": 0.1535
+          }
+        },
+        "ripgrep": {
+          "n": 25,
+          "hit@1": 0.48,
+          "hit@3": 0.8,
+          "hit@5": 0.88,
+          "hit@10": 0.92,
+          "mrr": 0.6416111111111111,
+          "gold_recall@10": 0.9,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 25,
+            "mean": 17195.24,
+            "variance": 87285304.02333333,
+            "stdev": 9342.660436049966,
+            "min": 12295.0,
+            "p50": 15206.0,
+            "p95": 22249.0,
+            "p99": 61260.0,
+            "max": 61260.0
+          },
+          "latency_s": {
+            "n": 25,
+            "mean": 0.170108,
+            "variance": 0.00018386493333333334,
+            "stdev": 0.013559680428879338,
+            "min": 0.1566,
+            "p50": 0.1673,
+            "p95": 0.1803,
+            "p99": 0.224,
+            "max": 0.224
+          }
+        },
+        "zod": {
+          "n": 5,
+          "hit@1": 0.6,
+          "hit@3": 0.8,
+          "hit@5": 0.8,
+          "hit@10": 0.8,
+          "mrr": 0.6791666666666667,
+          "gold_recall@10": 0.7333333333333333,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 5,
+            "mean": 14648.0,
+            "variance": 14489744.0,
+            "stdev": 3806.5396359423344,
+            "min": 12164.0,
+            "p50": 12658.0,
+            "p95": 21086.0,
+            "p99": 21086.0,
+            "max": 21086.0
+          },
+          "latency_s": {
+            "n": 5,
+            "mean": 0.14686,
+            "variance": 1.4747999999999975e-05,
+            "stdev": 0.0038403124872853737,
+            "min": 0.1414,
+            "p50": 0.1466,
+            "p95": 0.1508,
+            "p99": 0.1508,
+            "max": 0.1508
+          }
+        }
+      }
+    },
+    "findex-context": {
+      "all": {
+        "n": 65,
+        "hit@1": 0.6,
+        "hit@3": 0.8307692307692308,
+        "hit@5": 0.9384615384615385,
+        "hit@10": 1.0,
+        "mrr": 0.735940170940171,
+        "gold_recall@10": 0.9769230769230769,
+        "empty_rate": 0.0,
+        "output_bytes": {
+          "n": 65,
+          "mean": 15914.123076923077,
+          "variance": 43068888.015865386,
+          "stdev": 6562.689084199052,
+          "min": 10971.0,
+          "p50": 14592.0,
+          "p95": 21983.0,
+          "p99": 61962.0,
+          "max": 61962.0
+        },
+        "latency_s": {
+          "n": 65,
+          "mean": 0.19433384615384616,
+          "variance": 0.00022386008653846152,
+          "stdev": 0.014961954636292062,
+          "min": 0.1605,
+          "p50": 0.1976,
+          "p95": 0.2118,
+          "p99": 0.2438,
+          "max": 0.2438
+        }
+      },
+      "by_split": {
+        "dev": {
+          "n": 37,
+          "hit@1": 0.6756756756756757,
+          "hit@3": 0.8648648648648649,
+          "hit@5": 0.972972972972973,
+          "hit@10": 1.0,
+          "mrr": 0.7887387387387388,
+          "gold_recall@10": 0.9684684684684686,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 37,
+            "mean": 14944.918918918918,
+            "variance": 8115175.0210210215,
+            "stdev": 2848.7146261114012,
+            "min": 10971.0,
+            "p50": 14116.0,
+            "p95": 21930.0,
+            "p99": 21983.0,
+            "max": 21983.0
+          },
+          "latency_s": {
+            "n": 37,
+            "mean": 0.19137567567567568,
+            "variance": 0.00019370355855855858,
+            "stdev": 0.013917742581272244,
+            "min": 0.1605,
+            "p50": 0.1943,
+            "p95": 0.2083,
+            "p99": 0.2197,
+            "max": 0.2197
+          }
+        },
+        "test": {
+          "n": 28,
+          "hit@1": 0.5,
+          "hit@3": 0.7857142857142857,
+          "hit@5": 0.8928571428571429,
+          "hit@10": 1.0,
+          "mrr": 0.666170634920635,
+          "gold_recall@10": 0.9880952380952381,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 28,
+            "mean": 17194.85714285714,
+            "variance": 88280685.23809522,
+            "stdev": 9395.780182512532,
+            "min": 11866.0,
+            "p50": 14954.0,
+            "p95": 26861.0,
+            "p99": 61962.0,
+            "max": 61962.0
+          },
+          "latency_s": {
+            "n": 28,
+            "mean": 0.19824285714285714,
+            "variance": 0.0002445217989417989,
+            "stdev": 0.015637192808870742,
+            "min": 0.1658,
+            "p50": 0.1995,
+            "p95": 0.227,
+            "p99": 0.2438,
+            "max": 0.2438
+          }
+        }
+      },
+      "by_corpus": {
+        "fmt": {
+          "n": 25,
+          "hit@1": 0.76,
+          "hit@3": 0.88,
+          "hit@5": 0.96,
+          "hit@10": 1.0,
+          "mrr": 0.8446666666666667,
+          "gold_recall@10": 1.0,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 25,
+            "mean": 15818.72,
+            "variance": 16066205.96,
+            "stdev": 4008.2672016720644,
+            "min": 11866.0,
+            "p50": 14090.0,
+            "p95": 25969.0,
+            "p99": 26861.0,
+            "max": 26861.0
+          },
+          "latency_s": {
+            "n": 25,
+            "mean": 0.19854400000000003,
+            "variance": 0.00012119256666666676,
+            "stdev": 0.011008749550546908,
+            "min": 0.1756,
+            "p50": 0.1995,
+            "p95": 0.2197,
+            "p99": 0.227,
+            "max": 0.227
+          }
+        },
+        "requests": {
+          "n": 10,
+          "hit@1": 0.8,
+          "hit@3": 0.8,
+          "hit@5": 1.0,
+          "hit@10": 1.0,
+          "mrr": 0.845,
+          "gold_recall@10": 0.9666666666666666,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 10,
+            "mean": 12998.1,
+            "variance": 2929302.544444444,
+            "stdev": 1711.52053579396,
+            "min": 10971.0,
+            "p50": 12222.0,
+            "p95": 16634.0,
+            "p99": 16634.0,
+            "max": 16634.0
+          },
+          "latency_s": {
+            "n": 10,
+            "mean": 0.17162,
+            "variance": 7.258399999999994e-05,
+            "stdev": 0.00851962440486668,
+            "min": 0.1605,
+            "p50": 0.1715,
+            "p95": 0.1847,
+            "p99": 0.1847,
+            "max": 0.1847
+          }
+        },
+        "ripgrep": {
+          "n": 25,
+          "hit@1": 0.36,
+          "hit@3": 0.84,
+          "hit@5": 0.88,
+          "hit@10": 1.0,
+          "mrr": 0.5947777777777777,
+          "gold_recall@10": 0.98,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 25,
+            "mean": 17321.64,
+            "variance": 89222907.49,
+            "stdev": 9445.78781732895,
+            "min": 13040.0,
+            "p50": 15275.0,
+            "p95": 21566.0,
+            "p99": 61962.0,
+            "max": 61962.0
+          },
+          "latency_s": {
+            "n": 25,
+            "mean": 0.201612,
+            "variance": 0.00011004609999999995,
+            "stdev": 0.010490285982755664,
+            "min": 0.1908,
+            "p50": 0.2014,
+            "p95": 0.2118,
+            "p99": 0.2438,
+            "max": 0.2438
+          }
+        },
+        "zod": {
+          "n": 5,
+          "hit@1": 0.6,
+          "hit@3": 0.6,
+          "hit@5": 1.0,
+          "hit@10": 1.0,
+          "mrr": 0.6799999999999999,
+          "gold_recall@10": 0.8666666666666666,
+          "empty_rate": 0.0,
+          "output_bytes": {
+            "n": 5,
+            "mean": 15185.6,
+            "variance": 16416402.799999999,
+            "stdev": 4051.7160315105994,
+            "min": 12487.0,
+            "p50": 12827.0,
+            "p95": 21930.0,
+            "p99": 21930.0,
+            "max": 21930.0
+          },
+          "latency_s": {
+            "n": 5,
+            "mean": 0.18231999999999998,
+            "variance": 0.00011894700000000009,
+            "stdev": 0.010906282593074511,
+            "min": 0.1737,
+            "p50": 0.1786,
+            "p95": 0.201,
+            "p99": 0.201,
+            "max": 0.201
+          }
+        }
+      }
+    }
+  },
+  "per_task": [
+    {
+      "id": "requests-3844",
+      "corpus": "requests",
+      "split": "test",
+      "query": "HTTPS proxy connection not initialized if first request is chunked",
+      "gold_files": [
+        "requests/adapters.py"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 6,
+        "returned": 44,
+        "gold_found@10": 1.0,
+        "bytes": 201,
+        "seconds": 0.3468,
+        "top5": [
+          "docs/user/advanced.rst",
+          "tests/test_requests.py",
+          "HISTORY.md",
+          "docs/user/quickstart.rst",
+          "requests/exceptions.py"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13370,
+        "seconds": 0.1364,
+        "top5": [
+          "requests/adapters.py",
+          "requests/exceptions.py",
+          "requests/sessions.py",
+          "requests/models.py",
+          "requests/utils.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 12222,
+        "seconds": 0.1715,
+        "top5": [
+          "requests/adapters.py",
+          "requests/utils.py",
+          "requests/exceptions.py",
+          "requests/sessions.py",
+          "requests/models.py"
+        ]
+      }
+    },
+    {
+      "id": "requests-5223",
+      "corpus": "requests",
+      "split": "dev",
+      "query": "Running requests in parallel from a zip archive can create race condition when unpacking the cacerts.pem file",
+      "gold_files": [
+        "requests/utils.py"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 67,
+        "gold_found@10": 1.0,
+        "bytes": 190,
+        "seconds": 0.5859,
+        "top5": [
+          "HISTORY.md",
+          "requests/utils.py",
+          "docs/user/advanced.rst",
+          "requests/models.py",
+          "requests/sessions.py"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 11471,
+        "seconds": 0.1376,
+        "top5": [
+          "requests/utils.py",
+          "requests/sessions.py",
+          "requests/cookies.py",
+          "requests/help.py",
+          "requests/models.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 11996,
+        "seconds": 0.1627,
+        "top5": [
+          "requests/utils.py",
+          "requests/adapters.py",
+          "setup.py",
+          "requests/cookies.py",
+          "requests/sessions.py"
+        ]
+      }
+    },
+    {
+      "id": "requests-1070",
+      "corpus": "requests",
+      "split": "test",
+      "query": "On redirect (302) params are doubled",
+      "gold_files": [
+        "requests/sessions.py"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 4,
+        "returned": 13,
+        "gold_found@10": 1.0,
+        "bytes": 261,
+        "seconds": 0.1439,
+        "top5": [
+          "HISTORY.rst",
+          "requests/api.py",
+          "requests/models.py",
+          "requests/sessions.py",
+          "test_requests.py"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 20,
+        "gold_found@10": 1.0,
+        "bytes": 10089,
+        "seconds": 0.1309,
+        "top5": [
+          "requests/sessions.py",
+          "requests/models.py",
+          "requests/status_codes.py",
+          "requests/api.py",
+          "requests/utils.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13559,
+        "seconds": 0.1658,
+        "top5": [
+          "requests/sessions.py",
+          "test_requests.py",
+          "requests/packages/urllib3/response.py",
+          "requests/api.py",
+          "requests/cookies.py"
+        ]
+      }
+    },
+    {
+      "id": "requests-1019",
+      "corpus": "requests",
+      "split": "dev",
+      "query": "AttributeError: 'HTTPAdapter' object has no attribute 'verify'",
+      "gold_files": [
+        "requests/adapters.py"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 3,
+        "returned": 22,
+        "gold_found@10": 1.0,
+        "bytes": 287,
+        "seconds": 0.2398,
+        "top5": [
+          "HISTORY.rst",
+          "docs/user/advanced.rst",
+          "requests/adapters.py",
+          "requests/models.py",
+          "requests/packages/urllib3/connectionpool.py"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 18413,
+        "seconds": 0.1358,
+        "top5": [
+          "requests/adapters.py",
+          "requests/sessions.py",
+          "requests/utils.py",
+          "requests/models.py",
+          "requests/cookies.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 16634,
+        "seconds": 0.1847,
+        "top5": [
+          "requests/adapters.py",
+          "requests/sessions.py",
+          "requests/utils.py",
+          "requests/models.py",
+          "requests/exceptions.py"
+        ]
+      }
+    },
+    {
+      "id": "requests-1015",
+      "corpus": "requests",
+      "split": "dev",
+      "query": "Consider iter_json",
+      "gold_files": [
+        "requests/models.py"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": null,
+        "returned": 4,
+        "gold_found@10": 0.0,
+        "bytes": 113,
+        "seconds": 0.099,
+        "top5": [
+          "docs/_templates/sidebarintro.html",
+          "docs/_templates/sidebarlogo.html",
+          "docs/_themes/LICENSE",
+          "docs/user/quickstart.rst"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 23,
+        "gold_found@10": 1.0,
+        "bytes": 9829,
+        "seconds": 0.1387,
+        "top5": [
+          "requests/models.py",
+          "requests/utils.py",
+          "requests/cookies.py",
+          "requests/compat.py",
+          "requests/packages/urllib3/packages/ordered_dict.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 10971,
+        "seconds": 0.1807,
+        "top5": [
+          "requests/models.py",
+          "requests/utils.py",
+          "requests/packages/urllib3/packages/ordered_dict.py",
+          "requests/cookies.py",
+          "requests/compat.py"
+        ]
+      }
+    },
+    {
+      "id": "requests-971",
+      "corpus": "requests",
+      "split": "dev",
+      "query": "Real logging",
+      "gold_files": [
+        "requests/__init__.py",
+        "requests/defaults.py",
+        "requests/models.py"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 4,
+        "returned": 11,
+        "gold_found@10": 0.3333333333333333,
+        "bytes": 299,
+        "seconds": 0.0982,
+        "top5": [
+          "HISTORY.rst",
+          "docs/user/advanced.rst",
+          "requests/auth.py",
+          "requests/models.py",
+          "requests/packages/urllib3/__init__.py"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 4,
+        "returned": 11,
+        "gold_found@10": 0.3333333333333333,
+        "bytes": 4803,
+        "seconds": 0.1309,
+        "top5": [
+          "requests/utils.py",
+          "requests/auth.py",
+          "requests/sessions.py",
+          "requests/models.py",
+          "requests/packages/urllib3/__init__.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 5,
+        "returned": 32,
+        "gold_found@10": 0.6666666666666666,
+        "bytes": 11370,
+        "seconds": 0.177,
+        "top5": [
+          "requests/auth.py",
+          "requests/packages/urllib3/__init__.py",
+          "requests/utils.py",
+          "requests/sessions.py",
+          "requests/models.py"
+        ]
+      }
+    },
+    {
+      "id": "requests-711",
+      "corpus": "requests",
+      "split": "dev",
+      "query": "Parse Link headers (rfc5988)",
+      "gold_files": [
+        "requests/models.py"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 22,
+        "returned": 37,
+        "gold_found@10": 0.0,
+        "bytes": 269,
+        "seconds": 0.1999,
+        "top5": [
+          "docs/user/advanced.rst",
+          "requests/utils.py",
+          "requests/packages/oauthlib/oauth2/draft25/__init__.py",
+          "requests/packages/urllib3/connectionpool.py",
+          "requests/packages/urllib3/request.py"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 3,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14086,
+        "seconds": 0.1386,
+        "top5": [
+          "requests/utils.py",
+          "requests/auth.py",
+          "requests/models.py",
+          "requests/packages/oauthlib/oauth2/draft25/__init__.py",
+          "requests/packages/urllib3/util.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 4,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14596,
+        "seconds": 0.1754,
+        "top5": [
+          "requests/utils.py",
+          "requests/cookies.py",
+          "requests/auth.py",
+          "requests/models.py",
+          "requests/packages/oauthlib/oauth1/rfc5849/utils.py"
+        ]
+      }
+    },
+    {
+      "id": "requests-575",
+      "corpus": "requests",
+      "split": "dev",
+      "query": "Redirect of multipart-encoded post",
+      "gold_files": [
+        "requests/models.py"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 25,
+        "gold_found@10": 1.0,
+        "bytes": 233,
+        "seconds": 0.1868,
+        "top5": [
+          "HISTORY.rst",
+          "requests/models.py",
+          "docs/user/quickstart.rst",
+          "requests/api.py",
+          "requests/packages/urllib3/request.py"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 28,
+        "gold_found@10": 1.0,
+        "bytes": 12752,
+        "seconds": 0.1286,
+        "top5": [
+          "requests/models.py",
+          "requests/api.py",
+          "requests/packages/urllib3/request.py",
+          "requests/sessions.py",
+          "requests/defaults.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13966,
+        "seconds": 0.1617,
+        "top5": [
+          "requests/models.py",
+          "requests/api.py",
+          "requests/sessions.py",
+          "requests/packages/urllib3/request.py",
+          "requests/utils.py"
+        ]
+      }
+    },
+    {
+      "id": "requests-593",
+      "corpus": "requests",
+      "split": "dev",
+      "query": "response.json",
+      "gold_files": [
+        "requests/models.py"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 19,
+        "returned": 28,
+        "gold_found@10": 0.0,
+        "bytes": 181,
+        "seconds": 0.095,
+        "top5": [
+          "README.rst",
+          "docs/index.rst",
+          "docs/user/advanced.rst",
+          "docs/user/quickstart.rst",
+          "tests/test_cookies.py"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 29,
+        "gold_found@10": 1.0,
+        "bytes": 11780,
+        "seconds": 0.1535,
+        "top5": [
+          "requests/models.py",
+          "requests/packages/urllib3/response.py",
+          "requests/cookies.py",
+          "requests/sessions.py",
+          "requests/utils.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 12122,
+        "seconds": 0.1762,
+        "top5": [
+          "requests/models.py",
+          "requests/packages/urllib3/response.py",
+          "requests/cookies.py",
+          "requests/api.py",
+          "tests/test_requests.py"
+        ]
+      }
+    },
+    {
+      "id": "requests-407",
+      "corpus": "requests",
+      "split": "dev",
+      "query": "Cannot upload binary data using auth",
+      "gold_files": [
+        "requests/auth.py"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 24,
+        "returned": 33,
+        "gold_found@10": 0.0,
+        "bytes": 209,
+        "seconds": 0.2376,
+        "top5": [
+          "docs/user/quickstart.rst",
+          "HISTORY.rst",
+          "docs/user/advanced.rst",
+          "requests/api.py",
+          "requests/models.py"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14302,
+        "seconds": 0.1286,
+        "top5": [
+          "requests/auth.py",
+          "requests/models.py",
+          "requests/sessions.py",
+          "requests/api.py",
+          "setup.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 12545,
+        "seconds": 0.1605,
+        "top5": [
+          "requests/auth.py",
+          "requests/models.py",
+          "requests/api.py",
+          "requests/sessions.py",
+          "test_requests.py"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2884",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "Alternation match regression",
+      "gold_files": [
+        "crates/regex/src/literal.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 9,
+        "returned": 85,
+        "gold_found@10": 1.0,
+        "bytes": 209,
+        "seconds": 0.1549,
+        "top5": [
+          "CHANGELOG.md",
+          "FAQ.md",
+          "GUIDE.md",
+          "benchsuite/benchsuite",
+          "crates/globset/src/glob.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 12295,
+        "seconds": 0.1576,
+        "top5": [
+          "crates/regex/src/literal.rs",
+          "crates/regex/src/matcher.rs",
+          "crates/regex/src/strip.rs",
+          "crates/printer/src/standard.rs",
+          "crates/globset/src/glob.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 9,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14521,
+        "seconds": 0.203,
+        "top5": [
+          "crates/regex/src/matcher.rs",
+          "tests/regression.rs",
+          "crates/globset/src/glob.rs",
+          "crates/printer/src/standard.rs",
+          "crates/pcre2/src/matcher.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2767",
+      "corpus": "ripgrep",
+      "split": "dev",
+      "query": "ignore: WalkBuilder::build_parallel() example does not compile",
+      "gold_files": [
+        "crates/ignore/src/walk.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 1,
+        "returned": 106,
+        "gold_found@10": 1.0,
+        "bytes": 214,
+        "seconds": 0.2745,
+        "top5": [
+          "crates/ignore/src/walk.rs",
+          "CHANGELOG.md",
+          "GUIDE.md",
+          "README.md",
+          "crates/core/flags/hiargs.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 22249,
+        "seconds": 0.1737,
+        "top5": [
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/ignore/src/lib.rs",
+          "crates/core/main.rs",
+          "crates/globset/src/glob.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 21566,
+        "seconds": 0.1942,
+        "top5": [
+          "crates/ignore/src/walk.rs",
+          "crates/ignore/src/lib.rs",
+          "crates/ignore/examples/walk.rs",
+          "crates/ignore/src/dir.rs",
+          "crates/core/flags/hiargs.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2736",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "Process substitution search path behavior change in 14.0.0",
+      "gold_files": [
+        "crates/cli/src/lib.rs",
+        "crates/core/flags/hiargs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 7,
+        "returned": 106,
+        "gold_found@10": 1.0,
+        "bytes": 212,
+        "seconds": 0.289,
+        "top5": [
+          "FAQ.md",
+          "CHANGELOG.md",
+          "GUIDE.md",
+          "crates/cli/src/decompress.rs",
+          "crates/core/flags/defs.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 3,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14702,
+        "seconds": 0.1626,
+        "top5": [
+          "crates/core/search.rs",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/cli/src/decompress.rs",
+          "crates/cli/src/process.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 3,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15448,
+        "seconds": 0.1911,
+        "top5": [
+          "crates/core/search.rs",
+          "crates/searcher/src/searcher/mod.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/core/main.rs",
+          "crates/core/flags/defs.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2694",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "consider adding an `rg:` prefix all error messages",
+      "gold_files": [
+        "crates/core/messages.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 38,
+        "returned": 114,
+        "gold_found@10": 0.0,
+        "bytes": 221,
+        "seconds": 0.3007,
+        "top5": [
+          "CHANGELOG.md",
+          "FAQ.md",
+          "crates/core/flags/complete/rg.zsh",
+          "crates/core/flags/hiargs.rs",
+          "crates/ignore/src/walk.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15489,
+        "seconds": 0.177,
+        "top5": [
+          "crates/core/messages.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/core/flags/defs.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/globset/src/lib.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14764,
+        "seconds": 0.2049,
+        "top5": [
+          "crates/core/flags/complete/rg.zsh",
+          "crates/core/messages.rs",
+          "crates/regex/src/error.rs",
+          "crates/globset/src/lib.rs",
+          "crates/pcre2/src/error.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2690",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "Memory not freed in ignore crate when ignore flags are enabled",
+      "gold_files": [
+        "crates/ignore/src/dir.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 22,
+        "returned": 139,
+        "gold_found@10": 0.0,
+        "bytes": 216,
+        "seconds": 0.2884,
+        "top5": [
+          "CHANGELOG.md",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "GUIDE.md",
+          "README.md"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 5,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15286,
+        "seconds": 0.1709,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/lowargs.rs",
+          "crates/ignore/src/dir.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14954,
+        "seconds": 0.2014,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/ignore/src/dir.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/ignore/src/lib.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2664",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "Using `--sortr path` gives error \"thread 'main' panicked\"/\"not yet implemented\"",
+      "gold_files": [
+        "crates/core/flags/hiargs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 5,
+        "returned": 115,
+        "gold_found@10": 1.0,
+        "bytes": 195,
+        "seconds": 0.5013,
+        "top5": [
+          "CHANGELOG.md",
+          "benchsuite/benchsuite",
+          "crates/core/flags/complete/rg.zsh",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 16,
+        "returned": 44,
+        "gold_found@10": 0.0,
+        "bytes": 61260,
+        "seconds": 0.224,
+        "top5": [
+          "crates/core/haystack.rs",
+          "crates/ignore/examples/walk.rs",
+          "crates/ignore/src/dir.rs",
+          "crates/ignore/src/gitignore.rs",
+          "crates/ignore/src/lib.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 5,
+        "returned": 44,
+        "gold_found@10": 1.0,
+        "bytes": 61962,
+        "seconds": 0.2438,
+        "top5": [
+          "crates/core/main.rs",
+          "crates/core/flags/defs.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/printer/src/path.rs",
+          "crates/core/flags/hiargs.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2658",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "`--line-regexp` no longer works with `--null-data` after upgrading to 14.0.1",
+      "gold_files": [
+        "crates/searcher/src/searcher/core.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 54,
+        "returned": 97,
+        "gold_found@10": 0.0,
+        "bytes": 205,
+        "seconds": 0.3953,
+        "top5": [
+          "CHANGELOG.md",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "GUIDE.md",
+          "benchsuite/benchsuite"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 12,
+        "returned": 32,
+        "gold_found@10": 0.0,
+        "bytes": 15206,
+        "seconds": 0.1772,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/searcher/src/line_buffer.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/printer/src/json.rs",
+          "crates/core/flags/lowargs.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 10,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 16324,
+        "seconds": 0.1993,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/searcher/src/lines.rs",
+          "crates/searcher/src/searcher/glue.rs",
+          "crates/searcher/src/testutil.rs",
+          "crates/core/flags/hiargs.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2659",
+      "corpus": "ripgrep",
+      "split": "dev",
+      "query": "fish completions invalid arguments",
+      "gold_files": [
+        "crates/core/flags/complete/fish.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 13,
+        "returned": 54,
+        "gold_found@10": 0.0,
+        "bytes": 228,
+        "seconds": 0.2704,
+        "top5": [
+          "CHANGELOG.md",
+          "FAQ.md",
+          "crates/core/flags/complete/rg.zsh",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/doc/template.rg.1"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14511,
+        "seconds": 0.157,
+        "top5": [
+          "crates/core/flags/complete/fish.rs",
+          "crates/core/flags/lowargs.rs",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/mod.rs",
+          "crates/core/flags/complete/mod.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14592,
+        "seconds": 0.202,
+        "top5": [
+          "crates/core/flags/complete/fish.rs",
+          "crates/core/flags/complete/rg.zsh",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/mod.rs",
+          "crates/core/flags/lowargs.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-1622",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "-z option on Windows requires \"gzip\" no documented dependencies and no Errors in execution",
+      "gold_files": [
+        "crates/core/flags/defs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 4,
+        "returned": 96,
+        "gold_found@10": 1.0,
+        "bytes": 180,
+        "seconds": 0.3601,
+        "top5": [
+          "CHANGELOG.md",
+          "FAQ.md",
+          "GUIDE.md",
+          "crates/core/flags/defs.rs",
+          "crates/ignore/src/walk.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 4,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15542,
+        "seconds": 0.1785,
+        "top5": [
+          "crates/ignore/src/walk.rs",
+          "crates/cli/src/decompress.rs",
+          "crates/ignore/src/dir.rs",
+          "crates/core/flags/defs.rs",
+          "crates/searcher/src/sink.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15602,
+        "seconds": 0.2026,
+        "top5": [
+          "crates/cli/src/decompress.rs",
+          "crates/core/flags/defs.rs",
+          "crates/cli/src/process.rs",
+          "crates/ignore/src/dir.rs",
+          "crates/cli/src/lib.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-1635",
+      "corpus": "ripgrep",
+      "split": "dev",
+      "query": "document the difference between -tmd and -g*.md",
+      "gold_files": [
+        "crates/core/flags/defs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 14,
+        "returned": 33,
+        "gold_found@10": 0.0,
+        "bytes": 204,
+        "seconds": 0.2625,
+        "top5": [
+          "CHANGELOG.md",
+          "FAQ.md",
+          "crates/core/flags/hiargs.rs",
+          "crates/core/flags/lowargs.rs",
+          "crates/core/main.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 9,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15552,
+        "seconds": 0.1659,
+        "top5": [
+          "crates/core/flags/lowargs.rs",
+          "crates/printer/src/standard.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/regex/src/matcher.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 3,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15154,
+        "seconds": 0.196,
+        "top5": [
+          "crates/printer/src/standard.rs",
+          "crates/core/flags/lowargs.rs",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/ignore/src/walk.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-1709",
+      "corpus": "ripgrep",
+      "split": "dev",
+      "query": "Blank lines to delineate different files should not be emitted when using -NI flags",
+      "gold_files": [
+        "crates/core/flags/defs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 120,
+        "gold_found@10": 1.0,
+        "bytes": 214,
+        "seconds": 0.4967,
+        "top5": [
+          "CHANGELOG.md",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "FAQ.md",
+          "GUIDE.md"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 16579,
+        "seconds": 0.1803,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/printer/src/standard.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/printer/src/json.rs",
+          "crates/printer/src/summary.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 16291,
+        "seconds": 0.199,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/searcher/src/lines.rs",
+          "crates/core/flags/mod.rs",
+          "crates/printer/src/standard.rs",
+          "crates/core/main.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2046",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "[Feature Request] Pass arguments to --pre command",
+      "gold_files": [
+        "crates/core/flags/defs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 3,
+        "returned": 81,
+        "gold_found@10": 1.0,
+        "bytes": 227,
+        "seconds": 0.3446,
+        "top5": [
+          "GUIDE.md",
+          "crates/core/flags/complete/rg.zsh",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/doc/template.rg.1",
+          "crates/core/flags/hiargs.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14516,
+        "seconds": 0.1673,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/core/flags/lowargs.rs",
+          "crates/core/flags/config.rs",
+          "crates/core/flags/parse.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15788,
+        "seconds": 0.2022,
+        "top5": [
+          "crates/cli/src/decompress.rs",
+          "crates/core/flags/defs.rs",
+          "tests/feature.rs",
+          "crates/cli/src/process.rs",
+          "crates/core/flags/complete/rg.zsh"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2122",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "Reading fifo: Output is buffered until fifo writer closes",
+      "gold_files": [
+        "crates/core/flags/hiargs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 3,
+        "returned": 58,
+        "gold_found@10": 1.0,
+        "bytes": 210,
+        "seconds": 0.418,
+        "top5": [
+          "CHANGELOG.md",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "FAQ.md",
+          "GUIDE.md"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15147,
+        "seconds": 0.1626,
+        "top5": [
+          "crates/core/flags/hiargs.rs",
+          "crates/core/flags/defs.rs",
+          "crates/cli/src/lib.rs",
+          "crates/cli/src/wtr.rs",
+          "crates/cli/src/process.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 8,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15361,
+        "seconds": 0.1915,
+        "top5": [
+          "crates/cli/src/wtr.rs",
+          "crates/cli/src/process.rs",
+          "crates/searcher/src/line_buffer.rs",
+          "crates/searcher/src/searcher/mod.rs",
+          "crates/cli/src/lib.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2337",
+      "corpus": "ripgrep",
+      "split": "dev",
+      "query": "the `--stats` flag should note that it is unconditionally enabled when `--json` is used",
+      "gold_files": [
+        "crates/core/flags/defs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 1,
+        "returned": 101,
+        "gold_found@10": 1.0,
+        "bytes": 224,
+        "seconds": 0.353,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "CHANGELOG.md",
+          "crates/core/flags/hiargs.rs",
+          "crates/core/flags/lowargs.rs",
+          "crates/core/main.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15358,
+        "seconds": 0.1671,
+        "top5": [
+          "crates/printer/src/json.rs",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/core/main.rs",
+          "crates/printer/src/standard.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15009,
+        "seconds": 0.1933,
+        "top5": [
+          "crates/printer/src/json.rs",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/mod.rs",
+          "crates/core/main.rs",
+          "crates/core/flags/parse.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2505",
+      "corpus": "ripgrep",
+      "split": "dev",
+      "query": "should --vimgrep run in single threaded mode by default?",
+      "gold_files": [
+        "crates/core/flags/defs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 99,
+        "gold_found@10": 1.0,
+        "bytes": 217,
+        "seconds": 0.3356,
+        "top5": [
+          "CHANGELOG.md",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/core/flags/complete/rg.zsh",
+          "crates/core/main.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14625,
+        "seconds": 0.1732,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/core/main.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/lowargs.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15576,
+        "seconds": 0.1996,
+        "top5": [
+          "crates/core/flags/hiargs.rs",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/lowargs.rs",
+          "crates/core/main.rs",
+          "crates/core/flags/mod.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2418",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "--sort=path is not properly documented",
+      "gold_files": [
+        "crates/core/flags/defs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 9,
+        "returned": 78,
+        "gold_found@10": 1.0,
+        "bytes": 218,
+        "seconds": 0.2045,
+        "top5": [
+          "CHANGELOG.md",
+          "FAQ.md",
+          "GUIDE.md",
+          "crates/core/flags/hiargs.rs",
+          "crates/ignore/src/walk.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15444,
+        "seconds": 0.1619,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/lowargs.rs",
+          "crates/ignore/src/dir.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13040,
+        "seconds": 0.1976,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/lowargs.rs",
+          "crates/printer/src/path.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2645",
+      "corpus": "ripgrep",
+      "split": "dev",
+      "query": "Append `--pcre2-version` info to `--version`",
+      "gold_files": [
+        "crates/core/flags/mod.rs",
+        "crates/core/main.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 23,
+        "returned": 64,
+        "gold_found@10": 0.0,
+        "bytes": 185,
+        "seconds": 0.2057,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "CHANGELOG.md",
+          "crates/core/flags/doc/template.rg.1",
+          "doc/rg.1.txt.tpl",
+          ".github/workflows/ci.yml"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 3,
+        "returned": 32,
+        "gold_found@10": 0.5,
+        "bytes": 13659,
+        "seconds": 0.1607,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/doc/version.rs",
+          "crates/core/main.rs",
+          "crates/printer/src/hyperlink.rs",
+          "crates/core/flags/parse.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 0.5,
+        "bytes": 13448,
+        "seconds": 0.207,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/core/main.rs",
+          "crates/core/flags/doc/version.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/pcre2/src/lib.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2458",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "--trim runs after -M/--max-columns",
+      "gold_files": [
+        "crates/printer/src/standard.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 3,
+        "returned": 56,
+        "gold_found@10": 1.0,
+        "bytes": 247,
+        "seconds": 0.2618,
+        "top5": [
+          "CHANGELOG.md",
+          "crates/core/flags/defs.rs",
+          "crates/printer/src/standard.rs",
+          "crates/core/flags/complete/rg.zsh",
+          "GUIDE.md"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14906,
+        "seconds": 0.1678,
+        "top5": [
+          "crates/printer/src/standard.rs",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/core/flags/lowargs.rs",
+          "crates/printer/src/util.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14815,
+        "seconds": 0.2078,
+        "top5": [
+          "crates/printer/src/standard.rs",
+          "crates/core/flags/defs.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/core/flags/complete/rg.zsh",
+          "crates/searcher/src/searcher/mod.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2479",
+      "corpus": "ripgrep",
+      "split": "dev",
+      "query": "Ripgrep ignores files found in the parent directories `.ignore` file",
+      "gold_files": [
+        "crates/core/flags/defs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 161,
+        "gold_found@10": 1.0,
+        "bytes": 227,
+        "seconds": 0.4223,
+        "top5": [
+          "CHANGELOG.md",
+          "crates/core/flags/defs.rs",
+          "crates/ignore/src/gitignore.rs",
+          "crates/ignore/src/walk.rs",
+          "tests/misc.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 3,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 17685,
+        "seconds": 0.1731,
+        "top5": [
+          "crates/ignore/src/dir.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/defs.rs",
+          "crates/ignore/src/gitignore.rs",
+          "crates/ignore/src/overrides.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 3,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 18573,
+        "seconds": 0.2062,
+        "top5": [
+          "crates/ignore/src/dir.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/defs.rs",
+          "crates/ignore/src/gitignore.rs",
+          "crates/ignore/src/lib.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2524",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "Update --debug to state if it's using stdin or the file system",
+      "gold_files": [
+        "crates/core/flags/hiargs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 8,
+        "returned": 106,
+        "gold_found@10": 1.0,
+        "bytes": 228,
+        "seconds": 0.356,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/ignore/src/walk.rs",
+          "CHANGELOG.md",
+          "FAQ.md",
+          "GUIDE.md"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 3,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14941,
+        "seconds": 0.1566,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/printer/src/hyperlink.rs",
+          "crates/core/flags/mod.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15275,
+        "seconds": 0.2118,
+        "top5": [
+          "crates/cli/src/lib.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/defs.rs",
+          "crates/core/haystack.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2643",
+      "corpus": "ripgrep",
+      "split": "dev",
+      "query": "Allow -d as shorthand for --max-depth",
+      "gold_files": [
+        "crates/core/flags/defs.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 7,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 221,
+        "seconds": 0.2241,
+        "top5": [
+          "CHANGELOG.md",
+          "benchsuite/benchsuite",
+          "crates/core/flags/complete/rg.zsh",
+          "crates/ignore/src/walk.rs",
+          "FAQ.md"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14160,
+        "seconds": 0.179,
+        "top5": [
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/defs.rs",
+          "crates/ignore/src/lib.rs",
+          "crates/regex/src/literal.rs",
+          "crates/core/flags/hiargs.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14481,
+        "seconds": 0.2032,
+        "top5": [
+          "crates/core/flags/defs.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/flags/hiargs.rs",
+          "crates/ignore/src/lib.rs",
+          "crates/globset/src/lib.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2392",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "ripgrep not respecting global .gitignore",
+      "gold_files": [
+        "crates/ignore/src/gitignore.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 9,
+        "returned": 83,
+        "gold_found@10": 1.0,
+        "bytes": 184,
+        "seconds": 0.2027,
+        "top5": [
+          "GUIDE.md",
+          "crates/ignore/src/walk.rs",
+          "CHANGELOG.md",
+          "Cargo.toml",
+          "complete/_rg"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14818,
+        "seconds": 0.1759,
+        "top5": [
+          "crates/ignore/src/gitignore.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/ignore/src/dir.rs",
+          "crates/core/app.rs",
+          "crates/core/args.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14183,
+        "seconds": 0.2046,
+        "top5": [
+          "crates/ignore/src/gitignore.rs",
+          "crates/ignore/src/dir.rs",
+          "crates/core/app.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/args.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-1823",
+      "corpus": "ripgrep",
+      "split": "dev",
+      "query": "reduce memory usage of parallel directory traversal by using two different stacks",
+      "gold_files": [
+        "crates/ignore/src/walk.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 82,
+        "gold_found@10": 1.0,
+        "bytes": 170,
+        "seconds": 0.5084,
+        "top5": [
+          "CHANGELOG.md",
+          "crates/ignore/src/walk.rs",
+          "crates/core/app.rs",
+          "GUIDE.md",
+          "complete/_rg"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15546,
+        "seconds": 0.1573,
+        "top5": [
+          "crates/ignore/src/walk.rs",
+          "crates/core/args.rs",
+          "crates/core/app.rs",
+          "crates/core/main.rs",
+          "crates/searcher/src/searcher/mod.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15647,
+        "seconds": 0.1943,
+        "top5": [
+          "crates/ignore/src/walk.rs",
+          "crates/core/main.rs",
+          "crates/core/args.rs",
+          "crates/ignore/src/lib.rs",
+          "crates/core/app.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-1757",
+      "corpus": "ripgrep",
+      "split": "dev",
+      "query": "Only some ignores applied when searching a sub-directory",
+      "gold_files": [
+        "crates/ignore/src/dir.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 96,
+        "gold_found@10": 1.0,
+        "bytes": 192,
+        "seconds": 0.3465,
+        "top5": [
+          "CHANGELOG.md",
+          "crates/ignore/src/dir.rs",
+          "crates/core/app.rs",
+          "crates/core/main.rs",
+          "crates/ignore/src/walk.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15846,
+        "seconds": 0.1627,
+        "top5": [
+          "crates/ignore/src/walk.rs",
+          "crates/ignore/src/dir.rs",
+          "crates/core/app.rs",
+          "crates/ignore/src/gitignore.rs",
+          "crates/searcher/src/searcher/mod.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 16143,
+        "seconds": 0.1908,
+        "top5": [
+          "crates/ignore/src/dir.rs",
+          "crates/ignore/src/walk.rs",
+          "crates/core/args.rs",
+          "crates/core/app.rs",
+          "crates/core/search.rs"
+        ]
+      }
+    },
+    {
+      "id": "ripgrep-2574",
+      "corpus": "ripgrep",
+      "split": "test",
+      "query": "Incomplete matches when using the `--word-regexp` flag",
+      "gold_files": [
+        "crates/regex/src/word.rs"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 15,
+        "returned": 67,
+        "gold_found@10": 0.0,
+        "bytes": 176,
+        "seconds": 0.3015,
+        "top5": [
+          "CHANGELOG.md",
+          "GUIDE.md",
+          "benchsuite/benchsuite",
+          "crates/core/app.rs",
+          "crates/core/args.rs"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14559,
+        "seconds": 0.1628,
+        "top5": [
+          "crates/core/app.rs",
+          "crates/regex/src/word.rs",
+          "crates/core/args.rs",
+          "crates/regex/src/matcher.rs",
+          "crates/pcre2/src/matcher.rs"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 3,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14524,
+        "seconds": 0.1931,
+        "top5": [
+          "crates/core/app.rs",
+          "crates/regex/src/matcher.rs",
+          "crates/regex/src/word.rs",
+          "crates/pcre2/src/matcher.rs",
+          "crates/core/args.rs"
+        ]
+      }
+    },
+    {
+      "id": "zod-3437",
+      "corpus": "zod",
+      "split": "dev",
+      "query": "JSDoc hints are lost after using `.extend`",
+      "gold_files": [
+        "deno/lib/helpers/util.ts",
+        "src/helpers/util.ts"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": null,
+        "returned": 21,
+        "gold_found@10": 0.0,
+        "bytes": 176,
+        "seconds": 0.2384,
+        "top5": [
+          "README.md",
+          "deno/lib/README.md",
+          ".dependency-cruiser.js",
+          "CHANGELOG.md",
+          "CONTRIBUTING.md"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 3,
+        "returned": 23,
+        "gold_found@10": 1.0,
+        "bytes": 21086,
+        "seconds": 0.1508,
+        "top5": [
+          "deno/lib/types.ts",
+          "src/types.ts",
+          "src/helpers/util.ts",
+          "deno/lib/helpers/util.ts",
+          "src/__tests__/date.test.ts"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 39,
+        "gold_found@10": 1.0,
+        "bytes": 21930,
+        "seconds": 0.201,
+        "top5": [
+          "src/helpers/util.ts",
+          "deno/lib/helpers/util.ts",
+          "src/types.ts",
+          "deno/lib/types.ts",
+          "src/helpers/partialUtil.ts"
+        ]
+      }
+    },
+    {
+      "id": "zod-2280",
+      "corpus": "zod",
+      "split": "test",
+      "query": "Restrict z.enum options to existing type",
+      "gold_files": [
+        "deno/lib/types.ts",
+        "src/types.ts"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 11,
+        "returned": 115,
+        "gold_found@10": 0.0,
+        "bytes": 265,
+        "seconds": 0.1873,
+        "top5": [
+          "README.md",
+          "deno/lib/README.md",
+          "ERROR_HANDLING.md",
+          "README_ZH.md",
+          "deno/lib/__tests__/catch.test.ts"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 12174,
+        "seconds": 0.1414,
+        "top5": [
+          "src/types.ts",
+          "deno/lib/types.ts",
+          "src/ZodError.ts",
+          "deno/lib/ZodError.ts",
+          "src/locales/en.ts"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 12487,
+        "seconds": 0.1786,
+        "top5": [
+          "deno/lib/types.ts",
+          "src/types.ts",
+          "deno/lib/__tests__/enum.test.ts",
+          "src/__tests__/enum.test.ts",
+          "src/ZodError.ts"
+        ]
+      }
+    },
+    {
+      "id": "zod-2184",
+      "corpus": "zod",
+      "split": "test",
+      "query": "Prisma XOR with Zod  > 3.21.1 not working",
+      "gold_files": [
+        "deno/lib/helpers/util.ts",
+        "playground.ts",
+        "src/helpers/util.ts"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": null,
+        "returned": 20,
+        "gold_found@10": 0.0,
+        "bytes": 182,
+        "seconds": 0.2345,
+        "top5": [
+          "README.md",
+          "deno/lib/README.md",
+          ".github/workflows/release.yml",
+          "CONTRIBUTING.md",
+          "ERROR_HANDLING.md"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 16,
+        "returned": 32,
+        "gold_found@10": 0.0,
+        "bytes": 12164,
+        "seconds": 0.1502,
+        "top5": [
+          "src/ZodError.ts",
+          "deno/lib/ZodError.ts",
+          "src/types.ts",
+          "deno/lib/types.ts",
+          "src/locales/en.ts"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 5,
+        "returned": 32,
+        "gold_found@10": 0.6666666666666666,
+        "bytes": 12827,
+        "seconds": 0.1822,
+        "top5": [
+          "deno/lib/types.ts",
+          "src/types.ts",
+          "deno/lib/ZodError.ts",
+          "src/ZodError.ts",
+          "deno/lib/helpers/util.ts"
+        ]
+      }
+    },
+    {
+      "id": "zod-2127",
+      "corpus": "zod",
+      "split": "dev",
+      "query": "DeepPartial Array length validation",
+      "gold_files": [
+        "deno/lib/types.ts",
+        "playground.ts",
+        "src/types.ts"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 4,
+        "returned": 75,
+        "gold_found@10": 0.6666666666666666,
+        "bytes": 199,
+        "seconds": 0.2007,
+        "top5": [
+          "README.md",
+          "README_ZH.md",
+          "deno/lib/README.md",
+          "deno/lib/types.ts",
+          "src/types.ts"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 0.6666666666666666,
+        "bytes": 12658,
+        "seconds": 0.1453,
+        "top5": [
+          "src/types.ts",
+          "deno/lib/types.ts",
+          "src/helpers/partialUtil.ts",
+          "deno/lib/helpers/partialUtil.ts",
+          "src/ZodError.ts"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 5,
+        "returned": 32,
+        "gold_found@10": 0.6666666666666666,
+        "bytes": 12623,
+        "seconds": 0.1737,
+        "top5": [
+          "src/helpers/partialUtil.ts",
+          "deno/lib/helpers/partialUtil.ts",
+          "src/__tests__/partials.test.ts",
+          "deno/lib/__tests__/partials.test.ts",
+          "src/types.ts"
+        ]
+      }
+    },
+    {
+      "id": "zod-1046",
+      "corpus": "zod",
+      "split": "test",
+      "query": "`.required()` doesn't remove optional flag from the result of `.nullish()`",
+      "gold_files": [
+        "deno/lib/types.ts",
+        "src/types.ts"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 5,
+        "returned": 71,
+        "gold_found@10": 1.0,
+        "bytes": 175,
+        "seconds": 0.2767,
+        "top5": [
+          "README.md",
+          "deno/lib/README.md",
+          "README_ZH.md",
+          "ERROR_HANDLING.md",
+          "deno/lib/types.ts"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15158,
+        "seconds": 0.1466,
+        "top5": [
+          "deno/lib/types.ts",
+          "src/types.ts",
+          "src/locales/en.ts",
+          "deno/lib/locales/en.ts",
+          "src/helpers/parseUtil.ts"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 16061,
+        "seconds": 0.1761,
+        "top5": [
+          "src/types.ts",
+          "deno/lib/types.ts",
+          "deno/lib/helpers/parseUtil.ts",
+          "src/helpers/parseUtil.ts",
+          "src/ZodError.ts"
+        ]
+      }
+    },
+    {
+      "id": "fmt-4049",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "can't print volatile void* ",
+      "gold_files": [
+        "include/fmt/base.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 65,
+        "gold_found@10": 1.0,
+        "bytes": 202,
+        "seconds": 0.1585,
+        "top5": [
+          "ChangeLog.md",
+          "include/fmt/base.h",
+          "include/fmt/format.h",
+          "test/format-test.cc",
+          "test/gtest/gmock-gtest-all.cc"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13329,
+        "seconds": 0.1559,
+        "top5": [
+          "include/fmt/base.h",
+          "include/fmt/format.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/xchar.h",
+          "include/fmt/color.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13311,
+        "seconds": 0.1851,
+        "top5": [
+          "include/fmt/base.h",
+          "include/fmt/xchar.h",
+          "include/fmt/ostream.h",
+          "include/fmt/printf.h",
+          "include/fmt/format.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-4053",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "trunk doesn't work with `std::generator`",
+      "gold_files": [
+        "include/fmt/ranges.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 18,
+        "returned": 81,
+        "gold_found@10": 0.0,
+        "bytes": 182,
+        "seconds": 0.2484,
+        "top5": [
+          "test/gtest/gmock-gtest-all.cc",
+          "test/gtest/gmock/gmock.h",
+          "test/gtest/gtest/gtest.h",
+          "ChangeLog.md",
+          "README.md"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 11,
+        "returned": 35,
+        "gold_found@10": 0.0,
+        "bytes": 15962,
+        "seconds": 0.1801,
+        "top5": [
+          "include/fmt/std.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/base.h",
+          "include/fmt/format.h",
+          "include/fmt/os.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 6,
+        "returned": 35,
+        "gold_found@10": 1.0,
+        "bytes": 16353,
+        "seconds": 0.2043,
+        "top5": [
+          "include/fmt/std.h",
+          "test/gtest/gtest/gtest.h",
+          "include/fmt/chrono.h",
+          "include/fmt/format.h",
+          "include/fmt/base.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-3948",
+      "corpus": "fmt",
+      "split": "test",
+      "query": "`fmt::isnan` triggers floating-point exception for NaN values",
+      "gold_files": [
+        "include/fmt/format.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 104,
+        "gold_found@10": 1.0,
+        "bytes": 211,
+        "seconds": 0.4554,
+        "top5": [
+          "ChangeLog.md",
+          "include/fmt/format.h",
+          "test/gtest/gmock-gtest-all.cc",
+          "doc/syntax.rst",
+          "include/fmt/chrono.h"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 34,
+        "gold_found@10": 1.0,
+        "bytes": 16015,
+        "seconds": 0.1865,
+        "top5": [
+          "include/fmt/format.h",
+          "test/gtest/gmock/gmock.h",
+          "test/gtest/gtest/gtest.h",
+          "include/fmt/chrono.h",
+          "include/fmt/base.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 33,
+        "gold_found@10": 1.0,
+        "bytes": 17376,
+        "seconds": 0.227,
+        "top5": [
+          "include/fmt/format.h",
+          "include/fmt/chrono.h",
+          "include/fmt/format-inl.h",
+          "test/format-test.cc",
+          "include/fmt/base.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-3813",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "join does not use ADL on begin/end of its ranges",
+      "gold_files": [
+        "include/fmt/ranges.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 4,
+        "returned": 85,
+        "gold_found@10": 1.0,
+        "bytes": 201,
+        "seconds": 0.3394,
+        "top5": [
+          "ChangeLog.md",
+          "test/gtest/gtest/gtest.h",
+          "doc/api.rst",
+          "include/fmt/ranges.h",
+          "test/ranges-test.cc"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 12462,
+        "seconds": 0.1727,
+        "top5": [
+          "include/fmt/ranges.h",
+          "include/fmt/base.h",
+          "include/fmt/xchar.h",
+          "include/fmt/format.h",
+          "include/fmt/chrono.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 12366,
+        "seconds": 0.1922,
+        "top5": [
+          "include/fmt/ranges.h",
+          "test/ranges-test.cc",
+          "include/fmt/base.h",
+          "include/fmt/format.h",
+          "include/fmt/xchar.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-3643",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "%j doesn't seem to work with a duration object",
+      "gold_files": [
+        "include/fmt/chrono.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 13,
+        "returned": 55,
+        "gold_found@10": 0.0,
+        "bytes": 204,
+        "seconds": 0.2641,
+        "top5": [
+          "ChangeLog.md",
+          "test/gtest/gmock-gtest-all.cc",
+          "doc/api.rst",
+          "include/fmt/core.h",
+          "include/fmt/os.h"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13236,
+        "seconds": 0.1579,
+        "top5": [
+          "include/fmt/chrono.h",
+          "include/fmt/os.h",
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "doc/_static/bootstrap.min.js"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 13435,
+        "seconds": 0.2005,
+        "top5": [
+          "include/fmt/chrono.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/format.h",
+          "include/fmt/core.h",
+          "include/fmt/printf.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-3725",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "Date overflow with std::chrono::time_point",
+      "gold_files": [
+        "include/fmt/chrono.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 101,
+        "gold_found@10": 1.0,
+        "bytes": 176,
+        "seconds": 0.2329,
+        "top5": [
+          "ChangeLog.md",
+          "include/fmt/chrono.h",
+          "test/chrono-test.cc",
+          "test/gtest/gmock-gtest-all.cc",
+          "doc/api.rst"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 33,
+        "gold_found@10": 1.0,
+        "bytes": 20841,
+        "seconds": 0.1676,
+        "top5": [
+          "include/fmt/chrono.h",
+          "include/fmt/format.h",
+          "include/fmt/core.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/printf.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 33,
+        "gold_found@10": 1.0,
+        "bytes": 20674,
+        "seconds": 0.1996,
+        "top5": [
+          "include/fmt/chrono.h",
+          "test/chrono-test.cc",
+          "include/fmt/std.h",
+          "include/fmt/format.h",
+          "test/fuzzing/chrono-timepoint.cc"
+        ]
+      }
+    },
+    {
+      "id": "fmt-3688",
+      "corpus": "fmt",
+      "split": "test",
+      "query": "Incorrect call to fflush() inside write_console()",
+      "gold_files": [
+        "include/fmt/format-inl.h",
+        "include/fmt/format.h",
+        "include/fmt/ostream.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 3,
+        "returned": 31,
+        "gold_found@10": 0.6666666666666666,
+        "bytes": 222,
+        "seconds": 0.2666,
+        "top5": [
+          "test/gtest/gmock-gtest-all.cc",
+          "test/gtest/gtest/gtest.h",
+          "include/fmt/format.h",
+          "test/gtest/gmock/gmock.h",
+          "ChangeLog.md"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14511,
+        "seconds": 0.172,
+        "top5": [
+          "include/fmt/format-inl.h",
+          "include/fmt/format.h",
+          "include/fmt/ostream.h",
+          "include/fmt/chrono.h",
+          "include/fmt/std.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15617,
+        "seconds": 0.2014,
+        "top5": [
+          "include/fmt/format-inl.h",
+          "src/os.cc",
+          "include/fmt/os.h",
+          "include/fmt/format.h",
+          "include/fmt/ostream.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-3631",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "Windows API systems without UTF-16 APIs",
+      "gold_files": [
+        "include/fmt/format-inl.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": null,
+        "returned": 50,
+        "gold_found@10": 0.0,
+        "bytes": 174,
+        "seconds": 0.2454,
+        "top5": [
+          "ChangeLog.md",
+          "test/gtest/gmock-gtest-all.cc",
+          "test/gtest/gtest/gtest.h",
+          "README.rst",
+          "doc/api.rst"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 8,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 13193,
+        "seconds": 0.1673,
+        "top5": [
+          "include/fmt/format.h",
+          "include/fmt/os.h",
+          "include/fmt/chrono.h",
+          "include/fmt/core.h",
+          "src/os.cc"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 5,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13972,
+        "seconds": 0.1926,
+        "top5": [
+          "src/os.cc",
+          "include/fmt/os.h",
+          "include/fmt/format.h",
+          "include/fmt/chrono.h",
+          "include/fmt/format-inl.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-3541",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "clang-tidy reports uninitialized fields in format_string_checker",
+      "gold_files": [
+        "include/fmt/core.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 1,
+        "returned": 30,
+        "gold_found@10": 1.0,
+        "bytes": 202,
+        "seconds": 0.4067,
+        "top5": [
+          "include/fmt/core.h",
+          "test/gtest/gtest/gtest.h",
+          "include/fmt/format.h",
+          "test/gtest/gmock-gtest-all.cc",
+          "test/gtest/gmock/gmock.h"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 15956,
+        "seconds": 0.1715,
+        "top5": [
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "include/fmt/chrono.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/printf.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 16903,
+        "seconds": 0.2016,
+        "top5": [
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "include/fmt/compile.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/printf.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-3342",
+      "corpus": "fmt",
+      "split": "test",
+      "query": "gcc6 error: 'round' is not a member of 'std' (amigaos-m68k)",
+      "gold_files": [
+        "include/fmt/chrono.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 11,
+        "returned": 88,
+        "gold_found@10": 0.0,
+        "bytes": 209,
+        "seconds": 0.383,
+        "top5": [
+          "ChangeLog.rst",
+          "test/gtest/gtest/gtest.h",
+          "README.rst",
+          "include/fmt/format-inl.h",
+          "include/fmt/format.h"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 2,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 13598,
+        "seconds": 0.1661,
+        "top5": [
+          "include/fmt/format.h",
+          "include/fmt/chrono.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/ranges.h",
+          "include/fmt/std.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 4,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13853,
+        "seconds": 0.198,
+        "top5": [
+          "include/fmt/format.h",
+          "include/fmt/std.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/chrono.h",
+          "src/os.cc"
+        ]
+      }
+    },
+    {
+      "id": "fmt-3105",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "Compile-time error when mixing named argument with automatic indexing",
+      "gold_files": [
+        "include/fmt/core.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 1,
+        "returned": 65,
+        "gold_found@10": 1.0,
+        "bytes": 219,
+        "seconds": 0.4368,
+        "top5": [
+          "include/fmt/core.h",
+          "ChangeLog.rst",
+          "test/format-test.cc",
+          "doc/index.rst",
+          "test/gtest/gmock-gtest-all.cc"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 2,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 13567,
+        "seconds": 0.1716,
+        "top5": [
+          "include/fmt/compile.h",
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "include/fmt/chrono.h",
+          "include/fmt/printf.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14116,
+        "seconds": 0.2197,
+        "top5": [
+          "include/fmt/compile.h",
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "include/fmt/printf.h",
+          "include/fmt/chrono.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-2818",
+      "corpus": "fmt",
+      "split": "test",
+      "query": "unpacked make_arg should also assert on unformattable arguments",
+      "gold_files": [
+        "include/fmt/core.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 45,
+        "gold_found@10": 1.0,
+        "bytes": 205,
+        "seconds": 0.3339,
+        "top5": [
+          "ChangeLog.rst",
+          "include/fmt/core.h",
+          "include/fmt/printf.h",
+          "support/C++.sublime-syntax",
+          "support/docopt.py"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 15867,
+        "seconds": 0.1923,
+        "top5": [
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "include/fmt/chrono.h",
+          "include/fmt/args.h",
+          "include/fmt/printf.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 16750,
+        "seconds": 0.198,
+        "top5": [
+          "include/fmt/core.h",
+          "include/fmt/args.h",
+          "include/fmt/compile.h",
+          "include/fmt/format.h",
+          "include/fmt/printf.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-2817",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "fmt::print for ostreams does no compile time checking",
+      "gold_files": [
+        "include/fmt/ostream.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 31,
+        "returned": 101,
+        "gold_found@10": 0.0,
+        "bytes": 202,
+        "seconds": 0.3158,
+        "top5": [
+          "include/fmt/format.h",
+          "test/gtest/gmock-gtest-all.cc",
+          "ChangeLog.rst",
+          "README.rst",
+          "doc/api.rst"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 6,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 20564,
+        "seconds": 0.1693,
+        "top5": [
+          "include/fmt/color.h",
+          "include/fmt/compile.h",
+          "include/fmt/core.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/os.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 21983,
+        "seconds": 0.2083,
+        "top5": [
+          "include/fmt/ostream.h",
+          "include/fmt/compile.h",
+          "include/fmt/os.h",
+          "include/fmt/core.h",
+          "include/fmt/color.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-2816",
+      "corpus": "fmt",
+      "split": "test",
+      "query": "Compile-time checking does not work with named argument of a custom type",
+      "gold_files": [
+        "include/fmt/core.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 5,
+        "returned": 88,
+        "gold_found@10": 1.0,
+        "bytes": 201,
+        "seconds": 0.4255,
+        "top5": [
+          "test/gtest/gmock-gtest-all.cc",
+          "test/gtest/gmock/gmock.h",
+          "test/gtest/gtest/gtest.h",
+          "ChangeLog.rst",
+          "include/fmt/core.h"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 2,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 13554,
+        "seconds": 0.1716,
+        "top5": [
+          "include/fmt/compile.h",
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "include/fmt/args.h",
+          "include/fmt/chrono.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13858,
+        "seconds": 0.2081,
+        "top5": [
+          "include/fmt/compile.h",
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "include/fmt/args.h",
+          "include/fmt/printf.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-2681",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "UTF8 doesn't work with text styles",
+      "gold_files": [
+        "include/fmt/color.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 68,
+        "returned": 83,
+        "gold_found@10": 0.0,
+        "bytes": 240,
+        "seconds": 0.2751,
+        "top5": [
+          "ChangeLog.rst",
+          "test/gtest/gmock-gtest-all.cc",
+          "test/gtest/gtest/gtest.h",
+          "README.rst",
+          "doc/bootstrap/forms.less"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 13,
+        "returned": 31,
+        "gold_found@10": 0.0,
+        "bytes": 13063,
+        "seconds": 0.1748,
+        "top5": [
+          "include/fmt/os.h",
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "src/os.cc",
+          "include/fmt/format-inl.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13954,
+        "seconds": 0.1956,
+        "top5": [
+          "include/fmt/color.h",
+          "src/os.cc",
+          "include/fmt/format.h",
+          "include/fmt/chrono.h",
+          "include/fmt/os.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-2695",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "Undefined symbol _ZN3fmt2v86detail13error_handler8on_errorEPKc",
+      "gold_files": [
+        "include/fmt/core.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 7,
+        "returned": 10,
+        "gold_found@10": 1.0,
+        "bytes": 226,
+        "seconds": 0.172,
+        "top5": [
+          "ChangeLog.rst",
+          "test/gtest/gmock-gtest-all.cc",
+          "test/gtest/gmock/gmock.h",
+          "test/gtest/gtest/gtest.h",
+          "doc/_static/bootstrap.min.js"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 4,
+        "returned": 10,
+        "gold_found@10": 1.0,
+        "bytes": 4789,
+        "seconds": 0.1505,
+        "top5": [
+          "include/fmt/xchar.h",
+          "include/fmt/chrono.h",
+          "doc/_static/bootstrap.min.js",
+          "include/fmt/core.h",
+          "include/fmt/format.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 2,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13791,
+        "seconds": 0.1936,
+        "top5": [
+          "include/fmt/format.h",
+          "include/fmt/core.h",
+          "include/fmt/os.h",
+          "src/os.cc",
+          "include/fmt/format-inl.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-2642",
+      "corpus": "fmt",
+      "split": "test",
+      "query": "Support for 'user-defined' namespace",
+      "gold_files": [
+        "include/fmt/core.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 5,
+        "returned": 72,
+        "gold_found@10": 1.0,
+        "bytes": 175,
+        "seconds": 0.2268,
+        "top5": [
+          "ChangeLog.rst",
+          "README.rst",
+          "doc/api.rst",
+          "doc/index.rst",
+          "include/fmt/core.h"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 2,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 11447,
+        "seconds": 0.1606,
+        "top5": [
+          "include/fmt/format.h",
+          "include/fmt/core.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/xchar.h",
+          "include/fmt/compile.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 11866,
+        "seconds": 0.1995,
+        "top5": [
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "include/fmt/compile.h",
+          "include/fmt/xchar.h",
+          "include/fmt/chrono.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-2639",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "xchar.h clashes with MSVC's format implementation (ambiguous make_wformat_args)",
+      "gold_files": [
+        "include/fmt/xchar.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 24,
+        "returned": 93,
+        "gold_found@10": 0.0,
+        "bytes": 195,
+        "seconds": 0.3637,
+        "top5": [
+          "ChangeLog.rst",
+          "include/fmt/format.h",
+          "test/CMakeLists.txt",
+          "test/gtest/gmock/gmock.h",
+          "test/gtest/gtest/gtest.h"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 14003,
+        "seconds": 0.1851,
+        "top5": [
+          "include/fmt/xchar.h",
+          "include/fmt/format.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/core.h",
+          "include/fmt/args.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 14164,
+        "seconds": 0.2044,
+        "top5": [
+          "include/fmt/xchar.h",
+          "include/fmt/format.h",
+          "include/fmt/core.h",
+          "include/fmt/args.h",
+          "include/fmt/format-inl.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-2401",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "[MSVC][permissive-] ranges.h(395,41): error C2672: 'get': no matching overloaded function found",
+      "gold_files": [
+        "include/fmt/ranges.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 9,
+        "returned": 82,
+        "gold_found@10": 1.0,
+        "bytes": 208,
+        "seconds": 0.5049,
+        "top5": [
+          "ChangeLog.rst",
+          "test/gtest/gtest/gtest.h",
+          "test/gtest/gmock-gtest-all.cc",
+          "test/gtest/gmock/gmock.h",
+          "CMakeLists.txt"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 13658,
+        "seconds": 0.1668,
+        "top5": [
+          "include/fmt/ranges.h",
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "support/docopt.py",
+          "include/fmt/compile.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 14090,
+        "seconds": 0.1949,
+        "top5": [
+          "include/fmt/ranges.h",
+          "test/gtest/gmock/gmock.h",
+          "include/fmt/core.h",
+          "test/gtest/gtest/gtest.h",
+          "src/os.cc"
+        ]
+      }
+    },
+    {
+      "id": "fmt-2185",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "(void)fwrite triggers -Wunused-result again",
+      "gold_files": [
+        "include/fmt/format-inl.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 4,
+        "returned": 57,
+        "gold_found@10": 1.0,
+        "bytes": 204,
+        "seconds": 0.3212,
+        "top5": [
+          "include/fmt/printf.h",
+          "test/gmock-gtest-all.cc",
+          "test/gmock/gmock.h",
+          "include/fmt/format-inl.h",
+          "test/gtest/gtest.h"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 12478,
+        "seconds": 0.1473,
+        "top5": [
+          "include/fmt/format-inl.h",
+          "include/fmt/format.h",
+          "include/fmt/printf.h",
+          "include/fmt/core.h",
+          "include/fmt/compile.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 12770,
+        "seconds": 0.1949,
+        "top5": [
+          "include/fmt/format-inl.h",
+          "include/fmt/core.h",
+          "include/fmt/chrono.h",
+          "include/fmt/printf.h",
+          "include/fmt/os.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-2118",
+      "corpus": "fmt",
+      "split": "test",
+      "query": "`FMT_COMPILE` does not work with `tm` (fmt/chrono.h)",
+      "gold_files": [
+        "include/fmt/chrono.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 7,
+        "returned": 86,
+        "gold_found@10": 1.0,
+        "bytes": 167,
+        "seconds": 0.2224,
+        "top5": [
+          "ChangeLog.rst",
+          "doc/api.rst",
+          "CMakeLists.txt",
+          "README.rst",
+          "doc/build.py"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 33,
+        "gold_found@10": 1.0,
+        "bytes": 26501,
+        "seconds": 0.1722,
+        "top5": [
+          "include/fmt/chrono.h",
+          "include/fmt/compile.h",
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "doc/build.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 33,
+        "gold_found@10": 1.0,
+        "bytes": 25969,
+        "seconds": 0.2028,
+        "top5": [
+          "include/fmt/chrono.h",
+          "include/fmt/compile.h",
+          "test/chrono-test.cc",
+          "include/fmt/format.h",
+          "include/fmt/core.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-2116",
+      "corpus": "fmt",
+      "split": "test",
+      "query": "Unable to get `FMT_COMPILE` to compile on ESP32",
+      "gold_files": [
+        "include/fmt/compile.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 2,
+        "returned": 54,
+        "gold_found@10": 1.0,
+        "bytes": 177,
+        "seconds": 0.2745,
+        "top5": [
+          "ChangeLog.rst",
+          "include/fmt/compile.h",
+          "test/gmock-gtest-all.cc",
+          "test/gtest/gtest.h",
+          "CMakeLists.txt"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 34,
+        "gold_found@10": 1.0,
+        "bytes": 25896,
+        "seconds": 0.1638,
+        "top5": [
+          "include/fmt/compile.h",
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "include/fmt/printf.h",
+          "doc/build.py"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 34,
+        "gold_found@10": 1.0,
+        "bytes": 26861,
+        "seconds": 0.1875,
+        "top5": [
+          "include/fmt/compile.h",
+          "include/fmt/format.h",
+          "include/fmt/core.h",
+          "test/compile-test.cc",
+          "include/fmt/format-inl.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-1819",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "Feature Request: Print std::chrono::time_point",
+      "gold_files": [
+        "include/fmt/chrono.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 12,
+        "returned": 79,
+        "gold_found@10": 0.0,
+        "bytes": 180,
+        "seconds": 0.2945,
+        "top5": [
+          "ChangeLog.rst",
+          "test/gtest/gtest.h",
+          "README.rst",
+          "doc/api.rst",
+          "doc/syntax.rst"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13419,
+        "seconds": 0.1456,
+        "top5": [
+          "include/fmt/chrono.h",
+          "include/fmt/core.h",
+          "include/fmt/format.h",
+          "include/fmt/format-inl.h",
+          "include/fmt/color.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13730,
+        "seconds": 0.1756,
+        "top5": [
+          "include/fmt/chrono.h",
+          "test/chrono-test.cc",
+          "include/fmt/printf.h",
+          "include/fmt/format.h",
+          "include/fmt/core.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-1778",
+      "corpus": "fmt",
+      "split": "test",
+      "query": "Reduce Binary Size by Removing <typename Uint> from int_writer",
+      "gold_files": [
+        "include/fmt/format.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 6,
+        "returned": 81,
+        "gold_found@10": 1.0,
+        "bytes": 179,
+        "seconds": 0.3686,
+        "top5": [
+          "test/gmock-gtest-all.cc",
+          "test/gtest/gtest.h",
+          "ChangeLog.rst",
+          "README.rst",
+          "include/fmt/core.h"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 1,
+        "returned": 31,
+        "gold_found@10": 1.0,
+        "bytes": 15622,
+        "seconds": 0.1665,
+        "top5": [
+          "include/fmt/format.h",
+          "include/fmt/core.h",
+          "include/fmt/format-inl.h",
+          "src/os.cc",
+          "include/fmt/chrono.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 15589,
+        "seconds": 0.1996,
+        "top5": [
+          "include/fmt/format.h",
+          "include/fmt/core.h",
+          "src/os.cc",
+          "include/fmt/format-inl.h",
+          "include/fmt/compile.h"
+        ]
+      }
+    },
+    {
+      "id": "fmt-1747",
+      "corpus": "fmt",
+      "split": "dev",
+      "query": "-Wsign-conversion warning with Clang10 on Windows",
+      "gold_files": [
+        "include/fmt/format.h"
+      ],
+      "gitgrep-words": {
+        "first_gold_rank": 33,
+        "returned": 52,
+        "gold_found@10": 0.0,
+        "bytes": 190,
+        "seconds": 0.2504,
+        "top5": [
+          "CMakeLists.txt",
+          "ChangeLog.rst",
+          "README.rst",
+          "test/gmock-gtest-all.cc",
+          "test/gmock/gmock.h"
+        ]
+      },
+      "findex-baseline-context": {
+        "first_gold_rank": 6,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 13059,
+        "seconds": 0.1436,
+        "top5": [
+          "include/fmt/os.h",
+          "include/fmt/chrono.h",
+          "include/fmt/core.h",
+          "src/os.cc",
+          "include/fmt/format-inl.h"
+        ]
+      },
+      "findex-context": {
+        "first_gold_rank": 1,
+        "returned": 32,
+        "gold_found@10": 1.0,
+        "bytes": 12117,
+        "seconds": 0.1788,
+        "top5": [
+          "include/fmt/format.h",
+          "include/fmt/os.h",
+          "src/os.cc",
+          "include/fmt/chrono.h",
+          "include/fmt/core.h"
+        ]
+      }
+    }
+  ],
+  "note": "query = GitHub issue title; gold = non-test source files changed by the closing commit; evaluated at its parent"
+}
