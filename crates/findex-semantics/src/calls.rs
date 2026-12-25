@@ -1180,7 +1180,11 @@ impl Program {
             }
         }
         // `theClass: new () => T` given a class.
-        let news = |d: &Def| d.members.iter().any(|m| matches!(m.kind, MemberKind::New(_)));
+        let news = |d: &Def| {
+            d.members
+                .iter()
+                .any(|m| matches!(m.kind, MemberKind::New(_)))
+        };
         if matches!(given, Ty::Class(..)) && news(self.def(at)) {
             let ours = self.made_by(wanted, Vec::new());
             let theirs = self.made_by(given, Vec::new());

@@ -1,7 +1,8 @@
 //! TypeScript, TSX and JavaScript to `ir`.
 
 use crate::ir::*;
-use crate::lower::{Parts, children, has_token, Lower, MAX_DEPTH};
+use crate::lower::is_shallow;
+use crate::lower::{children, has_token, Lower, Parts, MAX_DEPTH};
 use std::collections::HashMap;
 use tree_sitter::Node;
 
@@ -14,11 +15,11 @@ pub fn lower(names: &Names, path: &str, source: &str, library: bool) -> Option<F
         tree_sitter_typescript::LANGUAGE_TSX
     };
     parser.set_language(&language.into()).ok()?;
-    let mut tree = parser.parse(source, None)?;
+    let mut tree = parser.parse(source, None).filter(is_shallow)?;
     let mut text = std::borrow::Cow::Borrowed(source);
     if tree.root_node().has_error() {
         let separated = separate_signatures(source);
-        let again = parser.parse(&separated, None)?;
+        let again = parser.parse(&separated, None).filter(is_shallow)?;
         if errors(again.root_node()) < errors(tree.root_node()) {
             (tree, text) = (again, separated.into());
         }
@@ -102,10 +103,8 @@ impl<'a> Lower<'a> {
             self.statement(*item);
             // `if (!(x instanceof A)) return;` narrows the rest of the block.
             if item.kind() == "if_statement" && item.part("alternative").is_none() {
-                if let (Some(test), Some(body)) = (
-                    item.part("condition"),
-                    item.part("consequence"),
-                ) {
+                if let (Some(test), Some(body)) = (item.part("condition"), item.part("consequence"))
+                {
                     if leaves(body) {
                         let guards = self.guards_of(test, false, item.end_byte());
                         self.file.scopes[from as usize].guards.extend(guards);
@@ -244,9 +243,7 @@ impl<'a> Lower<'a> {
                 let outer = self.scope;
                 let value = node.part("right").map(|v| self.value(v));
                 self.push_scope(ScopeKind::Block, self.def, node.start_byte());
-                let of = node
-                    .part("operator")
-                    .is_some_and(|o| self.text(o) == "of");
+                let of = node.part("operator").is_some_and(|o| self.text(o) == "of");
                 if let Some(left) = node.part("left") {
                     if node.part("kind").is_some() {
                         let from = match (of, has_token(node, "await")) {
@@ -276,11 +273,7 @@ impl<'a> Lower<'a> {
                 let outer = self.scope;
                 self.push_scope(ScopeKind::Block, self.def, node.start_byte());
                 let mut pending: Vec<ExprId> = Vec::new();
-                for case in node
-                    .part("body")
-                    .map(children)
-                    .unwrap_or_default()
-                {
+                for case in node.part("body").map(children).unwrap_or_default() {
                     let test = case.part("value");
                     let test_value = test.map(|v| self.value(v));
                     pending.extend(test_value);
@@ -388,9 +381,7 @@ impl<'a> Lower<'a> {
             for clause in children(node) {
                 if clause.kind() == "import_require_clause" {
                     let parts = children(clause);
-                    if let (Some(name), Some(source)) =
-                        (parts.first(), clause.part("source"))
-                    {
+                    if let (Some(name), Some(source)) = (parts.first(), clause.part("source")) {
                         let module = self.string(source);
                         self.bind(
                             self.scope,
@@ -618,9 +609,7 @@ impl<'a> Lower<'a> {
             };
             let ty = one.part("type").map(|t| self.type_expr(t));
             let first = self.file.defs.len();
-            let value = one
-                .part("value")
-                .map(|v| self.named_value(v, name));
+            let value = one.part("value").map(|v| self.named_value(v, name));
             if let (Some(value), Some(ty)) = (value, ty) {
                 self.context(value, Context::Typed(ty));
             }
@@ -700,20 +689,17 @@ impl<'a> Lower<'a> {
                             self.pattern(part, inner, scope, end);
                         }
                         "pair_pattern" => {
-                            if let (Some(key), Some(value)) = (
-                                part.part("key"),
-                                part.part("value"),
-                            ) {
+                            if let (Some(key), Some(value)) = (part.part("key"), part.part("value"))
+                            {
                                 let name = self.string(key);
                                 inner.path.push(Step::Key(name));
                                 self.pattern(value, inner, scope, end);
                             }
                         }
                         "object_assignment_pattern" => {
-                            if let (Some(left), Some(right)) = (
-                                part.part("left"),
-                                part.part("right"),
-                            ) {
+                            if let (Some(left), Some(right)) =
+                                (part.part("left"), part.part("right"))
+                            {
                                 let default = self.value(right);
                                 if left.kind() == "shorthand_property_identifier_pattern" {
                                     inner.path.push(Step::Key(self.sym(left)));
@@ -756,10 +742,7 @@ impl<'a> Lower<'a> {
                 }
             }
             "assignment_pattern" => {
-                if let (Some(left), Some(right)) = (
-                    node.part("left"),
-                    node.part("right"),
-                ) {
+                if let (Some(left), Some(right)) = (node.part("left"), node.part("right")) {
                     let default = self.value(right);
                     let mut inner = var;
                     inner.path.push(Step::Default(default));
@@ -832,10 +815,7 @@ impl<'a> Lower<'a> {
             _ => None,
         };
         for one in list.map(children).unwrap_or_default() {
-            let Some(pattern) = one
-                .part("pattern")
-                .or_else(|| one.inner(0))
-            else {
+            let Some(pattern) = one.part("pattern").or_else(|| one.inner(0)) else {
                 continue;
             };
             let ty = one.part("type").map(|t| self.type_expr(t));
@@ -1076,11 +1056,7 @@ impl<'a> Lower<'a> {
         }
         self.this = This::Def(def);
         let mut pending: Vec<Node> = Vec::new();
-        for member in node
-            .part("body")
-            .map(children)
-            .unwrap_or_default()
-        {
+        for member in node.part("body").map(children).unwrap_or_default() {
             if member.kind() == "decorator" {
                 pending.push(member);
                 continue;
@@ -1243,9 +1219,7 @@ impl<'a> Lower<'a> {
                 };
                 let key = self.key(name);
                 let ty = node.part("type").map(|t| self.type_expr(t));
-                let value = node
-                    .part("value")
-                    .map(|v| self.named_value(v, name));
+                let value = node.part("value").map(|v| self.named_value(v, name));
                 if let Some(value) = value {
                     if let Some(ty) = ty {
                         self.context(value, Context::Typed(ty));
@@ -1281,9 +1255,7 @@ impl<'a> Lower<'a> {
                 });
             }
             "index_signature" => {
-                let key = node
-                    .part("index_type")
-                    .map(|t| self.type_expr(t));
+                let key = node.part("index_type").map(|t| self.type_expr(t));
                 let value = node.part("type").map(|t| self.type_expr(t));
                 if let (Some(key), Some(value)) = (key, value) {
                     self.d(class).members.push(Member {
@@ -1341,11 +1313,7 @@ impl<'a> Lower<'a> {
                 self.base_type(def, ty, false);
             }
         }
-        for member in node
-            .part("body")
-            .map(children)
-            .unwrap_or_default()
-        {
+        for member in node.part("body").map(children).unwrap_or_default() {
             self.member(def, member, &[]);
         }
         self.this = this;
@@ -1365,11 +1333,7 @@ impl<'a> Lower<'a> {
             name.start_byte(),
             node.end_byte(),
         );
-        for one in node
-            .part("body")
-            .map(children)
-            .unwrap_or_default()
-        {
+        for one in node.part("body").map(children).unwrap_or_default() {
             let key = one.part("name").unwrap_or(one);
             if let Some(value) = one.part("value") {
                 self.value(value);
@@ -1478,10 +1442,8 @@ impl<'a> Lower<'a> {
                 id
             }
             "member_expression" => {
-                let (Some(object), Some(property)) = (
-                    node.part("object"),
-                    node.part("property"),
-                ) else {
+                let (Some(object), Some(property)) = (node.part("object"), node.part("property"))
+                else {
                     return self.first(node, role);
                 };
                 let object = self.value(object);
@@ -1573,15 +1535,10 @@ impl<'a> Lower<'a> {
                 self.expr(Expr::Unknown, start, start)
             }
             "binary_expression" => {
-                let (Some(left), Some(right)) = (
-                    node.part("left"),
-                    node.part("right"),
-                ) else {
+                let (Some(left), Some(right)) = (node.part("left"), node.part("right")) else {
                     return self.expr(Expr::Prim(Prim::Bool), start, start);
                 };
-                let operator = node
-                    .part("operator")
-                    .map_or("", |o| self.text(o));
+                let operator = node.part("operator").map_or("", |o| self.text(o));
                 let left_id = self.value(left);
                 // `a instanceof A && a.m()`: the right side is only read when the left holds.
                 let outer = self.scope;
@@ -1614,9 +1571,7 @@ impl<'a> Lower<'a> {
                 }
             }
             "unary_expression" => {
-                let operator = node
-                    .part("operator")
-                    .map_or("", |o| self.text(o));
+                let operator = node.part("operator").map_or("", |o| self.text(o));
                 self.children_of(node);
                 let prim = match operator {
                     "!" | "delete" => Prim::Bool,
@@ -1876,10 +1831,7 @@ impl<'a> Lower<'a> {
         for one in children(node) {
             match one.kind() {
                 "pair" => {
-                    let (Some(key), Some(value)) = (
-                        one.part("key"),
-                        one.part("value"),
-                    ) else {
+                    let (Some(key), Some(value)) = (one.part("key"), one.part("value")) else {
                         continue;
                     };
                     let name = self.key(key);
@@ -1966,10 +1918,7 @@ impl<'a> Lower<'a> {
 
     fn assignment(&mut self, node: Node) -> ExprId {
         let start = node.start_byte();
-        let (Some(left), Some(right)) = (
-            node.part("left"),
-            node.part("right"),
-        ) else {
+        let (Some(left), Some(right)) = (node.part("left"), node.part("right")) else {
             return self.expr(Expr::Unknown, start, start);
         };
         if left.kind() == "member_expression" {
@@ -2110,11 +2059,7 @@ impl<'a> Lower<'a> {
                 Some(inner) => self.guard(inner, yes, from, depth + 1),
                 None => Vec::new(),
             },
-            "unary_expression"
-                if node
-                    .part("operator")
-                    .is_some_and(|o| self.text(o) == "!") =>
-            {
+            "unary_expression" if node.part("operator").is_some_and(|o| self.text(o) == "!") => {
                 match node.part("argument") {
                     Some(inner) => self.guard(inner, !yes, from, depth + 1),
                     None => Vec::new(),
@@ -2143,15 +2088,10 @@ impl<'a> Lower<'a> {
                     .collect()
             }
             "binary_expression" => {
-                let (Some(left), Some(right)) = (
-                    node.part("left"),
-                    node.part("right"),
-                ) else {
+                let (Some(left), Some(right)) = (node.part("left"), node.part("right")) else {
                     return Vec::new();
                 };
-                let operator = node
-                    .part("operator")
-                    .map_or("", |o| self.text(o));
+                let operator = node.part("operator").map_or("", |o| self.text(o));
                 match operator {
                     "&&" if yes => [
                         self.guard(left, yes, from, depth + 1),
@@ -2257,13 +2197,9 @@ impl<'a> Lower<'a> {
                 node.part("name")
                     .or_else(|| node.part("property"))
                     .unwrap_or(node),
-                node.part("module")
-                    .or_else(|| node.part("object")),
+                node.part("module").or_else(|| node.part("object")),
             ),
-            "member_expression" => (
-                node.part("property").unwrap_or(node),
-                node.part("object"),
-            ),
+            "member_expression" => (node.part("property").unwrap_or(node), node.part("object")),
             _ => (node, None),
         };
         let qualifier = module.map(|m| self.type_ref(m, Vec::new()));
@@ -2476,10 +2412,7 @@ impl<'a> Lower<'a> {
             }
             "this_type" | "this" => self.ty(TypeNode::This, at),
             "type_predicate" | "type_predicate_annotation" | "asserts" | "asserts_annotation" => {
-                if let (Some(name), Some(ty)) = (
-                    node.part("name"),
-                    node.part("type"),
-                ) {
+                if let (Some(name), Some(ty)) = (node.part("name"), node.part("type")) {
                     let sym = self.sym(name);
                     let ty = self.type_expr(ty);
                     return self.ty(TypeNode::Is(sym, ty), at);
@@ -2510,16 +2443,12 @@ impl<'a> Lower<'a> {
     fn mapped(&mut self, holder: Node, clause: Node, at: usize) -> TypeId {
         let outer = self.scope;
         self.push_scope(ScopeKind::Block, self.def, at);
-        let name = clause
-            .part("name")
-            .map_or(0, |n| self.sym(n));
+        let name = clause.part("name").map_or(0, |n| self.sym(n));
         let source = match clause.part("type") {
             Some(t) => self.type_expr(t),
             None => self.ty(TypeNode::Unknown, at),
         };
-        let renamed = clause
-            .part("alias")
-            .map(|t| self.type_expr(t));
+        let renamed = clause.part("alias").map(|t| self.type_expr(t));
         let value = match holder.part("type") {
             Some(t) => self.type_expr(t),
             None => self.ty(TypeNode::Any, at),

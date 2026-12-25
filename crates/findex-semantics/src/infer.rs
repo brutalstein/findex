@@ -317,10 +317,17 @@ impl Program {
 
     /// A program for a changed project. Files whose version is the same are not read again; every answer is.
     pub fn renew(mut self, source: Rc<dyn Source>) -> Self {
-        let own = self.library.values().copied().max().unwrap_or(self.builtins) as usize + 1;
+        let own = self
+            .library
+            .values()
+            .copied()
+            .max()
+            .unwrap_or(self.builtins) as usize
+            + 1;
         for (path, id) in std::mem::take(&mut self.by_path) {
+            // What could not be read before may be readable now.
             let file = id.map(|id| self.files[id as usize].clone());
-            if let Some(version) = self.source.version(&path) {
+            if let (Some(version), Some(_)) = (self.source.version(&path), &file) {
                 self.kept.insert(path, (version, file));
             }
         }
@@ -501,12 +508,45 @@ impl Program {
         }
     }
 
+    /// Does `from file import *` bring the name along? A list in `__all__` decides, otherwise a leading underscore.
+    fn hands_out(&self, file: FileId, name: Sym) -> bool {
+        let f = &self.files[file as usize];
+        if f.lang != Lang::Py || f.library {
+            return true;
+        }
+        let listed = f.scopes[0].names.get(&self.names.id("__all__"));
+        let Some(listed) = listed else {
+            return !self.text(name).starts_with('_');
+        };
+        // `__all__ += more` and the like: the list is not all there is.
+        let [Binding {
+            kind: Bind::Var(Var {
+                value: Some(all), ..
+            }),
+            ..
+        }] = &listed[..]
+        else {
+            return true;
+        };
+        let Expr::List(items, _) = &f.exprs[*all as usize].kind else {
+            return true;
+        };
+        let is = |e: &ExprId| match f.exprs[*e as usize].kind {
+            Expr::Str(text) => Some(text == name),
+            _ => None,
+        };
+        let found: Vec<Option<bool>> = items.iter().map(is).collect();
+        found.contains(&Some(true))
+            || found.contains(&None)
+            || f.source.matches("__all__").count() > 1
+    }
+
     fn from_stars(&mut self, file: FileId, name: Sym, space: Space, seen: &mut Seen) -> Vec<Hit> {
         let f = self.file(file);
         let mut outside = false;
         for star in f.stars.iter().rev() {
             match self.module(file, *star) {
-                Slot::Module(target) => {
+                Slot::Module(target) if self.hands_out(target, name) => {
                     let found = self.exported(target, name, space, seen);
                     if !found.is_empty() {
                         return found;

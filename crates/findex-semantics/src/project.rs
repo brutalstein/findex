@@ -12,6 +12,10 @@ pub trait Source {
     fn version(&self, _path: &str) -> Option<String> {
         None
     }
+    /// Where a compiler's index says the name written at a place is defined, for exactly this version of both files.
+    fn compiled(&self, _path: &str, _line: u32, _column: u32) -> Option<Vec<(String, u32)>> {
+        None
+    }
     /// Files that can hold a word, in a fixed order. A source without an index names all.
     fn containing(&self, _word: &str) -> Vec<String> {
         self.paths()

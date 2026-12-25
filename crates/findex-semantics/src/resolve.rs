@@ -51,11 +51,18 @@ pub struct Link {
     pub from: Option<Place>,
     pub to: Vec<Place>,
     pub status: Status,
+    /// `to` comes from a compiler's index that was imported for this source.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub compiled: bool,
+    /// File of the variable the name leads to, when it leads to one.
+    #[serde(skip)]
+    pub variable: Option<FileId>,
 }
 
 struct Answer {
     targets: Vec<At>,
     status: Status,
+    variable: Option<FileId>,
 }
 
 #[derive(Default)]
@@ -64,6 +71,7 @@ struct Found {
     covered: HashSet<At>,
     outside: bool,
     value: bool,
+    variable: Option<FileId>,
 }
 
 impl Program {
@@ -109,6 +117,7 @@ impl Program {
         Answer {
             targets: found.targets,
             status,
+            variable: found.variable,
         }
     }
 
@@ -133,6 +142,7 @@ impl Program {
                 }
                 Slot::Type(Ty::Unknown) => continue,
                 Slot::Var(file, var, at) => {
+                    found.variable = found.variable.or(Some(*file));
                     let whole = var.path.is_empty() && var.from == From::Value;
                     // A variable that is assigned more than once stands for itself.
                     if !var.constant && hits.len() > 1 && !self.is_py(*file) {
@@ -273,6 +283,7 @@ impl Program {
             return Answer {
                 targets: Vec::new(),
                 status,
+                variable: None,
             };
         }
         let called = matches!(site.role, Role::Call | Role::New | Role::Decorator);
@@ -315,7 +326,31 @@ impl Program {
             from: from.map(|d| self.place(d)),
             to: answer.targets.iter().map(|t| self.place(*t)).collect(),
             status: answer.status,
+            compiled: false,
+            variable: answer.variable,
         }
+    }
+
+    /// A compiler's answer, where one was imported, takes the place of an inferred one.
+    fn confirm(&mut self, (mut link, mut to): (Link, Vec<At>)) -> (Link, Vec<At>) {
+        if link.kind == LinkKind::Override {
+            return (link, to);
+        }
+        let source = self.source.clone();
+        let Some(places) = source.compiled(&link.path, link.line, link.column) else {
+            return (link, to);
+        };
+        let found: Vec<At> = places
+            .iter()
+            .filter_map(|(path, line)| self.named_on(path, *line, &link.name))
+            .collect();
+        if !found.is_empty() {
+            link.to = found.iter().map(|t| self.place(*t)).collect();
+            link.status = Status::Inferred;
+            link.compiled = true;
+            to = found;
+        }
+        (link, to)
     }
 
     /// Every link of one file. `keep` decides from the written name which places are worth resolving.
@@ -393,7 +428,7 @@ impl Program {
         for id in 0..f.defs.len() as DefId {
             self.class_links((file, id), keep, &mut out);
         }
-        out
+        out.into_iter().map(|one| self.confirm(one)).collect()
     }
 
     /// Bases of a class, and the methods of theirs that its own replace.
@@ -451,6 +486,7 @@ impl Program {
             let answer = Answer {
                 targets,
                 status: Status::Inferred,
+                variable: None,
             };
             let at = f.defs[method as usize].name_at;
             let link = self.link(

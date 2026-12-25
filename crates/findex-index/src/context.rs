@@ -6,6 +6,7 @@
 //! lexical name matches followed by a call token, not type-resolved calls.
 
 use crate::ranker::regions::{self, FileSignals, Segment, Span, Subject};
+use crate::semantic::{self, Bindings, Bound};
 use crate::symbols::{containing, definitions_by_identifier, definitions_in_file, DefinitionRow};
 use crate::{
     cached_connect, excerpt_of, live_source, ranker, report, request, synchronize, Result,
@@ -52,6 +53,12 @@ pub struct Evidence {
     pub digest: Option<String>,
     /// Approximate relevance contribution (0..1, higher = more relevant).
     pub relevance_score: f64,
+    /// `inferred`: bound to a definition by imports, scopes and types in the source. Absent: a name match.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tier: Option<&'static str>,
+    /// `path:line` of the definition it is bound to, where more than one could be meant.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -159,6 +166,20 @@ pub fn context_in_db(
             };
             let found = definitions(&root, &conn, &identifier, scope.as_ref(), &mut report)?;
             let (mut sites, mut scan) = (Vec::new(), None);
+            let mut bound = None;
+            if report.intent != "definition" && !found.is_empty() {
+                let places: Vec<_> = found
+                    .iter()
+                    .map(|d| (d.path.clone(), d.line, d.end_line))
+                    .collect();
+                let all = scope.is_none();
+                // A resolver that cannot answer leaves the name matches as they are.
+                bound = semantic::bindings(&root, database, &identifier, &places, all)
+                    .unwrap_or_default();
+                if bound.is_some() {
+                    report.scope = BOUND_SCOPE;
+                }
+            }
             if report.intent != "definition" || found.is_empty() {
                 (sites, scan) = sites_of(
                     &root,
@@ -166,6 +187,7 @@ pub fn context_in_db(
                     &identifier,
                     &found,
                     scope.as_ref(),
+                    bound.as_ref(),
                     &mut report,
                 )?;
             }
@@ -212,14 +234,19 @@ pub fn context_in_db(
                 if defined > 1 {
                     if scope.as_ref().is_none_or(|s| s.owned.len() > 1) {
                         for site in &mut sites {
-                            if site.kind == "call" {
+                            if site.kind == "call" && site.tier.is_none() {
                                 site.kind = "possible call";
                             }
                         }
                     }
-                    report.missing.push(format!(
-                        "`{identifier}` has {defined} definitions; call sites are name matches, not type-resolved, and may belong to any of them"
-                    ));
+                    let unbound = |s: &Evidence| s.kind.ends_with("call") && s.tier.is_none();
+                    report.missing.push(if bound.is_some() && !sites.iter().any(unbound) {
+                        format!("`{identifier}` has {defined} definitions; `->` names the one a call is bound to")
+                    } else if bound.is_some() {
+                        format!("`{identifier}` has {defined} definitions; `->` names the one a call is bound to, a `possible call` without it is a name match and may belong to any of them")
+                    } else {
+                        format!("`{identifier}` has {defined} definitions; call sites are name matches, not type-resolved, and may belong to any of them")
+                    });
                 }
                 if sites.iter().all(|s| s.kind == "definition") {
                     report.missing.push(format!(
@@ -242,7 +269,7 @@ pub fn context_in_db(
                     n => format!(" ({n} comment lines omitted)"),
                 };
                 let except = if excluded {
-                    "; excluded method-syntax lines are noted under missing"
+                    "; excluded lines are noted under missing"
                 } else {
                     ""
                 };
@@ -841,6 +868,8 @@ fn owner_scope(
     }))
 }
 
+const BOUND_SCOPE: &str = "admitted indexed files; BLAKE3 verified when read; TypeScript, JavaScript and Python uses are bound by static analysis of imports, scopes and types (`possible`: not decided); other languages are name matches";
+
 /// How a Rust code line relates to `scope.owner`'s `identifier`, best
 /// occurrence first.
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
@@ -1161,6 +1190,8 @@ fn definitions(
             text: body,
             digest: Some(row.hash.clone()),
             relevance_score: 1.0,
+            tier: None,
+            target: None,
         });
     }
     Ok(found)
@@ -1262,6 +1293,8 @@ fn files_named(
                     text: redacted(start - 1..end.min(lines.len())),
                     digest: Some(hash),
                     relevance_score: 0.5,
+                    tier: None,
+                    target: None,
                 });
                 continue;
             }
@@ -1277,6 +1310,8 @@ fn files_named(
                     text: redacted(start - 1..start),
                     digest: Some(row.hash.clone()),
                     relevance_score: 1.0,
+                    tier: None,
+                    target: None,
                 });
             }
         }
@@ -1297,6 +1332,7 @@ fn sites_of(
     identifier: &str,
     definitions: &[Evidence],
     scope: Option<&Scope>,
+    bound: Option<&Bindings>,
     report: &mut ContextReport,
 ) -> Result<(Vec<Evidence>, SiteScan)> {
     let defined: BTreeSet<(&str, usize)> = definitions
@@ -1330,6 +1366,7 @@ fn sites_of(
     }
     let mut found = Vec::new();
     let (mut excluded, mut foreign_lines, mut unavailable_receivers) = (0, 0, 0);
+    let mut elsewhere = 0;
     // Only a project definition can be missed through an external crate.
     let external = if definitions.is_empty() {
         BTreeSet::new()
@@ -1347,6 +1384,7 @@ fn sites_of(
         // Owner rules follow Rust call syntax; other languages keep every line.
         let unresolved_owner = scope.is_some() && !path.ends_with(".rs");
         let scope = scope.filter(|_| path.ends_with(".rs"));
+        let bound = bound.filter(|_| findex_semantics::supported(&path));
         let owner_visible =
             scope.is_some_and(|s| s.files.contains(&path) || contains_word(&text, &s.owner));
         let other_only = !owner_visible
@@ -1382,6 +1420,10 @@ fn sites_of(
                 // Another owner's definition: counted with the excluded definitions.
                 continue;
             }
+            if kind == "definition" && unresolved_owner && bound.is_some() {
+                // Another owner's definition: counted with the excluded definitions.
+                continue;
+            }
             // A line inside a listed definition is covered by it, not excluded.
             let covered = inside_definition(&path, number);
             if rust && foreign(&code, identifier, &external, imported) {
@@ -1389,6 +1431,11 @@ fn sites_of(
                 continue;
             }
             let spans = containing(conn, &path, &hash, number)?;
+            let verdict = bound.and_then(|b| b.at(&path, number));
+            if matches!(verdict, Some(Bound::Elsewhere)) {
+                elsewhere += usize::from(!covered);
+                continue;
+            }
             let mut reached = scope.map_or(
                 if unresolved_owner {
                     Reach::Possible
@@ -1435,6 +1482,23 @@ fn sites_of(
                 (true, Reach::Possible, "call") => "possible call",
                 (true, _, kind) => kind,
             };
+            let several = definitions.len() > 1;
+            let (kind, tier, target) = match (verdict, bound) {
+                (Some(Bound::To(kind, target)), _) => {
+                    (*kind, Some("inferred"), several.then(|| target.clone()))
+                }
+                (Some(Bound::Maybe(target)), _) => {
+                    ("possible call", Some("possible"), Some(target.clone()))
+                }
+                (Some(_), _) if kind.ends_with("call") => ("possible call", None, None),
+                (Some(_), _) => ("possible reference", None, None),
+                // The whole file was read and the name is not used there: a key, a parameter, text.
+                (None, Some(bound)) if kind != "definition" && bound.is_sound(&path) => {
+                    ("mention", None, None)
+                }
+                (None, Some(_)) if kind == "call" => ("possible call", None, None),
+                _ => (kind, None, None),
+            };
             let enclosing = spans
                 .iter()
                 .find(|(name, _)| name != identifier)
@@ -1457,8 +1521,19 @@ fn sites_of(
                     "match" => 0.7,
                     _ => 0.5,
                 },
+                tier,
+                target,
             });
         }
+    }
+    if let Some(bound) = bound {
+        if bound.capped {
+            report.truncated = true;
+            report.missing.push(format!(
+                "more uses of `{identifier}` than one question may resolve; not every alias was followed"
+            ));
+        }
+        renamed_sites(root, conn, bound, definitions, report, &mut found)?;
     }
     if unavailable_receivers > 0 {
         report.missing.push(format!("local receiver annotations unavailable in {unavailable_receivers} Rust files (syntax/analysis limit); uncertain calls remain possible"));
@@ -1474,11 +1549,83 @@ fn sites_of(
             "excluded {foreign_lines} Rust lines that reach `{identifier}` only through an external crate (a Cargo dependency or `std`/`core`/`alloc` path or import); they cannot call this project's `{identifier}`"
         ));
     }
-    let excluded = excluded + foreign_lines;
+    if elsewhere > 0 {
+        report.missing.push(format!(
+            "excluded {elsewhere} lines where `{identifier}` is bound to another definition or a package"
+        ));
+    }
+    let excluded = excluded + foreign_lines + elsewhere;
     Ok((
         found,
         (!capped).then_some((scanned, comments, excluded > 0)),
     ))
+}
+
+/// Uses under another name, which a scan for the name cannot see.
+fn renamed_sites(
+    root: &Path,
+    conn: &Connection,
+    bound: &Bindings,
+    definitions: &[Evidence],
+    report: &mut ContextReport,
+    found: &mut Vec<Evidence>,
+) -> Result<()> {
+    let known: BTreeSet<(String, usize)> = found.iter().map(|e| (e.path.clone(), e.line)).collect();
+    let mut last: Option<(String, String, String)> = None;
+    let mut added = false;
+    for (path, line) in &bound.renamed {
+        let defined = |d: &Evidence| d.path == *path && d.line == *line;
+        if known.contains(&(path.clone(), *line)) || definitions.iter().any(defined) {
+            continue;
+        }
+        let (kind, tier, target) = match bound.at(path, *line) {
+            Some(Bound::To(kind, target)) => (*kind, "inferred", target),
+            Some(Bound::Maybe(target)) => ("possible call", "possible", target),
+            _ => continue,
+        };
+        if last.as_ref().is_none_or(|(p, ..)| p != path) {
+            let mut stmt = conn.prepare_cached("SELECT hash FROM files WHERE path = ?1")?;
+            let hash: String = stmt.query_row(params![path], |row| row.get(0))?;
+            let Some(text) = live_source(root, path, &hash) else {
+                report.stale_results_discarded += 1;
+                continue;
+            };
+            last = Some((path.clone(), hash, text));
+        }
+        let Some((_, hash, text)) = &last else {
+            continue;
+        };
+        let spans = containing(conn, path, hash, *line)?;
+        let several = definitions.len() > 1 || kind == "possible call";
+        added = true;
+        found.push(Evidence {
+            kind,
+            path: path.clone(),
+            line: *line,
+            end_line: *line,
+            enclosing: spans.first().map(|(name, _)| name.clone()),
+            in_test: is_test_path(path) || spans.iter().any(|(n, _)| n.starts_with("test")),
+            text: excerpt_of(text.lines().nth(line - 1).unwrap_or_default()),
+            digest: None,
+            relevance_score: 0.8,
+            tier: Some(tier),
+            target: several.then(|| target.clone()),
+        });
+    }
+    if added {
+        report.coverage.push(format!(
+            "also used as: {}",
+            bound
+                .names
+                .iter()
+                .take(8)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+        found.sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
+    }
+    Ok(())
 }
 
 /// True when `identifier` occurs in `line` as a whole word.
@@ -2032,6 +2179,8 @@ fn region(
         text: shown.join("\n"),
         digest: Some(hit.hash.clone()),
         relevance_score: 0.7,
+        tier: None,
+        target: None,
     })
 }
 
@@ -2291,7 +2440,8 @@ fn pack(mut candidates: Vec<Evidence>, report: &mut ContextReport) {
                 ("reference", _) => 3,
                 ("possible call", _) => 4,
                 ("import", _) => 5,
-                _ => 6,
+                ("possible reference", _) => 6,
+                _ => 7,
             };
             (tests_last && e.in_test, rank)
         });
@@ -2392,8 +2542,10 @@ fn render_evidence(evidence: &Evidence) -> String {
     } else {
         format!(" {}", escape_evidence_line(&evidence.text))
     };
+    let target = evidence.target.as_deref();
+    let target = target.map(|t| format!(" -> {t}")).unwrap_or_default();
     format!(
-        "{}{test} {}:{span}{enclosing}{text}\n",
+        "{}{test} {}:{span}{enclosing}{target}{text}\n",
         evidence.kind, evidence.path
     )
 }
@@ -2425,6 +2577,7 @@ impl ContextReport {
             ("call", "calls"),
             ("possible call", "possible calls"),
             ("reference", "references"),
+            ("possible reference", "possible references"),
             ("import", "imports"),
             ("match", "matches"),
             ("named", "named by the report"),
@@ -2473,6 +2626,8 @@ impl ContextReport {
                     "text": e.text,
                     "digest": e.digest,
                     "relevance_score": e.relevance_score,
+                    "tier": e.tier,
+                    "target": e.target,
                 })
             })
             .collect();

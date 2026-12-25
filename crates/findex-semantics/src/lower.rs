@@ -280,3 +280,26 @@ pub fn has_token(node: Node, token: &str) -> bool {
     let found = node.children(&mut cursor).any(|c| c.kind() == token);
     found
 }
+
+/// Lowering recurses with the syntax tree, so a file nested deeper than this is not read.
+const MAX_NESTING: usize = 2_000;
+
+pub(crate) fn is_shallow(tree: &tree_sitter::Tree) -> bool {
+    let mut cursor = tree.walk();
+    let mut depth = 0;
+    loop {
+        if cursor.goto_first_child() {
+            depth += 1;
+            if depth > MAX_NESTING {
+                return false;
+            }
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return true;
+            }
+            depth -= 1;
+        }
+    }
+}

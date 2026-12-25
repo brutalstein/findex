@@ -125,6 +125,24 @@ impl SearchBackend {
         }
     }
 
+    /// Brings the index up to date, for a reader that opens it itself.
+    pub fn reconcile(&mut self) -> Result<()> {
+        if let Self::Watched(index) = self {
+            match index.refresh_before_search() {
+                Ok(_) => return Ok(()),
+                Err(err) => {
+                    let project = index.project.clone();
+                    eprintln!("findex: native watcher failed ({err}); switching to full scans");
+                    *self = Self::Scanning(project);
+                }
+            }
+        }
+        if let Self::Scanning(project) = self {
+            findex_index::synchronize(project)?;
+        }
+        Ok(())
+    }
+
     pub fn search(&mut self, query: &str, limit: usize) -> Result<SearchReport> {
         match self {
             Self::Watched(index) => match index.search(query, limit) {

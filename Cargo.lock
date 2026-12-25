@@ -194,6 +194,7 @@ version = "0.2.0"
 dependencies = [
  "blake3",
  "findex-core",
+ "findex-semantics",
  "findex-syntax",
  "ignore",
  "proptest",
@@ -222,6 +223,7 @@ dependencies = [
  "blake3",
  "findex-core",
  "findex-index",
+ "findex-semantics",
  "protobuf",
  "rusqlite",
  "scip",

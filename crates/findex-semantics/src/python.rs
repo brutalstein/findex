@@ -1,7 +1,8 @@
 //! Python and its stub files to `ir`.
 
 use crate::ir::*;
-use crate::lower::{Parts, children, has_token, Lower, MAX_DEPTH};
+use crate::lower::is_shallow;
+use crate::lower::{children, has_token, Lower, Parts, MAX_DEPTH};
 use tree_sitter::Node;
 
 pub fn lower(names: &Names, path: &str, source: &str, library: bool) -> Option<File> {
@@ -9,7 +10,7 @@ pub fn lower(names: &Names, path: &str, source: &str, library: bool) -> Option<F
     parser
         .set_language(&tree_sitter_python::LANGUAGE.into())
         .ok()?;
-    let tree = parser.parse(source, None)?;
+    let tree = parser.parse(source, None).filter(is_shallow)?;
     let mut lower = Lower::new(names, path, source, Lang::Py, library);
     lower.file.has_errors = tree.root_node().has_error();
     lower.py_block(tree.root_node());
@@ -39,11 +40,7 @@ impl<'a> Lower<'a> {
                 "if_statement" => {
                     let alone = item.part("alternative").is_none();
                     let gone = item.part("consequence").is_some_and(leaves);
-                    (
-                        item.part("condition")
-                            .filter(|_| alone && gone),
-                        false,
-                    )
+                    (item.part("condition").filter(|_| alone && gone), false)
                 }
                 _ => (None, false),
             };
@@ -173,10 +170,7 @@ impl<'a> Lower<'a> {
             "import_statement" => {
                 for one in children(node) {
                     let (name, alias) = match one.kind() {
-                        "aliased_import" => (
-                            one.part("name"),
-                            one.part("alias"),
-                        ),
+                        "aliased_import" => (one.part("name"), one.part("alias")),
                         _ => (Some(one), None),
                     };
                     let Some(name) = name else { continue };
@@ -215,10 +209,7 @@ impl<'a> Lower<'a> {
                         continue;
                     }
                     let (name, alias) = match one.kind() {
-                        "aliased_import" => (
-                            one.part("name"),
-                            one.part("alias"),
-                        ),
+                        "aliased_import" => (one.part("name"), one.part("alias")),
                         "wildcard_import" => {
                             if self.function_scope() == 0 {
                                 self.file.stars.push(from);
@@ -296,10 +287,7 @@ impl<'a> Lower<'a> {
                     if let Some(own) = own {
                         self.py(own);
                     }
-                    if let Some(body) = other
-                        .part("consequence")
-                        .or_else(|| other.part("body"))
-                    {
+                    if let Some(body) = other.part("consequence").or_else(|| other.part("body")) {
                         self.py_branch(body, own.map(|t| (t, true)));
                     }
                     self.scope = outer;
@@ -316,10 +304,7 @@ impl<'a> Lower<'a> {
                 if let Some(body) = node.part("body") {
                     self.py_branch(body, test.map(|t| (t, true)));
                 }
-                if let Some(other) = node
-                    .part("alternative")
-                    .and_then(|a| a.part("body"))
-                {
+                if let Some(other) = node.part("alternative").and_then(|a| a.part("body")) {
                     self.py_branch(other, None);
                 }
             }
@@ -346,10 +331,7 @@ impl<'a> Lower<'a> {
                 if let Some(body) = node.part("body") {
                     self.py_branch(body, None);
                 }
-                if let Some(other) = node
-                    .part("alternative")
-                    .and_then(|a| a.part("body"))
-                {
+                if let Some(other) = node.part("alternative").and_then(|a| a.part("body")) {
                     self.py_branch(other, None);
                 }
             }
@@ -369,10 +351,7 @@ impl<'a> Lower<'a> {
                         };
                         if value.kind() == "as_pattern" {
                             let inner = value.inner(0).map(|v| self.py(v));
-                            if let Some(target) = value
-                                .part("alias")
-                                .and_then(|t| t.inner(0))
-                            {
+                            if let Some(target) = value.part("alias").and_then(|t| t.inner(0)) {
                                 let var = Var {
                                     ty: None,
                                     value: inner,
@@ -403,9 +382,8 @@ impl<'a> Lower<'a> {
                                     "block" => self.py_block(one),
                                     "as_pattern" => {
                                         let inner = one.inner(0).map(|v| self.py(v));
-                                        if let Some(target) = one
-                                            .part("alias")
-                                            .and_then(|t| t.inner(0))
+                                        if let Some(target) =
+                                            one.part("alias").and_then(|t| t.inner(0))
                                         {
                                             let var = Var {
                                                 ty: None,
@@ -438,11 +416,7 @@ impl<'a> Lower<'a> {
                     .children_by_field_name("subject", &mut cursor)
                     .collect();
                 let on: Vec<ExprId> = subjects.into_iter().map(|s| self.py(s)).collect();
-                for case in node
-                    .part("body")
-                    .map(children)
-                    .unwrap_or_default()
-                {
+                for case in node.part("body").map(children).unwrap_or_default() {
                     if case.kind() != "case_clause" {
                         continue;
                     }
@@ -784,11 +758,7 @@ impl<'a> Lower<'a> {
 
     fn py_class(&mut self, node: Node, sym: Sym, name: Node) -> DefId {
         let def = self.new_def(DefKind::Class, Some(sym), name.start_byte(), node);
-        for base in node
-            .part("superclasses")
-            .map(children)
-            .unwrap_or_default()
-        {
+        for base in node.part("superclasses").map(children).unwrap_or_default() {
             if base.kind() == "keyword_argument" {
                 if let Some(value) = base.part("value") {
                     self.py(value);
@@ -808,9 +778,7 @@ impl<'a> Lower<'a> {
                 (base, None)
             };
             let value = self.py(value_node);
-            let end = value_node
-                .part("attribute")
-                .unwrap_or(value_node);
+            let end = value_node.part("attribute").unwrap_or(value_node);
             let name = self.sym(end);
             self.d(def).bases.push(Base {
                 value: Some(value),
@@ -864,9 +832,7 @@ impl<'a> Lower<'a> {
             self.py_params(def, list);
         }
         // Annotations are read in the scope around the function, defaults too; names bound inside do not shadow them.
-        let ret = node
-            .part("return_type")
-            .map(|t| self.annotation(t));
+        let ret = node.part("return_type").map(|t| self.annotation(t));
         self.d(def).ret = ret;
         if let Some(body) = node.part("body") {
             self.py_block(body);
@@ -960,10 +926,8 @@ impl<'a> Lower<'a> {
                 id
             }
             "attribute" => {
-                let (Some(object), Some(name)) = (
-                    node.part("object"),
-                    node.part("attribute"),
-                ) else {
+                let (Some(object), Some(name)) = (node.part("object"), node.part("attribute"))
+                else {
                     return self.expr(Expr::Unknown, start, start);
                 };
                 let object = self.py(object);
@@ -1059,10 +1023,7 @@ impl<'a> Lower<'a> {
                 id
             }
             "boolean_operator" => {
-                let (Some(left), Some(right)) = (
-                    node.part("left"),
-                    node.part("right"),
-                ) else {
+                let (Some(left), Some(right)) = (node.part("left"), node.part("right")) else {
                     return self.expr(Expr::Unknown, start, start);
                 };
                 let and = has_token(node, "and");
@@ -1080,15 +1041,10 @@ impl<'a> Lower<'a> {
                 self.expr(Expr::Prim(Prim::Bool), start, start)
             }
             "binary_operator" => {
-                let (Some(left), Some(right)) = (
-                    node.part("left"),
-                    node.part("right"),
-                ) else {
+                let (Some(left), Some(right)) = (node.part("left"), node.part("right")) else {
                     return self.expr(Expr::Unknown, start, start);
                 };
-                let operator = node
-                    .part("operator")
-                    .map_or("", |o| self.text(o));
+                let operator = node.part("operator").map_or("", |o| self.text(o));
                 let (left, right) = (self.py(left), self.py(right));
                 let operator = self.names.id(operator);
                 self.expr(Expr::Binary(operator, left, right), start, start)
@@ -1133,10 +1089,7 @@ impl<'a> Lower<'a> {
             "dictionary" => {
                 let mut pairs = Vec::new();
                 for one in children(node) {
-                    if let (Some(key), Some(value)) = (
-                        one.part("key"),
-                        one.part("value"),
-                    ) {
+                    if let (Some(key), Some(value)) = (one.part("key"), one.part("value")) {
                         pairs.push((self.py(key), self.py(value)));
                     } else {
                         self.py_all(one);
@@ -1242,10 +1195,7 @@ impl<'a> Lower<'a> {
                 self.expr(Expr::Unknown, start, start)
             }
             "named_expression" => {
-                let (Some(name), Some(value)) = (
-                    node.part("name"),
-                    node.part("value"),
-                ) else {
+                let (Some(name), Some(value)) = (node.part("name"), node.part("value")) else {
                     return self.expr(Expr::Unknown, start, start);
                 };
                 let id = self.py(value);
@@ -1293,10 +1243,8 @@ impl<'a> Lower<'a> {
 
     fn py_call(&mut self, node: Node) -> ExprId {
         let start = node.start_byte();
-        let (Some(callee), Some(arguments)) = (
-            node.part("function"),
-            node.part("arguments"),
-        ) else {
+        let (Some(callee), Some(arguments)) = (node.part("function"), node.part("arguments"))
+        else {
             return self.expr(Expr::Unknown, start, start);
         };
         let name = self.text(callee);
@@ -1318,10 +1266,7 @@ impl<'a> Lower<'a> {
             for (index, one) in children(arguments).into_iter().enumerate() {
                 match one.kind() {
                     "keyword_argument" => {
-                        if let (Some(name), Some(value)) = (
-                            one.part("name"),
-                            one.part("value"),
-                        ) {
+                        if let (Some(name), Some(value)) = (one.part("name"), one.part("value")) {
                             let (name, value) = (self.sym(name), self.py(value));
                             args.push(Arg {
                                 name: Some(name),
@@ -1395,10 +1340,7 @@ impl<'a> Lower<'a> {
             },
             "boolean_operator" => {
                 let and = has_token(node, "and");
-                match (
-                    node.part("left"),
-                    node.part("right"),
-                ) {
+                match (node.part("left"), node.part("right")) {
                     (Some(left), Some(right)) if and == yes => [
                         self.py_guard(left, yes, from, depth + 1),
                         self.py_guard(right, yes, from, depth + 1),
@@ -1408,10 +1350,9 @@ impl<'a> Lower<'a> {
                 }
             }
             "call" => {
-                let (Some(callee), Some(arguments)) = (
-                    node.part("function"),
-                    node.part("arguments"),
-                ) else {
+                let (Some(callee), Some(arguments)) =
+                    (node.part("function"), node.part("arguments"))
+                else {
                     return Vec::new();
                 };
                 let args = children(arguments);
@@ -1450,10 +1391,7 @@ impl<'a> Lower<'a> {
         let at = node.start_byte();
         match node.kind() {
             "attribute" | "member_type" => {
-                let (object, name) = match (
-                    node.part("object"),
-                    node.part("attribute"),
-                ) {
+                let (object, name) = match (node.part("object"), node.part("attribute")) {
                     (Some(o), Some(n)) => (o, n),
                     _ => match children(node)[..] {
                         [o, n] => (o, n),
@@ -1638,10 +1576,7 @@ impl<'a> Lower<'a> {
         let Some(tree) = parser.parse(self.source, None) else {
             return self.ty(TypeNode::Unknown, at);
         };
-        let inner = tree
-            .root_node()
-            .inner(0)
-            .and_then(|s| s.inner(0));
+        let inner = tree.root_node().inner(0).and_then(|s| s.inner(0));
         match inner {
             Some(inner) if !tree.root_node().has_error() => self.annotation(inner),
             _ => self.ty(TypeNode::Unknown, at),

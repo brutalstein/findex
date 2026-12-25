@@ -24,12 +24,17 @@ pub enum Tier {
     Possible,
     /// Same name, but what it is bound to could not be found out.
     Unresolved,
+    /// Same name, bound to another definition or to a package.
+    Elsewhere,
 }
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Relation {
     pub link: Link,
     pub tier: Tier,
+    /// Which of the definitions asked about.
+    #[serde(skip)]
+    pub target: Option<usize>,
     /// The definition the call is bound to, where it is not the one asked about.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub through: Option<Place>,
@@ -126,7 +131,12 @@ impl Program {
     }
 
     /// Definitions of a name. `owner` is a class, function or module around it; `path` the file it stands in.
-    pub fn definitions_of(&mut self, name: &str, owner: Option<&str>, path: Option<&str>) -> Vec<At> {
+    pub fn definitions_of(
+        &mut self,
+        name: &str,
+        owner: Option<&str>,
+        path: Option<&str>,
+    ) -> Vec<At> {
         let files = match path {
             Some(path) => vec![path.to_owned()],
             None => self.source.containing(name),
@@ -228,7 +238,8 @@ impl Program {
                 }
                 for scope in &f.scopes {
                     for (name, bindings) in &scope.names {
-                        let whole = |b: &Binding| matches!(b.kind, Bind::Import(m, None, true) if leads(m));
+                        let whole =
+                            |b: &Binding| matches!(b.kind, Bind::Import(m, None, true) if leads(m));
                         if bindings.iter().any(whole) {
                             queue.push_back(*name);
                         }
@@ -306,6 +317,69 @@ impl Program {
         whole
     }
 
+    /// Named definitions of a file that other code can reach.
+    pub fn definitions_in(&mut self, path: &str) -> Vec<At> {
+        let Some(file) = self.load(path) else {
+            return Vec::new();
+        };
+        let f = self.file(file);
+        let local = |d: &Def| {
+            let parent = d.parent.map(|p| f.defs[p as usize].kind);
+            matches!(parent, Some(DefKind::Function | DefKind::Method))
+        };
+        let all = f.defs.iter().enumerate();
+        let named = all.filter(|(_, d)| d.name.is_some() && d.kind != DefKind::Signature);
+        let mut out: Vec<At> = named
+            .filter(|(_, d)| !local(d))
+            .map(|(id, _)| self.whole((file, id as DefId)))
+            .collect();
+        out.dedup();
+        out
+    }
+
+    /// Places in other files that use a variable which stands at the top of this one.
+    pub fn variable_uses(&mut self, path: &str) -> (Vec<Link>, bool) {
+        let Some(file) = self.load(path) else {
+            return (Vec::new(), false);
+        };
+        let f = self.file(file);
+        let top = f.scopes.first().into_iter().flat_map(|s| &s.names);
+        let held = top.filter(|(_, all)| all.iter().any(|b| matches!(b.kind, Bind::Var(_))));
+        let mut names: Vec<Sym> = held.map(|(name, _)| *name).collect();
+        names.sort_by_key(|n| self.text(*n));
+        let words: HashSet<String> = names.iter().map(|n| self.text(*n).to_string()).collect();
+        let mut paths: BTreeSet<String> = BTreeSet::new();
+        for word in &words {
+            paths.extend(self.source.containing(word));
+        }
+        let capped = paths.len() > MAX_FILES;
+        let mut out = Vec::new();
+        for other in paths.iter().filter(|p| *p != path).take(MAX_FILES) {
+            for (link, _) in self.resolved(other, &|name| words.contains(name)) {
+                if link.variable == Some(file) {
+                    out.push(link);
+                }
+            }
+        }
+        (out, capped)
+    }
+
+    /// One line of a file, as it was read.
+    pub fn line(&mut self, path: &str, line: u32) -> Option<String> {
+        let file = self.load(path)?;
+        let f = &self.files[file as usize];
+        f.source
+            .lines()
+            .nth(line as usize - 1)
+            .map(ToOwned::to_owned)
+    }
+
+    /// Did a file parse in full?
+    pub fn is_sound(&mut self, path: &str) -> bool {
+        self.load(path)
+            .is_some_and(|file| !self.files[file as usize].has_errors)
+    }
+
     /// Methods that a method replaces, all the way up.
     pub fn replaced(&mut self, target: At) -> Vec<At> {
         let mut out: Vec<At> = Vec::new();
@@ -354,21 +428,49 @@ impl Program {
             .map(|d| self.whole((file, d)))
     }
 
+    /// A definition whose name stands on that very line: with the same name, or the only one.
+    pub(crate) fn named_on(&mut self, path: &str, line: u32, name: &str) -> Option<At> {
+        let file = self.load(path)?;
+        let f = self.file(file);
+        let here = |d: &&(usize, &Def)| d.1.name.is_some() && f.line(d.1.name_at) == line;
+        let all: Vec<(usize, &Def)> = f.defs.iter().enumerate().collect();
+        let all: Vec<&(usize, &Def)> = all.iter().filter(here).collect();
+        let same = |d: &&&(usize, &Def)| d.1.name.is_some_and(|n| *self.text(n) == *name);
+        let only = (all.len() == 1).then(|| all.first()).flatten();
+        let found = all.iter().find(same).or(only)?;
+        Some((file, found.0 as DefId))
+    }
+
     /// Everything that calls, names, imports, extends or replaces a definition.
     pub fn incoming(&mut self, target: At) -> Incoming {
-        let target = self.whole(target);
-        let (names, files, mut capped) = self.aliases(target);
-        let mut targets = vec![target];
-        targets.extend(self.twin(target));
-        let above = self.replaced(target);
-        let own = self.def(target).name;
-        let words: HashSet<String> = names.iter().map(|n| self.text(*n).to_string()).collect();
+        let mut out = self.uses(&[target]);
+        out.relations.retain(|r| r.tier < Tier::Elsewhere);
+        out
+    }
+
+    /// Every place that writes the name of one of these definitions, and which of them it is bound to, if any.
+    pub fn uses(&mut self, wanted: &[At]) -> Incoming {
+        let mut names: Vec<Sym> = Vec::new();
+        let mut files: BTreeSet<String> = BTreeSet::new();
+        let mut capped = false;
+        let mut targets: Vec<(At, usize)> = Vec::new();
+        let mut above: Vec<(At, usize)> = Vec::new();
+        let mut own: Vec<Sym> = Vec::new();
+        for (index, target) in wanted.iter().enumerate() {
+            let target = self.whole(*target);
+            own.extend(self.def(target).name);
+            let (more, places, cut) = self.aliases(target);
+            capped |= cut;
+            names.extend(more);
+            files.extend(places);
+            targets.push((target, index));
+            targets.extend(self.twin(target).map(|t| (t, index)));
+            above.extend(self.replaced(target).into_iter().map(|t| (t, index)));
+        }
+        let words: BTreeSet<String> = names.iter().map(|n| self.text(*n).to_string()).collect();
+        let own: BTreeSet<String> = own.iter().map(|n| self.text(*n).to_string()).collect();
         let mut out = Incoming {
-            names: names
-                .iter()
-                .filter(|n| Some(**n) != own)
-                .map(|n| self.text(*n).to_string())
-                .collect(),
+            names: words.difference(&own).cloned().collect(),
             ..Incoming::default()
         };
         let mut places = 0;
@@ -384,26 +486,29 @@ impl Program {
             }
             for (link, to) in self.resolved(&path, &|name| words.contains(name)) {
                 places += 1;
-                let hit = |all: &[At]| to.iter().any(|t| all.contains(&self.whole(*t)));
-                let mut through = None;
-                let tier = if hit(&targets) {
-                    Tier::Inferred
-                } else if link.kind == LinkKind::Call && hit(&above) {
-                    let bound = to.iter().find(|t| above.contains(&self.whole(**t)));
-                    through = bound.map(|t| self.place(*t));
-                    Tier::Possible
-                } else if matches!(link.status, Status::Unresolved | Status::Value)
-                    && matches!(link.kind, LinkKind::Call | LinkKind::Reference)
-                    && own.is_some_and(|n| *self.text(n) == *link.name)
-                {
-                    Tier::Unresolved
-                } else {
-                    continue;
+                let hit = |all: &[(At, usize)]| {
+                    to.iter().find_map(|t| {
+                        let t = self.whole(*t);
+                        all.iter().find(|(a, _)| *a == t).copied()
+                    })
                 };
+                let bound = hit(&targets);
+                let replaced = hit(&above).filter(|_| link.kind == LinkKind::Call);
+                let unknown = matches!(link.status, Status::Unresolved | Status::Value);
+                let tier = match (bound, replaced) {
+                    (Some(_), _) if link.compiled => Tier::Compiler,
+                    (Some(_), _) => Tier::Inferred,
+                    (None, Some(_)) => Tier::Possible,
+                    _ if !own.contains(&link.name) => continue,
+                    _ if unknown => Tier::Unresolved,
+                    _ => Tier::Elsewhere,
+                };
+                let through = replaced.filter(|_| bound.is_none());
                 out.relations.push(Relation {
                     link,
                     tier,
-                    through,
+                    target: bound.or(replaced).map(|(_, index)| index),
+                    through: through.map(|(t, _)| self.place(t)),
                 });
             }
         }
@@ -433,14 +538,26 @@ impl Program {
             .collect()
     }
 
-    /// Chains of calls that end in `target`, nearest first. With `source`, only until that definition is reached.
-    pub fn reach(&mut self, target: At, source: Option<At>, depth: usize, limit: usize) -> Reach {
-        let target = self.whole(target);
+    /// Chains that end in one of `targets`, nearest first: of calls, or with `all` of every use that can carry a change.
+    /// With `source`, only until that definition is reached. At most `limit` definitions are followed.
+    pub fn reach(
+        &mut self,
+        targets: &[At],
+        source: Option<At>,
+        all: bool,
+        depth: usize,
+        limit: usize,
+    ) -> Reach {
         let source = source.map(|s| self.whole(s));
         let mut out = Reach::default();
-        let mut seen: HashSet<At> = HashSet::from([target]);
-        let mut queue: VecDeque<(At, usize, Option<usize>, Tier)> =
-            VecDeque::from([(target, 0, None, Tier::Compiler)]);
+        let mut seen: HashSet<At> = HashSet::new();
+        let mut queue: VecDeque<(At, usize, Option<usize>, Tier)> = VecDeque::new();
+        for target in targets {
+            let target = self.whole(*target);
+            if seen.insert(target) {
+                queue.push_back((target, 0, None, Tier::Compiler));
+            }
+        }
         while let Some((at, steps, next, tier)) = queue.pop_front() {
             if steps >= depth {
                 continue;
@@ -449,19 +566,26 @@ impl Program {
             out.capped |= found.capped;
             out.unread += found.unread;
             // One step per caller: its surest and first call.
-            let mut callers: BTreeMap<Option<At>, Relation> = BTreeMap::new();
+            let mut callers: BTreeMap<(Option<At>, String), Relation> = BTreeMap::new();
             for relation in found.relations {
-                if relation.link.kind != LinkKind::Call || relation.tier == Tier::Unresolved {
+                let follows = match relation.link.kind {
+                    LinkKind::Call => true,
+                    LinkKind::Import => false,
+                    _ => all,
+                };
+                if !follows || relation.tier > Tier::Possible {
                     continue;
                 }
                 let from = relation.link.from.as_ref();
-                let from = from.and_then(|p| self.at_place(p));
-                let better = callers.get(&from).is_none_or(|k| relation.tier < k.tier);
+                let from = from.and_then(|p| self.at(p));
+                let module = from.map_or(relation.link.path.clone(), |_| String::new());
+                let key = (from, module);
+                let better = callers.get(&key).is_none_or(|k| relation.tier < k.tier);
                 if better {
-                    callers.insert(from, relation);
+                    callers.insert(key, relation);
                 }
             }
-            for (from, relation) in callers {
+            for ((from, _), relation) in callers {
                 if out.steps.len() >= limit {
                     out.capped = true;
                     return out;
@@ -492,7 +616,8 @@ impl Program {
         out
     }
 
-    fn at_place(&mut self, place: &Place) -> Option<At> {
+    /// The definition a place stands for.
+    pub fn at(&mut self, place: &Place) -> Option<At> {
         let file = self.load(&place.path)?;
         let f = &self.files[file as usize];
         let at = f.lines.get(place.line as usize - 1)? + place.column;

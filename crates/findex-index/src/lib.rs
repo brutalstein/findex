@@ -14,6 +14,7 @@ mod ranker;
 mod refresh;
 mod report;
 mod request;
+pub mod semantic;
 mod source_reads;
 mod summary;
 mod symbols;
