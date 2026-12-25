@@ -78,7 +78,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         println!("{}", program.probe(path, line));
         return Ok(());
     }
-    let mut links = Vec::new();
+    let (mut links, mut open) = (Vec::new(), Vec::new());
     let mut counts = std::collections::BTreeMap::new();
     let mut slowest: Vec<(u128, String)> = Vec::new();
     for path in tree.paths.iter().filter(|p| supported(p)) {
@@ -104,6 +104,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 LinkKind::Override => "override",
                 LinkKind::Import => "import",
             };
+            if link.to.is_empty() && link.kind == LinkKind::Call {
+                let status = format!("{:?}", link.status);
+                open.push(serde_json::json!([
+                    link.path,
+                    link.line,
+                    link.column,
+                    link.name,
+                    status
+                ]));
+            }
             let from = link.from.as_ref().map_or(0, |f| f.line);
             let same = namesakes.get(&link.name).map_or(&[][..], |all| all);
             for to in if by_name { same } else { &link.to[..] } {
@@ -138,7 +148,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     );
     fs::write(
         args.get(2).ok_or("output")?,
-        serde_json::to_vec(&serde_json::json!({ "links": links }))?,
+        serde_json::to_vec(&serde_json::json!({ "links": links, "open": open }))?,
     )?;
     Ok(())
 }

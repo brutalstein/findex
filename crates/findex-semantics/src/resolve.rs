@@ -5,6 +5,11 @@ use crate::ir::*;
 use serde::Serialize;
 use std::collections::HashSet;
 
+/// Parts of an expression that are worked out one by one when the whole is too much at once.
+const MAX_PARTS: usize = 24;
+/// After this many tries in a row that did not help, a file's large questions are asked once only.
+const MAX_FUTILE: u32 = 4;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "lowercase")]
 pub enum LinkKind {
@@ -265,8 +270,74 @@ impl Program {
         found.targets.push(chosen);
     }
 
-    /// What one written name leads to.
+    /// What one written name leads to. A question too large for its budget is asked again once its parts are known.
     fn answer(&mut self, file: FileId, site: &Site) -> Answer {
+        let answer = self.attempt(file, site);
+        let What::Expr(expr) = site.what else {
+            return answer;
+        };
+        if !self.spent() || self.futile.get(&file).is_some_and(|n| *n >= MAX_FUTILE) {
+            return answer;
+        }
+        let mut parts = Vec::new();
+        self.parts(&self.file(file), expr, 0, &mut parts);
+        if parts.len() < 2 {
+            return answer;
+        }
+        for part in parts {
+            self.begin();
+            self.expr_type(file, part);
+        }
+        let again = self.attempt(file, site);
+        // Untyped code of thousands of lines gains nothing from it.
+        match self.spent() {
+            true => *self.futile.entry(file).or_default() += 1,
+            false => {
+                self.futile.remove(&file);
+            }
+        }
+        again
+    }
+
+    /// What an expression's type rests on, innermost first and itself last.
+    fn parts(&self, f: &File, expr: ExprId, depth: usize, out: &mut Vec<ExprId>) {
+        if out.len() >= MAX_PARTS || depth >= MAX_PARTS {
+            return;
+        }
+        match &f.exprs[expr as usize].kind {
+            Expr::Member(on, _) | Expr::Await(on) | Expr::Same(on) | Expr::Index(on, _) => {
+                self.parts(f, *on, depth + 1, out);
+            }
+            Expr::Call(callee, args, ..) => {
+                self.parts(f, *callee, depth + 1, out);
+                for arg in args {
+                    self.parts(f, arg.value, depth + 1, out);
+                }
+            }
+            Expr::Name(name) => {
+                let mut scope = Some(f.exprs[expr as usize].scope);
+                while let Some(s) = scope.map(|s| &f.scopes[s as usize]) {
+                    if let Some(bound) = s.names.get(name) {
+                        for one in bound {
+                            if let Bind::Var(Var { value: Some(v), .. }) = &one.kind {
+                                if !out.contains(v) && *v != expr {
+                                    self.parts(f, *v, depth + 1, out);
+                                }
+                            }
+                        }
+                        break;
+                    }
+                    scope = s.parent;
+                }
+            }
+            _ => return,
+        }
+        if !out.contains(&expr) {
+            out.push(expr);
+        }
+    }
+
+    fn attempt(&mut self, file: FileId, site: &Site) -> Answer {
         self.begin();
         let hits = match site.what {
             What::Expr(expr) => self.expr_hits(file, expr),

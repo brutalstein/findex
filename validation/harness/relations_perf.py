@@ -1,7 +1,8 @@
 """What the relationship tools cost: index time, memory and size, one-file updates, and "who calls this" over MCP.
 
 Every tool gets its own fresh copy of the same tree and the same questions: functions the compiler saw called by name. Times
-are of the machine this runs on; run nothing else beside it. Tokens are UTF-8 bytes of the answer divided by four for all
+are of the machine this runs on; run nothing else beside it. `first_ms` is the first question to a new server, `ms` the others
+asked for the first time, `repeated_ms` the same ones again. Tokens are UTF-8 bytes of the answer divided by four for all
 tools. `shown` is the share of calling files (compiler) that the answer names, so that a short answer that leaves callers
 out, or an error, is not taken for a cheap one.
 
@@ -175,7 +176,8 @@ def measure(tool: Tool, asked: list[tuple]) -> dict:
                     tokens.append(len(text.encode()) / 4)
                     shown.append(0.0 if failed else sum(f in text or dotted(f) in text for f in files) / len(files))
         second = sorted(spent[len(asked):])
-        out |= {"ms": {str(p): round(at(second, p / 100), 1) for p in (50, 95, 99)}, "server_mb": round(resident(server.proc.pid, str(tool.exe)) / 2**20, 1),
+        fresh = sorted(spent[1:len(asked)])
+        out |= {"ms": {str(p): round(at(fresh, p / 100), 1) for p in (50, 95, 99)}, "repeated_ms": {str(p): round(at(second, p / 100), 1) for p in (50, 95, 99)}, "server_mb": round(resident(server.proc.pid, str(tool.exe)) / 2**20, 1),
                 "tokens_mean": round(statistics.mean(tokens)), "tokens_p95": round(at(sorted(tokens), 0.95)), "shown": round(statistics.mean(shown), 3), "questions": len(asked)}
     finally:
         server.close()

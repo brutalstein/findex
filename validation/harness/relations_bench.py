@@ -315,6 +315,7 @@ def grade(job: tuple) -> dict:
     by_line = defaultdict(list)
     for link in calls:
         by_line[(link[1], link[2])].append(link)
+    said = {(p, line, col): status for p, line, col, _, status in data.get("open", ())}
     count: Counter = Counter()
     lined = sum(link[2] > 0 for link in calls) > 0.5 * len(calls)
 
@@ -333,6 +334,9 @@ def grade(job: tuple) -> dict:
             if any(same(l, t, truth) for l in links for t in right):
                 count["site_hits"] += 1
             else:
+                # What the tool says about a call it did not link; only the engine's own graph records it.
+                if "open" in data:
+                    count["missed_" + said.get((file, site["line"], site["col"]), "silent").lower()] += 1
                 out["misses"].append([file, site["line"], site["col"], site["name"], right[0][:4], [l[6:10] for l in links if l[4] == site["name"]][:2]])
     def verdict(link: list, sites: list) -> str:
         """right, wrong, dispatch or unjudged, for one link and the compiler's sites it may come from."""

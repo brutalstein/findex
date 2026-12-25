@@ -134,6 +134,8 @@ pub struct Program {
     pub(crate) forcing: Vec<(FileId, TypeId)>,
     /// Sites whose budget ran out.
     pub exhausted: u32,
+    /// Tries in a row, by file, that did not help a question whose budget ran out.
+    pub(crate) futile: HashMap<FileId, u32>,
     pub(crate) empty: Env,
     pub(crate) ambient: crate::ambient::Ambient,
     pub(crate) s: Common,
@@ -299,6 +301,7 @@ impl Program {
             steps: 0,
             forcing: Vec::new(),
             exhausted: 0,
+            futile: HashMap::new(),
             empty: Rc::new(Vec::new()),
             ambient: Default::default(),
             s,
@@ -401,6 +404,7 @@ impl Program {
 
     /// Drops answers that were given before all declarations were known.
     pub(crate) fn forget(&mut self) {
+        self.futile.clear();
         self.memo.clear();
         self.linear.clear();
         self.steps = 0;
@@ -435,6 +439,11 @@ impl Program {
         self.active.clear();
         self.forcing.clear();
         self.low = usize::MAX;
+    }
+
+    /// The last question ran out of budget.
+    pub(crate) fn spent(&self) -> bool {
+        self.steps >= MAX_STEPS
     }
 
     /// Counts work; `false` once the budget is gone.
