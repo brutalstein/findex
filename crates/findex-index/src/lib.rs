@@ -11,6 +11,7 @@ mod overview;
 mod rank;
 mod ranker;
 mod refresh;
+mod report;
 mod request;
 mod source_reads;
 mod summary;
