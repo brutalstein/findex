@@ -312,3 +312,93 @@ fn secrets_in_a_cited_line_are_hidden() {
     assert_eq!(answer.rows.len(), 1);
     assert!(!answer.render().contains("hunter2"), "{}", answer.render());
 }
+
+/// `path:line [caller]` of every known row, with its depth.
+fn known(answer: &Answer) -> Vec<String> {
+    let rows = answer.rows.iter();
+    rows.map(|r| {
+        let tier = serde_json::to_value(r.tier).expect("tier");
+        assert_eq!(tier, "inferred");
+        let from = r.from.as_ref().map_or("-", |f| f.name.as_str());
+        format!("{} {}:{} {from}", r.depth, r.path, r.line)
+    })
+    .collect()
+}
+
+#[test]
+fn chains_go_from_a_constructor_to_whoever_creates_the_object() {
+    let project = tempdir().expect("root");
+    let root = project.path();
+    write(root, "app/part.py", "def part(): pass\n");
+    write(
+        root,
+        "app/whole.py",
+        "from .part import part\n\nclass Whole:\n    def __init__(self):\n        self.part = part()\n\n    def other(self): pass\n",
+    );
+    write(
+        root,
+        "app/main.py",
+        "from .whole import Whole\n\ndef main():\n    return Whole()\n\ndef unrelated(w: Whole):\n    w.other()\n",
+    );
+    write(
+        root,
+        "web/a.ts",
+        "export function leaf() {}\nexport class Box { constructor() { leaf(); } }\n",
+    );
+    write(
+        root,
+        "web/b.ts",
+        "import { Box } from './a';\nexport function open() { return new Box(); }\n",
+    );
+    let deep = |symbol: &str| {
+        let mut question = question(Relationship::Callers, symbol);
+        question.depth = 3;
+        trace(root, &question).expect("trace")
+    };
+    assert_eq!(
+        known(&deep("part")),
+        ["1 app/whole.py:5 Whole.__init__", "2 app/main.py:4 main"]
+    );
+    assert_eq!(
+        known(&deep("leaf")),
+        ["1 web/a.ts:2 Box.constructor", "2 web/b.ts:2 open"]
+    );
+    let mut path = question(Relationship::Path, "part");
+    path.from = Some("main".to_owned());
+    path.depth = 4;
+    assert_eq!(trace(root, &path).expect("path").rows.len(), 2);
+    let report = impact(root, Path::new("app/part.py"), 2, 8).expect("impact");
+    let hit: Vec<&str> = report.hits.iter().map(|h| h.path.as_str()).collect();
+    assert_eq!(hit, ["app/whole.py", "app/main.py"]);
+}
+
+#[test]
+fn chains_leave_a_nested_function_through_the_one_around_it() {
+    let project = tempdir().expect("root");
+    let root = project.path();
+    write(
+        root,
+        "a.py",
+        "def low(): pass\n\ndef outer():\n    def inner():\n        low()\n    return inner\n\ndef top():\n    outer()\n",
+    );
+    let mut question = question(Relationship::Callers, "low");
+    question.depth = 2;
+    let answer = trace(root, &question).expect("trace");
+    assert_eq!(known(&answer), ["1 a.py:5 outer.inner", "2 a.py:9 top"]);
+}
+
+#[test]
+fn a_cut_impact_answer_says_so() {
+    let project = tempdir().expect("root");
+    let root = project.path();
+    write(root, "limits.ts", "export const LIMIT = 3;\n");
+    for n in 0..5 {
+        let text =
+            format!("import {{ LIMIT }} from './limits';\nexport const n{n} = LIMIT + {n};\n");
+        write(root, &format!("u{n}.ts"), &text);
+    }
+    let cut = impact(root, Path::new("limits.ts"), 1, 3).expect("impact");
+    assert!(cut.hits.len() == 3 && cut.truncated);
+    let all = impact(root, Path::new("limits.ts"), 1, 8).expect("impact");
+    assert!(all.hits.len() == 5 && !all.truncated);
+}

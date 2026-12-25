@@ -565,10 +565,12 @@ impl Project {
             return self.python_at(&base).unwrap_or(Module::Missing);
         }
         let mut folder = None;
+        // `json.py` means the library with `import json`; a package's own file can import from the package.
+        let package = from.ends_with("/__init__.py") || from.ends_with("/__init__.pyi");
         let mut look = |root: &str| -> Option<Module> {
             let base = join(root, &rest)?;
             match self.python_at(&base) {
-                Some(Module::File(found)) if found != from => Some(Module::File(found)),
+                Some(Module::File(found)) if package || found != from => Some(Module::File(found)),
                 Some(Module::Folder(found)) => {
                     folder.get_or_insert(Module::Folder(found));
                     None

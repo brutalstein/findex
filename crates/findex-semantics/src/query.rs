@@ -5,7 +5,7 @@ use crate::infer::*;
 use crate::ir::*;
 use crate::resolve::{Link, LinkKind, Place, Status};
 use serde::Serialize;
-use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 /// Files one question may read, names a definition may go by, and places that may be resolved for it.
 const MAX_FILES: usize = 1_500;
@@ -573,6 +573,45 @@ impl Program {
             .collect()
     }
 
+    /// Definitions that stand or fall with this one: a class and its constructor, which `Store()` runs without naming it,
+    /// and the functions around a nested one, which hold its code and are what others call.
+    fn together(&self, at: At) -> Vec<At> {
+        let f = &self.files[at.0 as usize];
+        let constructs = |def: &Def| {
+            let name = def.name.map(|n| self.text(n));
+            def.kind == DefKind::Method
+                && matches!(
+                    name.as_deref(),
+                    Some("constructor" | "__init__" | "__new__")
+                )
+        };
+        let mut out = Vec::new();
+        let def = self.def(at);
+        if def.kind == DefKind::Class {
+            for (id, method) in f.defs.iter().enumerate() {
+                if matches!(method.this, This::Def(class) if class == at.1) && constructs(method) {
+                    out.push(self.whole((at.0, id as DefId)));
+                }
+            }
+            return out;
+        }
+        let mut here = def;
+        loop {
+            if constructs(here) {
+                if let This::Def(class) = here.this {
+                    out.push(self.whole((at.0, class)));
+                }
+            }
+            let Some(parent) = here.parent else { break };
+            here = &f.defs[parent as usize];
+            if !matches!(here.kind, DefKind::Function | DefKind::Method) {
+                break;
+            }
+            out.push(self.whole((at.0, parent)));
+        }
+        out
+    }
+
     /// Chains that end in one of `targets`, nearest first: of calls, or with `all` of every use that can carry a change.
     /// With `source`, only until that definition is reached. At most `limit` definitions are followed.
     pub fn reach(
@@ -585,12 +624,15 @@ impl Program {
     ) -> Reach {
         let source = source.map(|s| self.whole(s));
         let mut out = Reach::default();
-        let mut seen: HashSet<At> = HashSet::new();
+        // With the surest way there: a chain that may not happen must not hide one that does.
+        let mut seen: HashMap<At, Tier> = HashMap::new();
         let mut queue: VecDeque<(At, usize, Option<usize>, Tier)> = VecDeque::new();
         for target in targets {
             let target = self.whole(*target);
-            if seen.insert(target) {
-                queue.push_back((target, 0, None, Tier::Compiler));
+            for at in [target].into_iter().chain(self.together(target)) {
+                if seen.insert(at, Tier::Compiler).is_none() {
+                    queue.push_back((at, 0, None, Tier::Compiler));
+                }
             }
         }
         while let Some((at, steps, next, tier)) = queue.pop_front() {
@@ -627,10 +669,11 @@ impl Program {
                     out.capped = true;
                     return out;
                 }
-                if from.is_some_and(|f| seen.contains(&f)) {
+                let tier = tier.max(relation.tier);
+                let known = |at: &At| seen.get(at).is_some_and(|before| *before <= tier);
+                if from.is_some_and(|f| known(&f)) {
                     continue;
                 }
-                let tier = tier.max(relation.tier);
                 out.steps.push(Step {
                     depth: steps + 1,
                     next,
@@ -639,12 +682,16 @@ impl Program {
                 });
                 let index = out.steps.len() - 1;
                 let Some(from) = from else { continue };
-                seen.insert(from);
-                if source == Some(from) {
-                    out.steps = chain(&out.steps, index);
-                    return out;
+                for at in [from].into_iter().chain(self.together(from)) {
+                    if source == Some(at) {
+                        out.steps = chain(&out.steps, index);
+                        return out;
+                    }
+                    if seen.get(&at).is_none_or(|before| *before > tier) {
+                        seen.insert(at, tier);
+                        queue.push_back((at, steps + 1, Some(index), tier));
+                    }
                 }
-                queue.push_back((from, steps + 1, Some(index), tier));
             }
         }
         if source.is_some() {

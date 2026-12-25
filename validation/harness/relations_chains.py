@@ -29,6 +29,7 @@ from concurrent.futures import ProcessPoolExecutor
 import json
 from pathlib import Path
 import random
+import re
 import shutil
 import sys
 
@@ -37,20 +38,22 @@ from relations_bench import CALLS, NAMED, Truth, ask, clean_tree, key, named_tar
 
 FUNCTIONS = {"function", "method", "constructor", "__init__", "__new__"}
 SAMPLE = 300
+CLASS = re.compile(rb"^\s*(@\S+\s+)*((export|default|abstract|declare)\s+)*class\b|=\s*class\b")
 INHERITS = {"base", "impl", "inherit", "extends", "implements", "inherits", "INHERITS", "IMPLEMENTS"}
 
 
 class Nodes:
     """Names of nodes, shared by the compiler's graph and the tools'."""
 
-    def __init__(self, truth: Truth):
+    def __init__(self, truth: Truth, texts: dict):
         self.spans: dict = defaultdict(dict)
         self.known: dict = defaultdict(set)
         self.inner: dict = truth.constructors
         for file, answers in truth.files.items():
             for site in answers["sites"]:
                 chain = site.get("callers") or []
-                outer = [c for c in chain if c[3] != "class"]
+                # A call in the body of a class belongs to the class, but its methods stay nodes of their own.
+                outer = [c for c in chain if not CLASS.search(texts[file][c[0] - 1])]
                 if outer:
                     declared, first, last = outer[-1][:3]
                     self.spans[file][(min(declared, first), last)] = declared
@@ -117,8 +120,9 @@ def grade(job: tuple) -> dict:
     home, language, name, tools, shipped = job
     truth = Truth(home / "truth" / (key(name) + ".json"))
     tree = home / "repos" / key(name)
-    named_targets(truth, {f: (tree / f).read_bytes().split(b"\n") for f in truth.files})
-    nodes = Nodes(truth)
+    texts = {f: (tree / f).read_bytes().split(b"\n") for f in truth.files}
+    named_targets(truth, texts)
+    nodes = Nodes(truth, texts)
     # What has to be found, and (`all_`) what may be.
     calls, uses, all_calls, all_uses = (defaultdict(set) for _ in range(4))
     unknown, options = set(), defaultdict(set)
@@ -218,7 +222,19 @@ def grade(job: tuple) -> dict:
         shutil.rmtree(state)
         count = Counter()
         for end, answer in zip(ends, traced):
-            got = {nodes.node(row["path"], row["from"]["line"] if row.get("from") else 0) for row in answer.get("rows", ()) if row["tier"] in ("inferred", "compiler")} - {end}
+            # The same rule as for the graphs: a step the compiler could not bind either is not judged, nor what only it leads to.
+            steps = defaultdict(set)
+            for row in answer.get("rows", ()):
+                if row["tier"] not in ("inferred", "compiler"):
+                    continue
+                caller = nodes.node(row["path"], row["from"]["line"] if row.get("from") else 0)
+                for to in row["to"]:
+                    parts = to["name"].split(".")
+                    there = nodes.node(to["path"], to["line"]) if row["depth"] > 1 else end
+                    word = parts[-2] if parts[-1] in ("__init__", "__new__", "constructor") and len(parts) > 1 else parts[-1]
+                    if there in options[caller] or (caller, word) not in unknown:
+                        steps[there].add(caller)
+            got = set(reach(steps, {end}, 3)) - {end}
             want = set(reach(calls, {end}, 3)) - {end}
             count["callers_hit"] += len(want & got)
             count["callers_good"] += len(got & set(reach(all_calls, {end}, 3)))
@@ -230,7 +246,8 @@ def grade(job: tuple) -> dict:
         for file, answer in zip(changed, answers):
             start = {n for n in (*all_uses, *of_file[file]) if n[0] == file}
             want, may = ({n[0] for n in reach(graph, of, 2)} - {file} for graph, of in ((uses, of_file[file]), (all_uses, start)))
-            got = {hit["path"] for hit in answer.get("hits", ())} - {file}
+            got = {hit["path"] for hit in answer.get("hits", ()) if hit["interpretation"] != "possible-run-time-dispatch"
+                   and not any(s["status"] == "unknown" for s in truth.lines[(hit["path"], hit["referenced_at_line"])] if s["name"] == hit["via_symbol"].split(".")[-1])} - {file}
             count["got"] += len(got)
             count["good"] += len(got & may)
             count["asked"] += 1

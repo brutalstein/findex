@@ -557,7 +557,14 @@ pub(crate) fn impact_from_source(
         }
         let mut seen = BTreeSet::from([changed.clone()]);
         for link in variables {
-            if report.hits.len() < limit && seen.insert(link.path.clone()) {
+            if seen.contains(&link.path) {
+                continue;
+            }
+            if report.hits.len() >= limit {
+                report.truncated = true;
+                break;
+            }
+            if seen.insert(link.path.clone()) {
                 report.hits.push(ImpactHit {
                     path: link.path,
                     depth: 1,
@@ -570,7 +577,9 @@ pub(crate) fn impact_from_source(
                 });
             }
         }
-        found.steps.sort_by_key(|s| s.depth);
+        found
+            .steps
+            .sort_by_key(|s| (s.tier == Tier::Possible, s.depth));
         for step in &found.steps {
             let link = &step.relation.link;
             if !seen.insert(link.path.clone()) {
@@ -592,10 +601,10 @@ pub(crate) fn impact_from_source(
                 definition_path: to.path.clone(),
                 definition_line: to.line as usize,
                 provenance: "static-analysis".to_owned(),
-                interpretation: if step.depth > 1 {
-                    "potential-transitive-impact"
-                } else if step.tier == Tier::Possible {
+                interpretation: if step.tier == Tier::Possible {
                     "possible-run-time-dispatch"
+                } else if step.depth > 1 {
+                    "potential-transitive-impact"
                 } else {
                     "inferred-reference"
                 },

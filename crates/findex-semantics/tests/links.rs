@@ -273,3 +273,22 @@ fn recursive_types_and_imports_end() {
         "x = y\ny = x\nx() #: x=?\ndef f(n): return f(n - 1) #: f=a.py:4\nf(1).z() #: z=?\n",
     )]);
 }
+
+#[test]
+fn a_package_can_import_its_own_modules_by_its_full_name() {
+    check(&[
+        ("pkg/__init__.py", "from pkg import cli, sql\n"),
+        ("pkg/cli.py", "def main(): pass\n"),
+        ("pkg/sql.py", "class Token: pass\n"),
+        (
+            "pkg/engine/__init__.py",
+            "from pkg import sql\nsql.Token() #: Token=pkg/sql.py:1\n",
+        ),
+        (
+            "tests/test_cli.py",
+            "import pkg\npkg.cli.main() #: main=pkg/cli.py:1\n",
+        ),
+        // A module named like a library still means the library.
+        ("json.py", "import json\njson.dumps(1) #: dumps=-\n"),
+    ]);
+}
