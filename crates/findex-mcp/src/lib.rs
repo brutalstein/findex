@@ -6,9 +6,10 @@
 #![warn(clippy::all)]
 
 use serde_json::{json, Value};
-use std::cell::RefCell;
+use std::cell::{RefCell, RefMut};
+use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const MAX_REQUEST_BYTES: usize = 1024 * 1024;
 /// Modern (per-request `_meta`) revision first, then legacy `initialize` revisions.
@@ -23,41 +24,100 @@ pub fn serve(project: &Path) -> io::Result<()> {
     let stdin = io::stdin();
     let stdout = io::stdout();
     // Created lazily when the first search arrives: no expensive startup scan on initialize.
-    let index_session: RefCell<Option<findex_watch::SearchBackend>> = RefCell::new(None);
+    // One per project asked about: this one, and saved repositories named by `repo`.
+    let sessions: RefCell<HashMap<PathBuf, findex_watch::SearchBackend>> = RefCell::default();
+    let session = |root: &Path| {
+        RefMut::map(sessions.borrow_mut(), |all| {
+            all.entry(root.to_path_buf())
+                .or_insert_with(|| findex_watch::SearchBackend::new(root))
+        })
+    };
     serve_io(
         BufReader::new(stdin.lock()),
         &mut stdout.lock(),
         |request| {
-            handle_with_lookups(
+            let saved = match saved_repository(request) {
+                Ok(saved) => saved,
+                Err(refusal) => return Some(refusal),
+            };
+            let mut response = handle_with_lookups(
                 request,
-                project,
-                |root, query, limit| {
-                    let mut session = index_session.borrow_mut();
-                    session
-                        .get_or_insert_with(|| findex_watch::SearchBackend::new(root))
-                        .search(query, limit)
-                },
-                |root, name, limit| {
-                    let mut session = index_session.borrow_mut();
-                    session
-                        .get_or_insert_with(|| findex_watch::SearchBackend::new(root))
-                        .search_symbols(name, limit)
-                },
-                |root, relative| {
-                    let mut session = index_session.borrow_mut();
-                    session
-                        .get_or_insert_with(|| findex_watch::SearchBackend::new(root))
-                        .inspect_file(relative)
-                },
-                |root, task, budget| {
-                    let mut session = index_session.borrow_mut();
-                    session
-                        .get_or_insert_with(|| findex_watch::SearchBackend::new(root))
-                        .context(task, budget)
-                },
-            )
+                saved.as_deref().unwrap_or(project),
+                |root, query, limit| session(root).search(query, limit),
+                |root, name, limit| session(root).search_symbols(name, limit),
+                |root, relative| session(root).inspect_file(relative),
+                |root, task, budget| session(root).context(task, budget),
+            );
+            if request.get("method").and_then(Value::as_str) == Some("tools/list") {
+                let saved = findex_core::saved_repositories().unwrap_or_default();
+                let names: Vec<String> = saved.iter().map(ToString::to_string).collect();
+                if let Some(tools) = &mut response {
+                    offer_repositories(tools, &names);
+                }
+            }
+            response
         },
     )
+}
+
+/// Tools that can answer about a repository saved with `findex look`.
+const REPOSITORY_TOOLS: [&str; 6] = [
+    "findex_context",
+    "findex_find_symbol",
+    "findex_search",
+    "findex_symbols",
+    "findex_rank",
+    "findex_overview",
+];
+
+/// The copy a call asks about with `repo`. Only saved repositories: a call never fetches one.
+fn saved_repository(request: &Value) -> Result<Option<PathBuf>, Value> {
+    let Some(asked) = request.pointer("/params/arguments/repo") else {
+        return Ok(None);
+    };
+    let id = request.get("id").cloned().unwrap_or_default();
+    let tool = request.pointer("/params/name").and_then(Value::as_str);
+    if !tool.is_some_and(|tool| REPOSITORY_TOOLS.contains(&tool)) {
+        return Err(error(id, -32602, "this tool does not take repo"));
+    }
+    let named = asked.as_str().and_then(findex_core::Repository::parse);
+    let Some((repository, _)) = named else {
+        return Err(error(id, -32602, "repo must be owner/name on GitHub"));
+    };
+    match repository.directory() {
+        Ok(directory) if repository.is_saved() => Ok(directory.canonicalize().ok()),
+        _ => Err(success(
+            id,
+            json!({"content":[{"type":"text","text":format!(
+                "{repository} is not saved here. The user can fetch and index it with: findex look {repository}"
+            )}],"isError":true}),
+        )),
+    }
+}
+
+/// Mention `repo` only when there is one to ask about; every session pays for tool descriptions.
+fn offer_repositories(response: &mut Value, saved: &[String]) {
+    let tools = response.pointer_mut("/result/tools");
+    if saved.is_empty() {
+        return;
+    }
+    for tool in tools.and_then(Value::as_array_mut).into_iter().flatten() {
+        let named = tool.get("name").and_then(Value::as_str);
+        if !named.is_some_and(|name| REPOSITORY_TOOLS.contains(&name)) {
+            continue;
+        }
+        if let Some(schema) = tool
+            .pointer_mut("/inputSchema")
+            .and_then(Value::as_object_mut)
+        {
+            let properties = schema.entry("properties").or_insert_with(|| json!({}));
+            properties["repo"] = json!({
+                "type": "string",
+                "enum": saved.iter().take(32).collect::<Vec<_>>(),
+                "description": "Ask a saved GitHub repository instead of this project."
+            });
+        }
+    }
 }
 
 /// Transport loop over any byte stream. Malformed or oversized messages get a
@@ -399,7 +459,7 @@ where
                     "inputSchema": {
                         "type":"object",
                         "properties":{
-                            "task":{"type":"string","minLength":1,"maxLength":MAX_TASK_BYTES,"description":"The question or task, e.g. who calls `poll_proceed`, or where is the redirect auth header stripped. Put code names in backticks."},
+                            "task":{"type":"string","minLength":1,"maxLength":MAX_TASK_BYTES,"description":"The question or task, e.g. who calls `poll_proceed`, or where is the redirect auth header stripped. Put code names in backticks. For a bug, paste the whole report with its title and stack trace instead of a summary: it is read as a report and returns likely files and regions, which are suspects, not a confirmed cause."},
                             "budget_tokens":{"type":"integer","minimum":200,"maximum":8000,"default":2000},
                             "format":{"type":"string","enum":["text","json"],"default":"text","description":"text: compact one-line-per-site agent output; json: structured evidence with path, line span, evidence kind, relevance score, source digest and completeness status."}
                         },
@@ -1364,5 +1424,44 @@ mod tests {
         assert_eq!(response["error"]["code"], -32602);
         let oversized = handle(&json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"findex_search","arguments":{"query":"abc","limit":1000000}}}), project).expect("response");
         assert_eq!(oversized["error"]["code"], -32602);
+    }
+
+    #[test]
+    fn repo_names_a_saved_copy_and_nothing_else() {
+        let call = |tool: &str, repo: Value| {
+            saved_repository(&json!({"jsonrpc":"2.0","id":3,"method":"tools/call",
+                "params":{"name":tool,"arguments":{"task":"x","repo":repo}}}))
+        };
+        for repo in [json!("../x"), json!("C:/Users"), json!(1), json!("a/b/c")] {
+            let refusal = call("findex_context", repo).expect_err("refused");
+            assert_eq!(refusal["error"]["code"], -32602);
+        }
+        assert!(call("findex_impact", json!("a/b")).is_err());
+        let absent = call("findex_context", json!("no-such-owner/no-such-name"));
+        let absent = absent.expect_err("not saved");
+        assert_eq!(absent["result"]["isError"], true);
+        assert!(absent
+            .to_string()
+            .contains("findex look no-such-owner/no-such-name"));
+        let plain =
+            json!({"id":1,"method":"tools/call","params":{"name":"findex_context","arguments":{}}});
+        assert_eq!(saved_repository(&plain), Ok(None));
+    }
+
+    #[test]
+    fn repo_is_offered_only_when_something_is_saved() {
+        let request = json!({"jsonrpc":"2.0","id":1,"method":"tools/list"});
+        let listed = handle(&request, Path::new(".")).expect("tools");
+        let mut same = listed.clone();
+        offer_repositories(&mut same, &[]);
+        assert_eq!(same, listed);
+        offer_repositories(&mut same, &["o/n".to_owned()]);
+        let tools = same["result"]["tools"].as_array().expect("tools");
+        let with: Vec<_> = tools
+            .iter()
+            .filter(|t| t.pointer("/inputSchema/properties/repo/enum/0") == Some(&json!("o/n")))
+            .filter_map(|t| t["name"].as_str())
+            .collect();
+        assert_eq!(with.len(), REPOSITORY_TOOLS.len(), "{with:?}");
     }
 }

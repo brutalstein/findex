@@ -9,6 +9,8 @@ Use this skill in Codex or Claude Code, with the client's built-in source-readin
 
 Goal: Build a **bounded, source-backed map for the current task**, not a fictional complete understanding of the repository.
 
+For a GitHub repository outside this project, `findex look owner/name` prints a ready map (parts, central files, definitions used most) and keeps an indexed copy; it downloads that repository, so run it when the user asked about it. Links in the map come from names and imports, not from resolved calls.
+
 Check `findex_capabilities` only when you need to know the engine's supported languages, bounded scan limits, or when to choose native Claude tools. It does not scan the project or prove that all project files have been indexed.
 
 1. When a new project is unfamiliar, call `findex_overview` **once** for a bounded index-based map, only if the cost of a full safe scan is acceptable. It reports file-type and module counts plus hash-verified manifest/entrypoint candidates; do not present them as verified runtime control flow. If the scan limit fails, continue with built-in tools. Then identify stack and workspace boundaries from real manifests (Cargo.toml, package.json, CMakeLists.txt, pyproject.toml, go.mod, etc.), README and tree layout. Use built-in Glob/Read for manifest discovery; Findex cannot guarantee paths in ignored/hidden directories.

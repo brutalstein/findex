@@ -1,0 +1,39 @@
+{
+  "checks": {
+    "refuses one-word": true,
+    "refuses ../../x": true,
+    "refuses https://example.com/a/b": true,
+    "refuses --upload-pack=x": true,
+    "saves a copy, an index and a map": true,
+    "shows the map again without the network": true,
+    "answers without the network": true,
+    "lists it": true,
+    "another branch is refused": true,
+    "the server offers it": true,
+    "the server answers from it": true,
+    "the server never fetches": true,
+    "a copy in use is kept whole": true,
+    "local work stops an update": true,
+    "local work stops a removal": true,
+    "one copy has one index": true,
+    "updates": true,
+    "removes copy, map and index": true,
+    "n8n-io/n8n is saved and removed": true
+  },
+  "passed": 19,
+  "of": 19,
+  "seconds": {
+    "sharkdp/hexyl": {
+      "first": 1.44,
+      "again, offline": 0.11
+    },
+    "n8n-io/n8n": {
+      "first": 162.7,
+      "again, offline": 0.09,
+      "one question": 3.33,
+      "index_mb": 619,
+      "size": "- Size: 39614 indexed files, 16580 of them probably tests (typescript 29245, json 4622, other_or_no_extension 3940, markdown 958, yaml 436, javascript 341)",
+      "map_bytes": 26945
+    }
+  }
+}

@@ -7,16 +7,19 @@
 
 mod context;
 mod dense;
+mod map;
 mod overview;
 mod rank;
 mod ranker;
 mod refresh;
+mod report;
 mod request;
 mod source_reads;
 mod summary;
 mod symbols;
 
 pub use context::{context, context_in_db, ContextReport, Evidence};
+pub use map::project_map;
 pub use overview::{overview, InventoryCount, ProjectOverview};
 pub use rank::{rank, rank_in_db, RankReport, RankedHit};
 pub use refresh::{refresh_known_paths, refresh_known_paths_into, RefreshReport};

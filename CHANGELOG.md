@@ -10,6 +10,21 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 First release candidate. No earlier version was published.
 
+### Whole bug reports (2026-12-25)
+- `findex_context` reads a pasted issue report as a document: title, prose, code blocks, stack frames, file paths and links
+  each count for what they are. Before, words such as "calls" or "test" inside a report sent it to the wrong kind of search.
+- It answers with up to ten likely files and five regions, the last one a test, and calls them suspects.
+- On 237 reports from 32 repositories never used for fitting, scored once: a file the fix changed comes first in 53.6%
+  (44.3% before, Semble 38.4%), and is among the first five in 83.5% (66.2%, 63.7%). With the model 54.4% and 85.2%.
+- Short questions are untouched: 3,753 benchmark answers rank the same files in the same order as before.
+
+### `findex look` (2026-12-25)
+- `findex look https://github.com/owner/name` keeps a GitHub repository on this computer, indexed, with a map of its parts,
+  central files and most used definitions. Later calls need no network. `--ref` picks a branch, tag or commit. `--update` and `--remove` do what they say, and
+  refuse when you have edited the copy.
+- MCP tools take `repo: "owner/name"` for a saved repository. The property only appears once something is saved.
+- This is the only command that uses the network. It runs your own Git over HTTPS and nothing from the repository.
+
 ### Dependencies (2026-12-25)
 - Bundled SQLite moves to 3.54.1 (`rusqlite` 0.41), which fixes RUSTSEC-2026-0459. The minimum Rust version
   is now 1.89, up from 1.85. Ranking is unchanged; the median question takes about 0.5 ms longer (FX-BM-026).

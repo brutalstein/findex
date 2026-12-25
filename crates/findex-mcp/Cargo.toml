@@ -7,6 +7,7 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+findex-core = { path = "../findex-core" }
 findex-index = { path = "../findex-index" }
 findex-relations = { path = "../findex-relations" }
 findex-watch = { path = "../findex-watch" }

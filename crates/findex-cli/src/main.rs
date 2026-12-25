@@ -2,6 +2,8 @@
 #![deny(clippy::expect_used)]
 #![warn(clippy::all)]
 
+mod look;
+
 use std::env;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -36,6 +38,10 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     stats.cloud_only
                 );
             }
+        }
+        "look" => {
+            let args: Vec<_> = args.map(|a| a.to_string_lossy().into_owned()).collect();
+            look::run(&args)?;
         }
         "overview" => {
             if args.next().is_some() {
@@ -509,6 +515,10 @@ fn print_help() {
     );
     println!("  findex claude [CLAUDE_ARGS...]  Start official Claude Code in this terminal");
     println!("  findex index                    Reconcile project lexical index");
+    println!("  findex look <github-address>    Keep a GitHub repository here for reading: copy, index, map");
+    println!(
+        "  findex look <owner/name> <question...>  Ask a saved repository; also --update, --remove"
+    );
     println!("  findex overview                 Bounded, source-verified project inventory");
     println!("  findex search <terms...>        Search matching code and line evidence");
     println!(

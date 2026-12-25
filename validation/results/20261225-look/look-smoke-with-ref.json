@@ -1,0 +1,40 @@
+{
+  "checks": {
+    "refuses one-word": true,
+    "refuses ../../x": true,
+    "refuses https://example.com/a/b": true,
+    "refuses --upload-pack=x": true,
+    "saves a copy, an index and a map": true,
+    "shows the map again without the network": true,
+    "answers without the network": true,
+    "lists it": true,
+    "another branch is refused": true,
+    "the server offers it": true,
+    "the server answers from it": true,
+    "the server never fetches": true,
+    "a copy in use is kept whole": true,
+    "local work stops an update": true,
+    "local work stops a removal": true,
+    "one copy has one index": true,
+    "updates": true,
+    "the list shows version and size": true,
+    "removes copy, map and index": true,
+    "saves v0.14.0": true,
+    "v0.14.0 is not updated": true,
+    "v0.14.0 answers": true,
+    "v0.14.0 is removed": true,
+    "saves 7a9234c": true,
+    "7a9234c is not updated": true,
+    "7a9234c answers": true,
+    "7a9234c is removed": true,
+    "an unknown ref leaves nothing": true
+  },
+  "passed": 28,
+  "of": 28,
+  "seconds": {
+    "sharkdp/hexyl": {
+      "first": 1.32,
+      "again, offline": 0.09
+    }
+  }
+}

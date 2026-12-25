@@ -30,7 +30,7 @@ pub struct ProjectOverview {
     pub evidence_scope: &'static str,
 }
 
-fn language(path: &str) -> &'static str {
+pub(crate) fn language(path: &str) -> &'static str {
     let extension = path
         .rsplit('.')
         .next()
@@ -56,7 +56,7 @@ fn language(path: &str) -> &'static str {
     }
 }
 
-fn module(path: &str) -> String {
+pub(crate) fn module(path: &str) -> String {
     let parts: Vec<_> = path.split('/').collect();
     if parts.len() < 2 {
         return "(root)".into();

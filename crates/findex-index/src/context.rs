@@ -7,7 +7,8 @@
 
 use crate::symbols::{containing, definitions_by_identifier, definitions_in_file, DefinitionRow};
 use crate::{
-    cached_connect, excerpt_of, live_source, ranker, request, synchronize, Result, SyncStats,
+    cached_connect, excerpt_of, live_source, ranker, report, request, synchronize, Result,
+    SyncStats,
 };
 use findex_core::storage_dir;
 use rusqlite::{params, Connection};
@@ -35,7 +36,8 @@ const MAX_OWNER_DEFINITIONS: usize = 4096;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Evidence {
-    /// definition | call | reference | import | match | mention (non-code file)
+    /// definition | call | reference | import | match | mention (non-code file) |
+    /// named (a file the pasted report names or whose trace runs through it)
     pub kind: &'static str,
     pub path: String,
     pub line: usize,
@@ -52,7 +54,7 @@ pub struct Evidence {
 
 #[derive(Debug, Serialize)]
 pub struct ContextReport {
-    /// definition | callers | tests | impact | concept
+    /// definition | callers | tests | impact | concept | file | report
     pub intent: &'static str,
     /// Applies to every returned site; syntax evidence is not compiler resolution.
     pub scope: &'static str,
@@ -92,7 +94,11 @@ pub fn context_in_db(
     let task_words = words(task);
     let identifiers = identifiers(task);
     let qualifiers = qualifiers(task);
-    let intent = route(task);
+    let intent = if report::is_pasted(task) {
+        "report"
+    } else {
+        route(task)
+    };
     let mut report = ContextReport {
         intent,
         scope: "admitted indexed files; BLAKE3 verified when read; lexical/syntax evidence, not type-resolved",
@@ -111,7 +117,9 @@ pub fn context_in_db(
     let conn = cached_connect(database)?;
     let conn = conn.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut candidates = Vec::new();
-    if report.intent == "file" {
+    if report.intent == "report" {
+        suspects(&root, task, &conn, &mut report, &mut candidates)?;
+    } else if report.intent == "file" {
         files_named(
             &root,
             &conn,
@@ -1736,9 +1744,9 @@ fn only_method_syntax(line: &str, identifier: &str) -> bool {
 
 const CODE_EXTENSIONS: &[&str] = &[
     "bash", "bats", "c", "cc", "cjs", "clj", "cpp", "cs", "cts", "cxx", "dart", "erl", "ex", "exs",
-    "fs", "go", "h", "hh", "hpp", "hs", "hxx", "java", "jl", "js", "jsx", "kt", "kts", "lua", "m",
-    "mjs", "ml", "mm", "mts", "nim", "php", "pl", "pm", "ps1", "psm1", "py", "pyi", "r", "rake",
-    "rb", "rs", "scala", "sh", "svelte", "swift", "ts", "tsx", "vue", "zig", "zsh",
+    "fs", "go", "h", "hh", "hpp", "hs", "hxx", "java", "jl", "js", "jsx", "kt", "kts", "l", "lua",
+    "m", "mjs", "ml", "mm", "mts", "nim", "php", "pl", "pm", "ps1", "psm1", "py", "pyi", "r",
+    "rake", "rb", "rs", "scala", "sh", "svelte", "swift", "ts", "tsx", "vue", "y", "zig", "zsh",
 ];
 
 pub(crate) fn is_code_path(path: &str) -> bool {
@@ -2008,6 +2016,86 @@ fn concept(
     Ok(())
 }
 
+/// Files listed for a report, and how many of them show a region instead of a few lines.
+const MAX_SUSPECTS: usize = 10;
+const SUSPECT_REGIONS: usize = 5;
+const MAX_REGION_LINES: usize = 80;
+
+/// Problem report: the files it most likely concerns, each at the definition that covers it
+/// best. The last region goes to the likeliest test file, where the behaviour is pinned down.
+fn suspects(
+    root: &Path,
+    task: &str,
+    conn: &Connection,
+    report: &mut ContextReport,
+    candidates: &mut Vec<Evidence>,
+) -> Result<()> {
+    let ranking = ranker::rank_files(conn, task, false)?;
+    report.identifiers.clear();
+    report.scope = "admitted indexed files; BLAKE3 verified when read; files the report most likely concerns, ranked by its words, names, paths and trace; `named` files are in the report itself; suspects, not a confirmed cause";
+    report.truncated = ranking.truncated || ranking.files.len() > MAX_SUSPECTS;
+    // About ten tokens a line; a third of the budget is left for the other files.
+    let region = report.budget_tokens * 2 / 3 / 10 / SUSPECT_REGIONS;
+    let region = region.clamp(10, MAX_REGION_LINES);
+    let show = |hit: &ranker::Ranked, limit: usize| -> Result<Option<Evidence>> {
+        let Some(text) = live_source(root, &hit.path, &hit.hash) else {
+            return Ok(None);
+        };
+        let definitions = definitions_in_file(conn, &hit.path, &hit.hash, MAX_OWNER_DEFINITIONS)?;
+        let spans = definitions.iter().map(|d| (d.start_line, d.end_line));
+        let spans: Vec<_> = spans.collect();
+        let (first, last) = ranking.region(&text, &spans, &hit.lines, limit);
+        let shown = text.lines().skip(first - 1).take(last + 1 - first);
+        let shown: Vec<_> = shown.map(findex_core::redact_secrets).collect();
+        let enclosing = containing(conn, &hit.path, &hit.hash, usize::midpoint(first, last))?;
+        Ok(Some(Evidence {
+            kind: if hit.named { "named" } else { "match" },
+            in_test: is_test_path(&hit.path),
+            path: hit.path.clone(),
+            line: first,
+            end_line: last,
+            enclosing: enclosing.into_iter().next().map(|(name, _)| name),
+            text: shown.join("\n"),
+            digest: Some(hit.hash.clone()),
+            relevance_score: 0.7,
+        }))
+    };
+    let mut files = ranking.files.iter();
+    for (place, limit) in
+        (0..MAX_SUSPECTS).map(|n| (n, if n < SUSPECT_REGIONS { region } else { 5 }))
+    {
+        let test = (place + 1 == SUSPECT_REGIONS)
+            .then(|| {
+                let unseen = |hit: &&ranker::Ranked| !report.ranked.contains(&hit.path);
+                let mut tests = ranking.files.iter().filter(unseen);
+                tests.find(|hit| is_test_path(&hit.path) && is_code_path(&hit.path))
+            })
+            .flatten();
+        let test = test.map(|hit| show(hit, limit)).transpose()?.flatten();
+        if let Some(test) = test {
+            candidates.push(test);
+            continue;
+        }
+        for hit in files.by_ref() {
+            if candidates.iter().any(|shown| shown.path == hit.path) {
+                continue;
+            }
+            if let Some(shown) = show(hit, limit)? {
+                report.ranked.push(hit.path.clone());
+                candidates.push(shown);
+                break;
+            }
+            report.stale_results_discarded += 1;
+        }
+    }
+    if candidates.is_empty() {
+        report
+            .missing
+            .push("no indexed text matches the report".to_owned());
+    }
+    Ok(())
+}
+
 /// A name defined in several files: the file the ranker prefers comes first.
 fn rank_definitions(
     conn: &Connection,
@@ -2044,18 +2132,20 @@ fn pack(mut candidates: Vec<Evidence>, report: &mut ContextReport) {
     let tests_first = report.intent == "tests";
     // A concept task asks how the code works, so test code ranks after source.
     let tests_last = report.intent == "concept";
-    candidates.sort_by_key(|e| {
-        let rank = match (e.kind, tests_first && e.in_test) {
-            ("definition", _) => 0,
-            (_, true) => 1,
-            ("call" | "match", _) => 2,
-            ("reference", _) => 3,
-            ("possible call", _) => 4,
-            ("import", _) => 5,
-            _ => 6,
-        };
-        (tests_last && e.in_test, rank)
-    });
+    if report.intent != "report" {
+        candidates.sort_by_key(|e| {
+            let rank = match (e.kind, tests_first && e.in_test) {
+                ("definition", _) => 0,
+                (_, true) => 1,
+                ("call" | "match", _) => 2,
+                ("reference", _) => 3,
+                ("possible call", _) => 4,
+                ("import", _) => 5,
+                _ => 6,
+            };
+            (tests_last && e.in_test, rank)
+        });
+    }
     // Everything but the evidence (header, missing, coverage, footer), plus
     // slack for the footer's TRUNCATED wording and wider counts.
     let mut used = (report.render().len() + 32).div_ceil(4);
@@ -2239,6 +2329,7 @@ impl ContextReport {
                 "references": self.evidence.iter().filter(|e| e.kind == "reference").count(),
                 "imports": self.evidence.iter().filter(|e| e.kind == "import").count(),
                 "matches": self.evidence.iter().filter(|e| e.kind == "match").count(),
+                "named": self.evidence.iter().filter(|e| e.kind == "named").count(),
                 "mentions": self.evidence.iter().filter(|e| e.kind == "mention").count(),
                 "file_heads": self.evidence.iter().filter(|e| e.kind == "file").count(),
             },
@@ -3772,5 +3863,62 @@ void render_duration() {}
             report.evidence[0].enclosing.as_deref(),
             Some("rebuild_auth")
         );
+    }
+
+    const STORY: &str = "It happens on every clean checkout. The documentation does not mention a limit, so I expected the call to finish and return the same value that the previous release returned for this input before last week. Nothing that calls it or tests it has an impact on the result.";
+
+    #[test]
+    fn a_pasted_report_ranks_suspects_and_shows_the_likeliest_test() {
+        let store = "fn open() {}\n\nfn put_record(record: u8) {\n    encode_record(record)\n}\n";
+        let (root, _state, db) = project(&[
+            ("src/db/store.rs", store),
+            ("src/db/encode.rs", "fn encode_record(record: u8) {}\n"),
+            ("src/web/views.rs", "fn save_view() { put_record(1) }\n"),
+            ("src/other.rs", "fn unrelated() {}\n"),
+            ("src/more.rs", "fn record_count() {}\n"),
+            (
+                "tests/store.rs",
+                "fn put_record_saves() { put_record(1) }\n",
+            ),
+            ("CHANGELOG.md", "Saving a record crashed.\n"),
+        ]);
+        let task = format!(
+            "Saving a record crashes\n\n{STORY}\n\nstack:\n   at put_record (/build/src/db/store.rs:4:5)\n"
+        );
+        let report = context_in_db(root.path(), &db, &task, 2000, SyncStats::default());
+        let report = report.expect("context");
+        assert_eq!(report.intent, "report");
+        assert_eq!(report.ranked[0], "src/db/store.rs");
+        let first = &report.evidence[0];
+        assert_eq!((first.kind, first.line, first.end_line), ("named", 3, 5));
+        assert_eq!(first.enclosing.as_deref(), Some("put_record"));
+        let test = report.evidence.iter().position(|e| e.in_test);
+        assert!(
+            test.is_some_and(|place| place < SUSPECT_REGIONS),
+            "{test:?}"
+        );
+        let mut paths: Vec<_> = report.evidence.iter().map(|e| &e.path).collect();
+        paths.sort();
+        paths.dedup();
+        assert_eq!(paths.len(), report.evidence.len(), "a file is shown once");
+        assert!(report.render().contains("not a confirmed cause"));
+        assert!(!report.ranked.iter().any(|path| path == "src/other.rs"));
+    }
+
+    #[test]
+    fn one_short_paragraph_may_still_ask_for_callers() {
+        let (root, _state, db) = project(&[("src/a.rs", "fn flush() {}\nfn b() { flush() }\n")]);
+        let task = format!("Who calls `flush`? {}", STORY.split_at(200).0);
+        let report = context_in_db(root.path(), &db, &task, 1200, SyncStats::default());
+        assert_eq!(report.expect("context").intent, "callers");
+    }
+
+    #[test]
+    fn a_report_about_nothing_here_says_so() {
+        let (root, _state, db) = project(&[("src/a.rs", "fn flush() {}\n")]);
+        let task = "zebra\n".repeat(50);
+        let report = context_in_db(root.path(), &db, &task, 1200, SyncStats::default());
+        let report = report.expect("context");
+        assert!(report.evidence.is_empty() && !report.missing.is_empty());
     }
 }

@@ -19,6 +19,7 @@ REPO = ASSETS.parents[1]
 RESULTS = REPO / "validation" / "results"
 ROUND = RESULTS / "20261225-round2"
 FIRST = RESULTS / "20261225-semble-heldout"
+REPORTS = RESULTS / "20261225-issue-reports"
 EDGE = Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft/Edge/Application/msedge.exe"
 QUESTION = "who calls `should_strip_auth`"
 WIDTH = 880
@@ -136,6 +137,19 @@ def right_file() -> tuple[int, str]:
                  + bars(460, 18, 330, "Same questions, worded like an agent", rows("agent", row(ROUND / "agent-model", "semble")), 100, form))
 
 
+def reports() -> tuple[int, str]:
+    summary = load(REPORTS / "held-out.json")["summary"]
+
+    def rows(metric: str) -> list:
+        systems = (("Findex with the local model", "report+model", "ink"), ("Findex", "report", "second"),
+                   ("Findex, before this update", "baseline", "other"), ("Semble", "semble", "other"))
+        return [(label, 100 * summary[system][metric], color) for label, system, color in systems]
+
+    form = "{:.1f}%".format
+    return 222, (bars(0, 18, 330, "First file is one the fix changed", rows("hit@1"), 100, form)
+                 + bars(460, 18, 330, "One of the first five is", rows("hit@5"), 100, form))
+
+
 def margins() -> tuple[int, str]:
     def paired(name: str) -> tuple:
         got = load(ROUND / f"{name}-vs-semble.json")["all"]["hit@1"]
@@ -145,11 +159,16 @@ def margins() -> tuple[int, str]:
         got = load(ROUND / folder / "semble-issues.json")["results"]["all"]["against_semble"][system]["hit@1"]
         return got["difference"], *got["ci95"]
 
-    groups = [("832 agent-worded questions", paired("agent-model"), paired("agent-lexical")),
+    def full(system: str) -> tuple:
+        got = load(REPORTS / "held-out.json")["against_semble"][system]["hit@1"]
+        return got["difference"], *got["ci95"]
+
+    groups = [("237 full bug reports", full("report+model"), full("report")),
+              ("832 agent-worded questions", paired("agent-model"), paired("agent-lexical")),
               ("832 published questions", paired("original-model"), paired("original-lexical")),
               ("109 commit messages", issues("commits", "findex-model"), issues("commits", "findex-lexical")),
-              ("120 GitHub issues", issues("issues", "findex-model"), issues("issues", "findex-lexical"))]
-    left, right, low, high = 300, 790, -15, 20
+              ("120 issue titles alone", issues("issues", "findex-model"), issues("issues", "findex-lexical"))]
+    left, right, low, high = 300, 790, -15, 25
     at = lambda v: left + (v - low) / (high - low) * (right - left)  # noqa: E731
     bottom = 44 + len(groups) * 62
     out = [line(at(v), 30, at(v), bottom, "soft" if v == 0 else "faint") for v in range(low, high + 1, 5)]
@@ -206,7 +225,7 @@ def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__)
         return 2
-    images = {"cover": cover(Path(sys.argv[1])), "right-file": right_file(), "margins": margins(), "speed": speed(), "lookups": lookups()}
+    images = {"cover": cover(Path(sys.argv[1])), "right-file": right_file(), "reports": reports(), "margins": margins(), "speed": speed(), "lookups": lookups()}
     for name, (height, body) in images.items():
         render(name, height, body)
     return 0

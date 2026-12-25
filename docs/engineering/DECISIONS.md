@@ -212,3 +212,38 @@ file length, depth and name pairs (no gain together), a small neural ranker (+0.
 the benchmark trees have none to measure with.
 
 **Evidence:** FX-BM-023/024/025. **Commit:** 8b4d713.
+
+## FX-DEC-20261225-003 — Read a pasted report as a document, with its own weights
+
+**Context:** The router looked for intent words anywhere. In 136 of 166 development reports it found one and ran a caller, impact or
+test search around whatever name stood in backticks. The instruction remover also joined the report's lines.
+
+**Decision:** `report.rs` recognises a report by length and lines, separates title, prose, code, names and places, and ranks files with
+heads fitted on reports only. `suspects()` shows ten files and five regions within the budget. The output says "suspects, not a
+confirmed cause": the evidence is textual and cannot establish one.
+
+**Rejected, measured on development data:** commit history, test-to-source links, separate trace and name signals, other term counts and
+region sizes (table in the result note). **Not built:** a language model that plans the search or summarises files. Papers report
+the largest gains there, but the coding agent already is that model, and Findex stays local and deterministic.
+
+**Cost:** Shown lines are less precise (0.312 to 0.266, interval touches zero). Two more signals and two more weight tables.
+
+**Evidence:** FX-BM-027/028.
+
+## FX-DEC-20261225-004 — `findex look` is the only command that goes online
+
+**Context:** People contribute to repositories they have not cloned, and an agent spends its first turns learning the layout.
+
+**Decision:** A typed command fetches one commit with the user's own Git, indexes it like any project and writes a Markdown map next
+to it. MCP tools read saved copies through `repo` but cannot fetch, update or remove one, so text inside a repository cannot make an
+agent download another. Update and removal refuse when the copy holds local work.
+
+**Free space:** A download starts only with 3 GB free, read through `fs4` 1.1.0 because the workspace forbids unsafe code. The size of a
+repository is not known beforehand, so this is a floor, not a promise.
+
+**Rejected:** The GitHub API or a built-in HTTP client (tokens, rate limits, a new dependency); a second index format for the map
+(the existing index answers questions); automatic refresh (surprising traffic). **Links:** by unique name, and for
+JavaScript, TypeScript and Python only where the import leads to the defining file. The first version counted any mention
+and called `onMounted` in n8n a local function used by 359 files.
+
+**Evidence:** FX-BM-029.
