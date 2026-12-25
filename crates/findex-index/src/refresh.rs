@@ -159,6 +159,7 @@ pub fn refresh_known_paths_into(
     }
 
     tx.commit()?;
+    super::summary::update(&conn)?;
     if report.sync.indexed + report.sync.removed > 0 {
         super::flush_wal(&conn)?;
     }

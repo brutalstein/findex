@@ -25,6 +25,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         "claude" => launch_claude(args.collect())?,
         "index" => {
             let stats = findex_index::synchronize(&project)?;
+            findex_index::embed(&project)?;
             println!(
                 "Indexed {} changed, {} unchanged, {} removed, {} skipped (examined {})",
                 stats.indexed, stats.unchanged, stats.removed, stats.skipped, stats.examined
@@ -157,8 +158,8 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             let report = findex_index::rank(&project, &query, 10)?;
             for hit in &report.hits {
                 println!(
-                    "{}  score={:.3}  bm25={:.2}  {}",
-                    hit.path, hit.score, hit.bm25_score, hit.reason
+                    "{}:{}  score={:.3}  {}",
+                    hit.path, hit.line, hit.score, hit.reason
                 );
             }
             println!(

@@ -1,4 +1,4 @@
-//! SQLite/FTS5-backed *lexical* code discovery. No embeddings or model calls.
+//! SQLite/FTS5 discovery; file ranking adds optional local static embeddings.
 //! CLI searches reconcile file contents first; the MCP server refreshes through `findex-watch`.
 
 #![deny(clippy::unwrap_used)]
@@ -6,10 +6,14 @@
 #![warn(clippy::all)]
 
 mod context;
+mod dense;
 mod overview;
 mod rank;
+mod ranker;
 mod refresh;
+mod request;
 mod source_reads;
+mod summary;
 mod symbols;
 
 pub use context::{context, context_in_db, ContextReport, Evidence};
@@ -55,6 +59,8 @@ fn cached_connect(db: &Path) -> Result<Arc<Mutex<Connection>>> {
         return Ok(conn.clone());
     }
     let conn = connect(db)?;
+    // Questions read vectors and summaries of many files: map them instead of copying.
+    conn.execute_batch("PRAGMA mmap_size=1073741824;")?;
     let cached = Arc::new(Mutex::new(conn));
     cache.insert(db.to_path_buf(), cached.clone());
     Ok(cached)
@@ -108,6 +114,12 @@ pub struct SearchReport {
     /// True when a bounded candidate window may have omitted lower-ranked matches.
     pub truncated: bool,
     pub retrieval: &'static str,
+}
+
+/// Embed every indexed source file now, so the first task does not wait for it.
+/// Does nothing without the optional model.
+pub fn embed(project: &Path) -> Result<()> {
+    dense::update_all(&connect(&storage_dir(project)?.join("index.sqlite3"))?)
 }
 
 pub fn synchronize(project: &Path) -> Result<SyncStats> {
@@ -208,6 +220,8 @@ fn try_open_schema(db: &Path) -> Result<Connection> {
         if version < LEXICAL_SCHEMA {
             tx.execute_batch(&format!(
                 "DROP TABLE IF EXISTS docs;
+                 DROP TABLE IF EXISTS vectors;
+                 DROP TABLE IF EXISTS summaries;
                  DROP TABLE IF EXISTS files;
                  CREATE TABLE files(
                      id INTEGER PRIMARY KEY,
@@ -228,6 +242,8 @@ fn try_open_schema(db: &Path) -> Result<Connection> {
         tx.commit()?;
     }
     symbols::create_schema(&conn)?;
+    dense::create_schema(&conn)?;
+    summary::create_schema(&conn)?;
     Ok(conn)
 }
 
@@ -359,6 +375,7 @@ pub fn synchronize_into(project: &Path, database: &Path) -> Result<SyncStats> {
                 std::thread::sleep(Duration::from_millis(25));
             }
             Ok(stats) => {
+                summary::update(&conn)?;
                 if stats.indexed + stats.removed > 0 {
                     flush_wal(&conn)?;
                 }
@@ -576,6 +593,8 @@ pub(crate) fn store_document(
         |row| row.get(0),
     )?;
     tx.execute("DELETE FROM docs WHERE rowid = ?1", params![id])?;
+    tx.execute("DELETE FROM vectors WHERE file_id = ?1", params![id])?;
+    tx.execute("DELETE FROM summaries WHERE file_id = ?1", params![id])?;
     tx.execute(
         "INSERT INTO docs(rowid, path, body, terms) VALUES(?1, ?2, ?3, ?4)",
         params![id, path, contents, identifier_terms(path, contents)],
@@ -594,9 +613,23 @@ pub(crate) fn remove_document(tx: &rusqlite::Transaction<'_>, path: &str) -> Res
         .optional()?;
     if let Some(id) = id {
         tx.execute("DELETE FROM docs WHERE rowid = ?1", params![id])?;
+        tx.execute("DELETE FROM vectors WHERE file_id = ?1", params![id])?;
+        tx.execute("DELETE FROM summaries WHERE file_id = ?1", params![id])?;
         tx.execute("DELETE FROM files WHERE id = ?1", params![id])?;
     }
     Ok(())
+}
+
+/// Ranking signals per candidate source file, best first, for offline weight fitting.
+pub fn rank_signals(database: &Path, task: &str) -> Result<Vec<(String, Vec<f32>)>> {
+    let ranking = ranker::rank_files(&connect(database)?, task, false)?;
+    let files = ranking
+        .files
+        .into_iter()
+        .filter(|file| context::is_code_path(&file.path));
+    Ok(files
+        .map(|file| (file.path, file.signals.to_vec()))
+        .collect())
 }
 
 /// Constructs an FTS expression without allowing user input to act as query operators.
@@ -647,39 +680,6 @@ pub fn search_in_db(
     limit: usize,
     sync: SyncStats,
 ) -> Result<SearchReport> {
-    search_ranked_in_db(project, database, query, limit, sync, SearchMode::Lexical)
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum SearchMode {
-    Lexical,
-    Concept,
-    Tests,
-}
-
-pub(crate) fn search_concept_in_db(
-    project: &Path,
-    database: &Path,
-    query: &str,
-    tests_first: bool,
-) -> Result<SearchReport> {
-    let mode = if tests_first {
-        SearchMode::Tests
-    } else {
-        SearchMode::Concept
-    };
-    search_ranked_in_db(project, database, query, 32, SyncStats::default(), mode)
-}
-
-fn search_ranked_in_db(
-    project: &Path,
-    database: &Path,
-    query: &str,
-    limit: usize,
-    sync: SyncStats,
-    mode: SearchMode,
-) -> Result<SearchReport> {
-    let concept = mode != SearchMode::Lexical;
     let mut report = SearchReport {
         hits: Vec::new(),
         sync,
@@ -722,7 +722,7 @@ fn search_ranked_in_db(
         .filter(|c| (*c).is_alphanumeric() || *c == '_')
         .collect::<String>()
         .to_ascii_lowercase();
-    if !concept && identifier.chars().count() >= 3 && identifier.len() <= 256 {
+    if identifier.chars().count() >= 3 && identifier.len() <= 256 {
         let mut rows = symbols::definitions_by_identifier(&conn, &identifier, 64)?;
         let exact = query.trim();
         rows.sort_by(|left, right| {
@@ -778,17 +778,10 @@ fn search_ranked_in_db(
     // Stage 2: BM25 candidates over source text and identifier/path words.
     let mut stmt = conn.prepare_cached(FTS_CANDIDATES_SQL)?;
     let mut bodies = conn.prepare_cached("SELECT body FROM docs WHERE rowid = ?1")?;
-    let mut symbol_names = conn
-        .prepare_cached("SELECT name FROM symbols WHERE path = ?1")
-        .ok();
     // Collect a bounded but generous window before reranking. An extra
     // candidate makes truncation explicit rather than silently claiming
     // completeness after stale-result rejection or multi-term reranking.
-    let candidate_budget = if concept {
-        128
-    } else {
-        (count * 16).clamp(32, 512)
-    };
+    let candidate_budget = (count * 16).clamp(32, 512);
     let result_rows =
         stmt.query_map(params![expression, (candidate_budget + 1) as i64], |row| {
             Ok((
@@ -823,73 +816,18 @@ fn search_ranked_in_db(
             1_usize,
             excerpt_of(body.lines().next().unwrap_or("")),
         );
-        let mut line_terms = Vec::new();
         for (line_index, line) in body.lines().enumerate() {
             let folded_line = line.to_lowercase();
-            let mask = terms.iter().enumerate().fold(0_u16, |mask, (i, term)| {
-                mask | (u16::from(line_has_term(&folded_line, term)) << i)
-            });
-            let matches = mask.count_ones() as usize;
+            let matches = terms
+                .iter()
+                .filter(|term| line_has_term(&folded_line, term))
+                .count();
             if matches > best.0 {
                 best = (matches, line_index + 1, excerpt_of(line));
             }
-            if concept {
-                line_terms.push(mask);
-            }
-        }
-        if concept {
-            let mut best_window = 0;
-            for center in 0..line_terms.len() {
-                let covered = line_terms
-                    [center.saturating_sub(2)..(center + 3).min(line_terms.len())]
-                    .iter()
-                    .fold(0_u16, |mask, line| mask | line)
-                    .count_ones();
-                if covered > best_window {
-                    best_window = covered;
-                    best.1 = center + 1;
-                }
-            }
-            best.2 = excerpt_of(body.lines().nth(best.1 - 1).unwrap_or(""));
-        }
-        let filename_terms = if concept {
-            identifier_terms(
-                Path::new(&path)
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or(""),
-                "",
-            )
-        } else {
-            String::new()
-        };
-        let filename_matches = filename_terms
-            .split_whitespace()
-            .filter(|word| word.chars().count() >= 3 && terms.iter().any(|term| term == word))
-            .count();
-        let mut symbol_ratio = 0.0_f64;
-        if concept {
-            if let Some(names) = symbol_names.as_mut() {
-                let mut words = HashSet::new();
-                if let Ok(rows) = names.query_map(params![path], |row| row.get::<_, String>(0)) {
-                    for name in rows.flatten() {
-                        words.extend(
-                            identifier_terms(&name, "")
-                                .split_whitespace()
-                                .map(str::to_owned)
-                                .collect::<Vec<_>>(),
-                        );
-                    }
-                }
-                symbol_ratio = terms
-                    .iter()
-                    .filter(|term| words.contains(term.as_str()))
-                    .count() as f64
-                    / terms.len().max(1) as f64;
-            }
         }
         candidates.push((
-            (coverage, best.0, filename_matches),
+            (coverage, best.0),
             SearchHit {
                 path,
                 line: best.1,
@@ -898,50 +836,10 @@ fn search_ranked_in_db(
                 match_kind: "lexical",
             },
             indexed_hash,
-            (body.len(), symbol_ratio),
         ));
     }
-    let mean_length =
-        candidates.iter().map(|c| c.3 .0 as f64).sum::<f64>() / candidates.len().max(1) as f64;
     // File coverage first, then same-line co-occurrence (proximity), then BM25.
     candidates.sort_by(|left, right| {
-        if concept {
-            let role = |path: &str| {
-                (
-                    !context::is_code_path(path),
-                    context::is_test_path(path) != (mode == SearchMode::Tests),
-                )
-            };
-            // BM25 is negative: a factor below 1 makes a hit less relevant.
-            let weight = |path: &str| {
-                if context::is_vendored_path(path) {
-                    0.5
-                } else if context::is_auxiliary_path(path) {
-                    0.7
-                } else {
-                    1.0
-                }
-            };
-            let score = |bm25: f64, filename_matches: usize, path: &str, shape: (usize, f64)| {
-                // Filename matches and symbol names are additional fields, not substring
-                // hits: the share of query words that name a definition in the file.
-                bm25 * (1.0 + 2.0 * filename_matches as f64)
-                    * (1.0 + shape.1)
-                    * weight(path)
-                    * length_adjustment(shape.0 as f64, mean_length)
-            };
-            return role(&left.1.path)
-                .cmp(&role(&right.1.path))
-                .then_with(|| {
-                    score(left.1.bm25_score, left.0 .2, &left.1.path, left.3).total_cmp(&score(
-                        right.1.bm25_score,
-                        right.0 .2,
-                        &right.1.path,
-                        right.3,
-                    ))
-                })
-                .then_with(|| left.1.path.cmp(&right.1.path));
-        }
         right
             .0
             .cmp(&left.0)
@@ -950,7 +848,7 @@ fn search_ranked_in_db(
     });
     // Verify only what is returned: hashing every ranked candidate costs one
     // file read per candidate. A stale candidate is skipped, never returned.
-    for (_, hit, indexed_hash, _) in candidates {
+    for (_, hit, indexed_hash) in candidates {
         if report.hits.len() == count {
             report.truncated = true;
             break;
@@ -964,17 +862,6 @@ fn search_ranked_in_db(
         report.hits.push(hit);
     }
     Ok(report)
-}
-
-/// FTS5 fixes BM25's length normalisation at b = 0.75, which punishes the large,
-/// central files that fixes usually touch. Rescale a score toward b = 0.3
-/// (single-occurrence approximation, k1 = 1.2). 0.3 is a round value picked
-/// before measuring, not a literature value: no published sweep of b for
-/// source-file retrieval was found; the evidence is the localization harness.
-fn length_adjustment(length: f64, mean: f64) -> f64 {
-    let ratio = if mean > 0.0 { length / mean } else { 1.0 };
-    let norm = |b: f64| 1.2 * (1.0 - b + b * ratio);
-    (1.0 + norm(0.75)) / (1.0 + norm(0.3))
 }
 
 /// Literal match, or the phrase FTS matched: `to_regex` is the tokens `to regex`.
@@ -1048,16 +935,6 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
     use tempfile::tempdir;
-
-    #[test]
-    fn length_adjustment_relaxes_bm25_length_normalisation_for_large_files() {
-        assert!((length_adjustment(100.0, 100.0) - 1.0).abs() < 1e-9);
-        let long = length_adjustment(1000.0, 100.0);
-        let short = length_adjustment(10.0, 100.0);
-        assert!(long > 1.5 && long < 2.6, "{long}");
-        assert!(short < 1.0 && short > 0.6, "{short}");
-        assert!(length_adjustment(400.0, 100.0) < length_adjustment(800.0, 100.0));
-    }
 
     #[test]
     fn bm25_score_is_serialized_to_three_decimals_without_changing_the_value() {
