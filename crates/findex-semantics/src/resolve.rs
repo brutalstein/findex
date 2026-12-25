@@ -128,7 +128,7 @@ impl Program<'_> {
                     continue;
                 }
                 Slot::Type(Ty::Unknown) => continue,
-                Slot::Var(file, var, _) => {
+                Slot::Var(file, var, at) => {
                     let whole = var.path.is_empty() && var.from == From::Value;
                     // A variable that is assigned more than once stands for itself.
                     if !var.constant && hits.len() > 1 && !self.is_py(*file) {
@@ -152,6 +152,19 @@ impl Program<'_> {
                                 continue;
                             }
                         }
+                    }
+                    // `Setting = Meta("Setting", (Setting,), {})`: rebuilt under its own name.
+                    let mut fixed = fixed;
+                    if self.is_py(*file) && whole && !fixed && hits.len() == 1 {
+                        let ty = self.hit_type(hit);
+                        let same = |d: At| {
+                            let own = &self.files[*file as usize].source[*at as usize..];
+                            let name = self.def(d).name.map(|n| self.text(n));
+                            let rest = name.and_then(|n| own.strip_prefix(&*n));
+                            let more = |c: char| c == '_' || c.is_alphanumeric();
+                            rest.is_some_and(|r| !r.starts_with(more))
+                        };
+                        fixed = matches!(ty, Ty::Class(d, _) | Ty::Func(d, _) if same(d));
                     }
                     (*file, var.value.filter(|_| whole), fixed)
                 }
@@ -181,7 +194,15 @@ impl Program<'_> {
             return Vec::new();
         };
         match var.path[..] {
-            [] => self.expr_hits(file, value),
+            [] => {
+                let mut value = value;
+                while let Expr::Cast(_, inner) | Expr::Same(inner) =
+                    self.files[file as usize].exprs[value as usize].kind
+                {
+                    value = inner;
+                }
+                self.expr_hits(file, value)
+            }
             [Step::Key(name)] => {
                 let ty = self.expr_type(file, value);
                 self.find(&ty, name)

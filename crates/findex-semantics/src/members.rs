@@ -184,6 +184,10 @@ impl Program<'_> {
                     MemberKind::Field(var) => {
                         // What a class declares counts before what its methods assign.
                         let typed = var.ty.is_some();
+                        let method = |h: &Hit| matches!(h.slot, Slot::Def(_));
+                        if python && instance_field && found.iter().any(method) {
+                            continue;
+                        }
                         if declared && !typed {
                             continue;
                         }

@@ -498,6 +498,15 @@ impl Program<'_> {
     /// How many arguments a signature does not take.
     fn misfits(&mut self, at: At, given: Given) -> usize {
         let mut wrong = 0;
+        // `def f(*, cls): …` needs `cls=` written out.
+        if !given.args.iter().any(|a| a.spread) {
+            let missing = |p: &&Param| {
+                p.keyword_only
+                    && !(p.optional || p.rest || p.kwargs)
+                    && !given.args.iter().any(|a| a.name == p.name)
+            };
+            wrong += self.def(at).params.iter().filter(missing).count();
+        }
         let count = given.args.iter().filter(|a| a.name.is_none()).count() as u32;
         for (i, arg) in given.args.iter().enumerate() {
             let Some((place, rest)) = self.filled(at, given.args, i) else {

@@ -238,6 +238,35 @@ impl<'a> Lower<'a> {
     }
 }
 
+/// Parts of a node without the comments that can stand anywhere, even in a field's place.
+pub trait Parts<'t> {
+    fn part(&self, field: &str) -> Option<Node<'t>>;
+    fn inner(&self, index: usize) -> Option<Node<'t>>;
+}
+
+impl<'t> Parts<'t> for Node<'t> {
+    fn part(&self, field: &str) -> Option<Node<'t>> {
+        let first = self.child_by_field_name(field)?;
+        if !first.is_extra() {
+            return Some(first);
+        }
+        let mut cursor = self.walk();
+        let found = self
+            .children_by_field_name(field, &mut cursor)
+            .find(|n| !n.is_extra());
+        found
+    }
+
+    fn inner(&self, index: usize) -> Option<Node<'t>> {
+        let mut cursor = self.walk();
+        let found = self
+            .named_children(&mut cursor)
+            .filter(|n| !n.is_extra())
+            .nth(index);
+        found
+    }
+}
+
 pub fn children<'t>(node: Node<'t>) -> Vec<Node<'t>> {
     let mut cursor = node.walk();
     node.named_children(&mut cursor)

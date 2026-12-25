@@ -1,7 +1,7 @@
 //! TypeScript, TSX and JavaScript to `ir`.
 
 use crate::ir::*;
-use crate::lower::{children, has_token, Lower, MAX_DEPTH};
+use crate::lower::{Parts, children, has_token, Lower, MAX_DEPTH};
 use std::collections::HashMap;
 use tree_sitter::Node;
 
@@ -101,10 +101,10 @@ impl<'a> Lower<'a> {
         for item in items {
             self.statement(*item);
             // `if (!(x instanceof A)) return;` narrows the rest of the block.
-            if item.kind() == "if_statement" && item.child_by_field_name("alternative").is_none() {
+            if item.kind() == "if_statement" && item.part("alternative").is_none() {
                 if let (Some(test), Some(body)) = (
-                    item.child_by_field_name("condition"),
-                    item.child_by_field_name("consequence"),
+                    item.part("condition"),
+                    item.part("consequence"),
                 ) {
                     if leaves(body) {
                         let guards = self.guards_of(test, false, item.end_byte());
@@ -130,7 +130,7 @@ impl<'a> Lower<'a> {
             "export_statement" => self.export(node),
             "lexical_declaration" | "variable_declaration" => self.variables(node),
             "function_declaration" | "generator_function_declaration" | "function_signature" => {
-                let name = node.child_by_field_name("name");
+                let name = node.part("name");
                 let def = self.function(node, DefKind::Function, name);
                 if let Some(name) = name {
                     self.bind(
@@ -144,7 +144,7 @@ impl<'a> Lower<'a> {
             }
             "class_declaration" | "abstract_class_declaration" => {
                 let def = self.class(node);
-                if let Some(name) = node.child_by_field_name("name") {
+                if let Some(name) = node.part("name") {
                     self.bind(
                         self.scope,
                         self.sym(name),
@@ -156,7 +156,7 @@ impl<'a> Lower<'a> {
             }
             "interface_declaration" => self.interface(node),
             "type_alias_declaration" => {
-                let Some(name) = node.child_by_field_name("name") else {
+                let Some(name) = node.part("name") else {
                     return;
                 };
                 let sym = self.sym(name);
@@ -171,7 +171,7 @@ impl<'a> Lower<'a> {
                 let (scope, outer) = (self.scope, self.def);
                 self.enter(def, node, ScopeKind::Block);
                 self.type_params(def, node);
-                let value = node.child_by_field_name("value").map(|v| self.type_expr(v));
+                let value = node.part("value").map(|v| self.type_expr(v));
                 self.d(def).alias = value;
                 self.leave(scope, outer);
             }
@@ -199,12 +199,12 @@ impl<'a> Lower<'a> {
             }
             "statement_block" => self.block(node),
             "if_statement" => {
-                let test = node.child_by_field_name("condition");
+                let test = node.part("condition");
                 if let Some(test) = test {
                     self.value(test);
                 }
                 for (field, yes) in [("consequence", true), ("alternative", false)] {
-                    if let Some(body) = node.child_by_field_name(field) {
+                    if let Some(body) = node.part(field) {
                         let outer = self.scope;
                         let scope = self.push_scope(ScopeKind::Block, self.def, body.start_byte());
                         if let Some(test) = test {
@@ -229,7 +229,7 @@ impl<'a> Lower<'a> {
                 let outer = self.scope;
                 self.push_scope(ScopeKind::Block, self.def, node.start_byte());
                 for field in ["initializer", "condition", "increment", "body"] {
-                    if let Some(part) = node.child_by_field_name(field) {
+                    if let Some(part) = node.part(field) {
                         if part.kind().ends_with("statement")
                             || part.kind().ends_with("declaration")
                             || field == "body"
@@ -244,13 +244,13 @@ impl<'a> Lower<'a> {
             }
             "for_in_statement" => {
                 let outer = self.scope;
-                let value = node.child_by_field_name("right").map(|v| self.value(v));
+                let value = node.part("right").map(|v| self.value(v));
                 self.push_scope(ScopeKind::Block, self.def, node.start_byte());
                 let of = node
-                    .child_by_field_name("operator")
+                    .part("operator")
                     .is_some_and(|o| self.text(o) == "of");
-                if let Some(left) = node.child_by_field_name("left") {
-                    if node.child_by_field_name("kind").is_some() {
+                if let Some(left) = node.part("left") {
+                    if node.part("kind").is_some() {
                         let from = match (of, has_token(node, "await")) {
                             (true, true) => From::AsyncItems,
                             (true, false) => From::Items,
@@ -268,22 +268,22 @@ impl<'a> Lower<'a> {
                         self.value(left);
                     }
                 }
-                if let Some(body) = node.child_by_field_name("body") {
+                if let Some(body) = node.part("body") {
                     self.statement(body);
                 }
                 self.scope = outer;
             }
             "switch_statement" => {
-                let on = node.child_by_field_name("value").map(|v| self.value(v));
+                let on = node.part("value").map(|v| self.value(v));
                 let outer = self.scope;
                 self.push_scope(ScopeKind::Block, self.def, node.start_byte());
                 let mut pending: Vec<ExprId> = Vec::new();
                 for case in node
-                    .child_by_field_name("body")
+                    .part("body")
                     .map(children)
                     .unwrap_or_default()
                 {
-                    let test = case.child_by_field_name("value");
+                    let test = case.part("value");
                     let test_value = test.map(|v| self.value(v));
                     pending.extend(test_value);
                     let body: Vec<Node> = children(case)
@@ -322,8 +322,8 @@ impl<'a> Lower<'a> {
             "catch_clause" => {
                 let outer = self.scope;
                 self.push_scope(ScopeKind::Block, self.def, node.start_byte());
-                if let Some(name) = node.child_by_field_name("parameter") {
-                    let ty = node.child_by_field_name("type").map(|t| self.type_expr(t));
+                if let Some(name) = node.part("parameter") {
+                    let ty = node.part("type").map(|t| self.type_expr(t));
                     let var = Var {
                         ty,
                         value: None,
@@ -333,7 +333,7 @@ impl<'a> Lower<'a> {
                     };
                     self.pattern(name, var, self.scope, node.end_byte());
                 }
-                if let Some(body) = node.child_by_field_name("body") {
+                if let Some(body) = node.part("body") {
                     self.block(body);
                 }
                 self.scope = outer;
@@ -348,7 +348,7 @@ impl<'a> Lower<'a> {
                 }
             }
             "labeled_statement" => {
-                if let Some(body) = node.child_by_field_name("body") {
+                if let Some(body) = node.part("body") {
                     self.statement(body);
                 }
             }
@@ -385,13 +385,13 @@ impl<'a> Lower<'a> {
     }
 
     fn import(&mut self, node: Node) {
-        let Some(module) = node.child_by_field_name("source").map(|s| self.string(s)) else {
+        let Some(module) = node.part("source").map(|s| self.string(s)) else {
             // `import x = require("m")`, `import x = A.B`
             for clause in children(node) {
                 if clause.kind() == "import_require_clause" {
                     let parts = children(clause);
                     if let (Some(name), Some(source)) =
-                        (parts.first(), clause.child_by_field_name("source"))
+                        (parts.first(), clause.part("source"))
                     {
                         let module = self.string(source);
                         self.bind(
@@ -429,7 +429,7 @@ impl<'a> Lower<'a> {
                         );
                     }
                     "namespace_import" => {
-                        if let Some(name) = part.named_child(0) {
+                        if let Some(name) = part.inner(0) {
                             self.bind(
                                 self.scope,
                                 self.sym(name),
@@ -441,10 +441,10 @@ impl<'a> Lower<'a> {
                     }
                     "named_imports" => {
                         for one in children(part) {
-                            let Some(name) = one.child_by_field_name("name") else {
+                            let Some(name) = one.part("name") else {
                                 continue;
                             };
-                            let local = one.child_by_field_name("alias").unwrap_or(name);
+                            let local = one.part("alias").unwrap_or(name);
                             let (from, to) = (
                                 self.names.id(self.text(name).trim_matches(['"', '\''])),
                                 self.sym(local),
@@ -471,13 +471,13 @@ impl<'a> Lower<'a> {
     }
 
     fn export(&mut self, node: Node) {
-        let source = node.child_by_field_name("source").map(|s| self.string(s));
+        let source = node.part("source").map(|s| self.string(s));
         let default = self.names.id("default");
         let decorators: Vec<Node> = children(node)
             .into_iter()
             .filter(|c| c.kind() == "decorator")
             .collect();
-        if let Some(declaration) = node.child_by_field_name("declaration") {
+        if let Some(declaration) = node.part("declaration") {
             let before: HashMap<Sym, usize> = self.file.scopes[self.scope as usize]
                 .names
                 .iter()
@@ -521,7 +521,7 @@ impl<'a> Lower<'a> {
             }
             return;
         }
-        if let Some(value) = node.child_by_field_name("value") {
+        if let Some(value) = node.part("value") {
             let id = self.value(value);
             self.file
                 .exports
@@ -534,10 +534,10 @@ impl<'a> Lower<'a> {
             match part.kind() {
                 "export_clause" => {
                     for one in children(part) {
-                        let Some(name) = one.child_by_field_name("name") else {
+                        let Some(name) = one.part("name") else {
                             continue;
                         };
-                        let to = one.child_by_field_name("alias").unwrap_or(name);
+                        let to = one.part("alias").unwrap_or(name);
                         let from = self.names.id(self.text(name).trim_matches(['"', '\'']));
                         let to = self.names.id(self.text(to).trim_matches(['"', '\'']));
                         match source {
@@ -545,7 +545,7 @@ impl<'a> Lower<'a> {
                                 self.file.imports.push(ImportSite {
                                     at: name.start_byte() as u32,
                                     name: from,
-                                    local: to,
+                                    local: if from == default { from } else { to },
                                     module,
                                 });
                                 self.file
@@ -571,7 +571,7 @@ impl<'a> Lower<'a> {
                     }
                 }
                 "namespace_export" => {
-                    if let (Some(name), Some(module)) = (part.named_child(0), source) {
+                    if let (Some(name), Some(module)) = (part.inner(0), source) {
                         let name = self.names.id(self.text(name).trim_matches(['"', '\'']));
                         self.file
                             .exports
@@ -615,13 +615,13 @@ impl<'a> Lower<'a> {
             .into_iter()
             .filter(|c| c.kind() == "variable_declarator")
         {
-            let Some(name) = one.child_by_field_name("name") else {
+            let Some(name) = one.part("name") else {
                 continue;
             };
-            let ty = one.child_by_field_name("type").map(|t| self.type_expr(t));
+            let ty = one.part("type").map(|t| self.type_expr(t));
             let first = self.file.defs.len();
             let value = one
-                .child_by_field_name("value")
+                .part("value")
                 .map(|v| self.named_value(v, name));
             if let (Some(value), Some(ty)) = (value, ty) {
                 self.context(value, Context::Typed(ty));
@@ -645,7 +645,7 @@ impl<'a> Lower<'a> {
             inner.kind(),
             "parenthesized_expression" | "as_expression" | "satisfies_expression"
         ) {
-            match inner.named_child(0) {
+            match inner.inner(0) {
                 Some(next) => inner = next,
                 None => break,
             }
@@ -659,7 +659,7 @@ impl<'a> Lower<'a> {
                 || name.kind() == "member_expression"
                 || name.kind() == "string")
         {
-            let name = name.child_by_field_name("property").unwrap_or(name);
+            let name = name.part("property").unwrap_or(name);
             let id = match inner.kind() {
                 "class" => self.class_named(inner, Some(name)),
                 _ => self.function(inner, DefKind::Function, Some(name)),
@@ -668,7 +668,7 @@ impl<'a> Lower<'a> {
             // `(…) as T`: used as T, but still this function.
             let cast = Some(value)
                 .filter(|v| v.kind() == "as_expression")
-                .and_then(|v| v.named_child(1));
+                .and_then(|v| v.inner(1));
             return match cast {
                 Some(ty) if ty != inner => {
                     let ty = self.type_expr(ty);
@@ -703,8 +703,8 @@ impl<'a> Lower<'a> {
                         }
                         "pair_pattern" => {
                             if let (Some(key), Some(value)) = (
-                                part.child_by_field_name("key"),
-                                part.child_by_field_name("value"),
+                                part.part("key"),
+                                part.part("value"),
                             ) {
                                 let name = self.string(key);
                                 inner.path.push(Step::Key(name));
@@ -713,8 +713,8 @@ impl<'a> Lower<'a> {
                         }
                         "object_assignment_pattern" => {
                             if let (Some(left), Some(right)) = (
-                                part.child_by_field_name("left"),
-                                part.child_by_field_name("right"),
+                                part.part("left"),
+                                part.part("right"),
                             ) {
                                 let default = self.value(right);
                                 if left.kind() == "shorthand_property_identifier_pattern" {
@@ -725,7 +725,7 @@ impl<'a> Lower<'a> {
                             }
                         }
                         "rest_pattern" => {
-                            if let Some(name) = part.named_child(0) {
+                            if let Some(name) = part.inner(0) {
                                 inner.path.push(Step::Remainder);
                                 self.pattern(name, inner, scope, end);
                             }
@@ -743,7 +743,7 @@ impl<'a> Lower<'a> {
                         "," => index += 1,
                         "[" | "]" | "comment" => {}
                         "rest_pattern" => {
-                            if let Some(name) = part.named_child(0) {
+                            if let Some(name) = part.inner(0) {
                                 let mut inner = var.clone();
                                 inner.path.push(Step::Rest);
                                 self.pattern(name, inner, scope, end);
@@ -759,8 +759,8 @@ impl<'a> Lower<'a> {
             }
             "assignment_pattern" => {
                 if let (Some(left), Some(right)) = (
-                    node.child_by_field_name("left"),
-                    node.child_by_field_name("right"),
+                    node.part("left"),
+                    node.part("right"),
                 ) {
                     let default = self.value(right);
                     let mut inner = var;
@@ -769,7 +769,7 @@ impl<'a> Lower<'a> {
                 }
             }
             "rest_pattern" => {
-                if let Some(name) = node.named_child(0) {
+                if let Some(name) = node.inner(0) {
                     self.pattern(name, var, scope, end);
                 }
             }
@@ -778,11 +778,11 @@ impl<'a> Lower<'a> {
     }
 
     fn type_params(&mut self, def: DefId, node: Node) {
-        let Some(list) = node.child_by_field_name("type_parameters") else {
+        let Some(list) = node.part("type_parameters") else {
             return;
         };
         for one in children(list) {
-            let Some(name) = one.child_by_field_name("name") else {
+            let Some(name) = one.part("name") else {
                 continue;
             };
             let sym = self.sym(name);
@@ -802,12 +802,12 @@ impl<'a> Lower<'a> {
         }
         for (index, one) in children(list).into_iter().enumerate() {
             let bound = one
-                .child_by_field_name("constraint")
-                .and_then(|c| c.named_child(0))
+                .part("constraint")
+                .and_then(|c| c.inner(0))
                 .map(|t| self.type_expr(t));
             let default = one
-                .child_by_field_name("value")
-                .and_then(|c| c.named_child(0))
+                .part("value")
+                .and_then(|c| c.inner(0))
                 .map(|t| self.type_expr(t));
             if let Some(param) = self.d(def).type_params.get_mut(index) {
                 param.bound = bound;
@@ -817,8 +817,8 @@ impl<'a> Lower<'a> {
     }
 
     fn params(&mut self, def: DefId, node: Node) {
-        let list = node.child_by_field_name("parameters");
-        if let Some(single) = node.child_by_field_name("parameter") {
+        let list = node.part("parameters");
+        if let Some(single) = node.part("parameter") {
             let sym = self.sym(single);
             self.d(def).params.push(plain_param(Some(sym)));
             self.bind(
@@ -835,12 +835,12 @@ impl<'a> Lower<'a> {
         };
         for one in list.map(children).unwrap_or_default() {
             let Some(pattern) = one
-                .child_by_field_name("pattern")
-                .or_else(|| one.named_child(0))
+                .part("pattern")
+                .or_else(|| one.inner(0))
             else {
                 continue;
             };
-            let ty = one.child_by_field_name("type").map(|t| self.type_expr(t));
+            let ty = one.part("type").map(|t| self.type_expr(t));
             if pattern.kind() == "this" || self.text(pattern) == "this" {
                 let this = self.names.id("this");
                 let var = Var {
@@ -859,7 +859,7 @@ impl<'a> Lower<'a> {
                 );
                 continue;
             }
-            let default = one.child_by_field_name("value").map(|v| self.value(v));
+            let default = one.part("value").map(|v| self.value(v));
             if let (Some(value), Some(ty)) = (default, ty) {
                 self.context(value, Context::Typed(ty));
             }
@@ -872,7 +872,7 @@ impl<'a> Lower<'a> {
             let index = self.file.defs[def as usize].params.len() as u32;
             let rest = pattern.kind() == "rest_pattern";
             let target = if rest {
-                pattern.named_child(0).unwrap_or(pattern)
+                pattern.inner(0).unwrap_or(pattern)
             } else {
                 pattern
             };
@@ -941,7 +941,7 @@ impl<'a> Lower<'a> {
     }
 
     fn function(&mut self, node: Node, kind: DefKind, name: Option<Node>) -> DefId {
-        let own = node.child_by_field_name("name");
+        let own = node.part("name");
         // `const f = function g() {}` is called `f` outside.
         let name = name.or(own);
         let sym = name.map(|n| self.names.id(self.text(n).trim_matches(['"', '\''])));
@@ -975,14 +975,14 @@ impl<'a> Lower<'a> {
         self.type_params(def, node);
         self.params(def, node);
         let ret = node
-            .child_by_field_name("return_type")
+            .part("return_type")
             .or_else(|| {
                 // `new <T>(): A<T>`
-                node.child_by_field_name("type")
+                node.part("type")
                     .filter(|_| node.kind() == "construct_signature")
             })
             .map(|t| self.type_expr(t));
-        let body = node.child_by_field_name("body");
+        let body = node.part("body");
         let generator = node.kind().starts_with("generator") || has_token(node, "*");
         let is_async = has_token(node, "async");
         let d = self.d(def);
@@ -1008,7 +1008,7 @@ impl<'a> Lower<'a> {
     }
 
     fn decorator(&mut self, node: Node) -> Option<ExprId> {
-        let inner = node.named_child(0)?;
+        let inner = node.inner(0)?;
         let role = if inner.kind() == "call_expression" {
             Role::Value
         } else {
@@ -1022,7 +1022,7 @@ impl<'a> Lower<'a> {
     }
 
     fn class_named(&mut self, node: Node, given: Option<Node>) -> DefId {
-        let name = node.child_by_field_name("name").or(given);
+        let name = node.part("name").or(given);
         let sym = name.map(|n| self.sym(n));
         let def = self.new_def(
             DefKind::Class,
@@ -1040,7 +1040,7 @@ impl<'a> Lower<'a> {
         }
         self.d(def).decorators = decorators;
         self.enter(def, node, ScopeKind::Class);
-        if let (Some(own), "class") = (node.child_by_field_name("name"), node.kind()) {
+        if let (Some(own), "class") = (node.part("name"), node.kind()) {
             self.bind(
                 self.scope,
                 self.sym(own),
@@ -1061,8 +1061,8 @@ impl<'a> Lower<'a> {
             for clause in &clauses {
                 match clause.kind() {
                     "extends_clause" => {
-                        if let Some(value) = clause.child_by_field_name("value") {
-                            let args = clause.child_by_field_name("type_arguments");
+                        if let Some(value) = clause.part("value") {
+                            let args = clause.part("type_arguments");
                             self.base(def, value, args);
                         }
                     }
@@ -1079,7 +1079,7 @@ impl<'a> Lower<'a> {
         self.this = This::Def(def);
         let mut pending: Vec<Node> = Vec::new();
         for member in node
-            .child_by_field_name("body")
+            .part("body")
             .map(children)
             .unwrap_or_default()
         {
@@ -1152,9 +1152,9 @@ impl<'a> Lower<'a> {
             let list = children(a).into_iter().map(|t| self.type_expr(t)).collect();
             self.ty(TypeNode::Tuple(list), a.start_byte())
         });
-        let end = node.child_by_field_name("property").unwrap_or(node);
+        let end = node.part("property").unwrap_or(node);
         let end = if node.kind() == "call_expression" {
-            node.child_by_field_name("function").unwrap_or(node)
+            node.part("function").unwrap_or(node)
         } else {
             end
         };
@@ -1172,7 +1172,7 @@ impl<'a> Lower<'a> {
     fn base_type(&mut self, def: DefId, node: Node, implements: bool) {
         let ty = self.type_expr(node);
         let mut end = node;
-        while let Some(inner) = end.child_by_field_name("name") {
+        while let Some(inner) = end.part("name") {
             end = inner;
         }
         let name = self.sym(end);
@@ -1190,7 +1190,7 @@ impl<'a> Lower<'a> {
     fn key(&mut self, node: Node) -> Option<Sym> {
         match node.kind() {
             "computed_property_name" => {
-                let inner = node.named_child(0)?;
+                let inner = node.inner(0)?;
                 self.value(inner);
                 let text = self.text(inner);
                 match inner.kind() {
@@ -1210,7 +1210,7 @@ impl<'a> Lower<'a> {
         let is_static = has_token(node, "static");
         match node.kind() {
             "method_definition" | "abstract_method_signature" | "method_signature" => {
-                let Some(name) = node.child_by_field_name("name") else {
+                let Some(name) = node.part("name") else {
                     return;
                 };
                 let key = self.key(name);
@@ -1240,13 +1240,13 @@ impl<'a> Lower<'a> {
                 });
             }
             "public_field_definition" | "property_signature" => {
-                let Some(name) = node.child_by_field_name("name") else {
+                let Some(name) = node.part("name") else {
                     return;
                 };
                 let key = self.key(name);
-                let ty = node.child_by_field_name("type").map(|t| self.type_expr(t));
+                let ty = node.part("type").map(|t| self.type_expr(t));
                 let value = node
-                    .child_by_field_name("value")
+                    .part("value")
                     .map(|v| self.named_value(v, name));
                 if let Some(value) = value {
                     if let Some(ty) = ty {
@@ -1284,9 +1284,9 @@ impl<'a> Lower<'a> {
             }
             "index_signature" => {
                 let key = node
-                    .child_by_field_name("index_type")
+                    .part("index_type")
                     .map(|t| self.type_expr(t));
-                let value = node.child_by_field_name("type").map(|t| self.type_expr(t));
+                let value = node.part("type").map(|t| self.type_expr(t));
                 if let (Some(key), Some(value)) = (key, value) {
                     self.d(class).members.push(Member {
                         name: None,
@@ -1311,7 +1311,7 @@ impl<'a> Lower<'a> {
                 });
             }
             "class_static_block" => {
-                if let Some(body) = node.child_by_field_name("body") {
+                if let Some(body) = node.part("body") {
                     self.block(body);
                 }
             }
@@ -1320,7 +1320,7 @@ impl<'a> Lower<'a> {
     }
 
     fn interface(&mut self, node: Node) {
-        let Some(name) = node.child_by_field_name("name") else {
+        let Some(name) = node.part("name") else {
             return;
         };
         let sym = self.sym(name);
@@ -1344,7 +1344,7 @@ impl<'a> Lower<'a> {
             }
         }
         for member in node
-            .child_by_field_name("body")
+            .part("body")
             .map(children)
             .unwrap_or_default()
         {
@@ -1355,7 +1355,7 @@ impl<'a> Lower<'a> {
     }
 
     fn enumeration(&mut self, node: Node) {
-        let Some(name) = node.child_by_field_name("name") else {
+        let Some(name) = node.part("name") else {
             return;
         };
         let sym = self.sym(name);
@@ -1368,12 +1368,12 @@ impl<'a> Lower<'a> {
             node.end_byte(),
         );
         for one in node
-            .child_by_field_name("body")
+            .part("body")
             .map(children)
             .unwrap_or_default()
         {
-            let key = one.child_by_field_name("name").unwrap_or(one);
-            if let Some(value) = one.child_by_field_name("value") {
+            let key = one.part("name").unwrap_or(one);
+            if let Some(value) = one.part("value") {
                 self.value(value);
             }
             let member = self.string(key);
@@ -1394,10 +1394,10 @@ impl<'a> Lower<'a> {
     }
 
     fn namespace(&mut self, node: Node) {
-        let Some(name) = node.child_by_field_name("name") else {
+        let Some(name) = node.part("name") else {
             return;
         };
-        let Some(body) = node.child_by_field_name("body") else {
+        let Some(body) = node.part("body") else {
             return;
         };
         if name.kind() == "string" {
@@ -1468,8 +1468,8 @@ impl<'a> Lower<'a> {
             }
             "member_expression" => {
                 let (Some(object), Some(property)) = (
-                    node.child_by_field_name("object"),
-                    node.child_by_field_name("property"),
+                    node.part("object"),
+                    node.part("property"),
                 ) else {
                     return self.first(node, role);
                 };
@@ -1480,8 +1480,8 @@ impl<'a> Lower<'a> {
                 id
             }
             "subscript_expression" => {
-                let object = node.child_by_field_name("object").map(|n| self.value(n));
-                let index = node.child_by_field_name("index").map(|n| self.value(n));
+                let object = node.part("object").map(|n| self.value(n));
+                let index = node.part("index").map(|n| self.value(n));
                 match (object, index) {
                     (Some(object), Some(index)) => {
                         self.expr(Expr::Index(object, vec![index]), start, start)
@@ -1563,13 +1563,13 @@ impl<'a> Lower<'a> {
             }
             "binary_expression" => {
                 let (Some(left), Some(right)) = (
-                    node.child_by_field_name("left"),
-                    node.child_by_field_name("right"),
+                    node.part("left"),
+                    node.part("right"),
                 ) else {
                     return self.expr(Expr::Prim(Prim::Bool), start, start);
                 };
                 let operator = node
-                    .child_by_field_name("operator")
+                    .part("operator")
                     .map_or("", |o| self.text(o));
                 let left_id = self.value(left);
                 // `a instanceof A && a.m()`: the right side is only read when the left holds.
@@ -1604,7 +1604,7 @@ impl<'a> Lower<'a> {
             }
             "unary_expression" => {
                 let operator = node
-                    .child_by_field_name("operator")
+                    .part("operator")
                     .map_or("", |o| self.text(o));
                 self.children_of(node);
                 let prim = match operator {
@@ -1620,13 +1620,13 @@ impl<'a> Lower<'a> {
                 self.expr(Expr::Prim(Prim::Num), start, start)
             }
             "ternary_expression" => {
-                let test = node.child_by_field_name("condition");
+                let test = node.part("condition");
                 if let Some(test) = test {
                     self.value(test);
                 }
                 let mut sides = Vec::new();
                 for (field, yes) in [("consequence", true), ("alternative", false)] {
-                    if let Some(side) = node.child_by_field_name(field) {
+                    if let Some(side) = node.part(field) {
                         let outer = self.scope;
                         if let Some(test) = test {
                             let guards = self.guards_of(test, yes, side.start_byte());
@@ -1648,8 +1648,8 @@ impl<'a> Lower<'a> {
             }
             "assignment_expression" => self.assignment(node),
             "augmented_assignment_expression" => {
-                let left = node.child_by_field_name("left").map(|n| self.value(n));
-                let right = node.child_by_field_name("right").map(|n| self.value(n));
+                let left = node.part("left").map(|n| self.value(n));
+                let right = node.part("right").map(|n| self.value(n));
                 match (left, right) {
                     (Some(l), Some(r)) => self.expr(Expr::Any(vec![l, r]), start, start),
                     _ => self.expr(Expr::Unknown, start, start),
@@ -1679,7 +1679,7 @@ impl<'a> Lower<'a> {
                 let (mut value, mut ty) = (None, None);
                 for part in &parts {
                     if node.kind() == "type_assertion" && part.kind() == "type_arguments" {
-                        ty = part.named_child(0).map(|t| self.type_expr(t));
+                        ty = part.inner(0).map(|t| self.type_expr(t));
                     } else if value.is_none() {
                         value = Some(self.value(*part));
                     } else {
@@ -1702,7 +1702,7 @@ impl<'a> Lower<'a> {
             }
             "instantiation_expression" => {
                 let inner = self.first(node, role);
-                if let Some(args) = node.child_by_field_name("type_arguments") {
+                if let Some(args) = node.part("type_arguments") {
                     self.type_args(args);
                 }
                 self.expr(Expr::Same(inner), start, start)
@@ -1712,7 +1712,7 @@ impl<'a> Lower<'a> {
                     match child.kind() {
                         "jsx_opening_element" => self.jsx(child),
                         "jsx_closing_element" => {
-                            if let Some(name) = child.child_by_field_name("name") {
+                            if let Some(name) = child.part("name") {
                                 self.jsx_name(name);
                             }
                         }
@@ -1758,7 +1758,7 @@ impl<'a> Lower<'a> {
     }
 
     fn jsx(&mut self, node: Node) {
-        let name = node.child_by_field_name("name");
+        let name = node.part("name");
         if let Some(name) = name {
             self.jsx_name(name);
         }
@@ -1795,7 +1795,7 @@ impl<'a> Lower<'a> {
 
     fn call(&mut self, node: Node, new: bool) -> ExprId {
         let start = node.start_byte();
-        let callee = node.child_by_field_name(if new { "constructor" } else { "function" });
+        let callee = node.part(if new { "constructor" } else { "function" });
         let Some(callee) = callee else {
             return self.expr(Expr::Unknown, start, start);
         };
@@ -1807,14 +1807,14 @@ impl<'a> Lower<'a> {
         };
         let function = self.value_as(callee, if new { Role::New } else { Role::Call });
         let types = node
-            .child_by_field_name("type_arguments")
+            .part("type_arguments")
             .map(|t| self.type_args(t))
             .unwrap_or_default();
-        let arguments = node.child_by_field_name("arguments");
+        let arguments = node.part("arguments");
         // `require("m")` and `import("m")`
         if let (Some(arguments), "identifier" | "import") = (arguments, callee.kind()) {
             if matches!(self.text(callee), "require" | "import") {
-                if let Some(module) = arguments.named_child(0).filter(|a| a.kind() == "string") {
+                if let Some(module) = arguments.inner(0).filter(|a| a.kind() == "string") {
                     let sym = self.string(module);
                     let id = self.expr(Expr::Import(sym), start, start);
                     if callee.kind() == "import" {
@@ -1866,8 +1866,8 @@ impl<'a> Lower<'a> {
             match one.kind() {
                 "pair" => {
                     let (Some(key), Some(value)) = (
-                        one.child_by_field_name("key"),
-                        one.child_by_field_name("value"),
+                        one.part("key"),
+                        one.part("value"),
                     ) else {
                         continue;
                     };
@@ -1918,7 +1918,7 @@ impl<'a> Lower<'a> {
                     });
                 }
                 "method_definition" => {
-                    let Some(name) = one.child_by_field_name("name") else {
+                    let Some(name) = one.part("name") else {
                         continue;
                     };
                     let key = self.key(name);
@@ -1956,8 +1956,8 @@ impl<'a> Lower<'a> {
     fn assignment(&mut self, node: Node) -> ExprId {
         let start = node.start_byte();
         let (Some(left), Some(right)) = (
-            node.child_by_field_name("left"),
-            node.child_by_field_name("right"),
+            node.part("left"),
+            node.part("right"),
         ) else {
             return self.expr(Expr::Unknown, start, start);
         };
@@ -2095,16 +2095,16 @@ impl<'a> Lower<'a> {
             return Vec::new();
         }
         match node.kind() {
-            "parenthesized_expression" => match node.named_child(0) {
+            "parenthesized_expression" => match node.inner(0) {
                 Some(inner) => self.guard(inner, yes, from, depth + 1),
                 None => Vec::new(),
             },
             "unary_expression"
                 if node
-                    .child_by_field_name("operator")
+                    .part("operator")
                     .is_some_and(|o| self.text(o) == "!") =>
             {
-                match node.child_by_field_name("argument") {
+                match node.part("argument") {
                     Some(inner) => self.guard(inner, !yes, from, depth + 1),
                     None => Vec::new(),
                 }
@@ -2133,13 +2133,13 @@ impl<'a> Lower<'a> {
             }
             "binary_expression" => {
                 let (Some(left), Some(right)) = (
-                    node.child_by_field_name("left"),
-                    node.child_by_field_name("right"),
+                    node.part("left"),
+                    node.part("right"),
                 ) else {
                     return Vec::new();
                 };
                 let operator = node
-                    .child_by_field_name("operator")
+                    .part("operator")
                     .map_or("", |o| self.text(o));
                 match operator {
                     "&&" if yes => [
@@ -2179,7 +2179,7 @@ impl<'a> Lower<'a> {
                     "===" | "==" | "!==" | "!=" => {
                         let yes = if operator.starts_with('!') { !yes } else { yes };
                         if left.kind() == "unary_expression" && right.kind() == "string" {
-                            if let Some(inner) = left.child_by_field_name("argument") {
+                            if let Some(inner) = left.part("argument") {
                                 let (value, name) = (self.value(inner), self.string(right));
                                 return match self.file.exprs[value as usize].path {
                                     Some(path) => vec![Guard {
@@ -2234,7 +2234,7 @@ impl<'a> Lower<'a> {
     }
 
     fn type_first(&mut self, node: Node) -> TypeId {
-        match node.named_child(0) {
+        match node.inner(0) {
             Some(inner) => self.type_expr(inner),
             None => self.ty(TypeNode::Unknown, node.start_byte()),
         }
@@ -2243,15 +2243,15 @@ impl<'a> Lower<'a> {
     fn type_ref(&mut self, node: Node, args: Vec<TypeId>) -> TypeId {
         let (name, module) = match node.kind() {
             "nested_type_identifier" | "nested_identifier" => (
-                node.child_by_field_name("name")
-                    .or_else(|| node.child_by_field_name("property"))
+                node.part("name")
+                    .or_else(|| node.part("property"))
                     .unwrap_or(node),
-                node.child_by_field_name("module")
-                    .or_else(|| node.child_by_field_name("object")),
+                node.part("module")
+                    .or_else(|| node.part("object")),
             ),
             "member_expression" => (
-                node.child_by_field_name("property").unwrap_or(node),
-                node.child_by_field_name("object"),
+                node.part("property").unwrap_or(node),
+                node.part("object"),
             ),
             _ => (node, None),
         };
@@ -2292,10 +2292,10 @@ impl<'a> Lower<'a> {
             }
             "generic_type" => {
                 let args = node
-                    .child_by_field_name("type_arguments")
+                    .part("type_arguments")
                     .map(|a| self.type_args(a))
                     .unwrap_or_default();
-                match node.child_by_field_name("name") {
+                match node.part("name") {
                     Some(name) => self.type_ref(name, args),
                     None => self.ty(TypeNode::Unknown, at),
                 }
@@ -2322,9 +2322,9 @@ impl<'a> Lower<'a> {
                     parts.push(match one.kind() {
                         "required_parameter" | "optional_parameter" => {
                             let rest = one
-                                .child_by_field_name("pattern")
+                                .part("pattern")
                                 .is_some_and(|p| p.kind() == "rest_pattern");
-                            let inner = match one.child_by_field_name("type") {
+                            let inner = match one.part("type") {
                                 Some(t) => self.type_expr(t),
                                 None => self.ty(TypeNode::Unknown, at),
                             };
@@ -2344,7 +2344,7 @@ impl<'a> Lower<'a> {
                 self.ty(TypeNode::Rest(inner), at)
             }
             "literal_type" => {
-                let kind = match node.named_child(0) {
+                let kind = match node.inner(0) {
                     Some(inner) if inner.kind() == "string" => TypeNode::Str(self.string(inner)),
                     Some(inner) if inner.kind() == "number" => match self.text(inner).parse() {
                         Ok(n) => TypeNode::Num(n),
@@ -2373,7 +2373,7 @@ impl<'a> Lower<'a> {
                 let def = self.function(node, DefKind::Signature, None);
                 self.this = this;
                 if self.file.defs[def as usize].ret.is_none() {
-                    let ret = node.child_by_field_name("type").map(|t| self.type_expr(t));
+                    let ret = node.part("type").map(|t| self.type_expr(t));
                     self.d(def).ret = ret;
                 }
                 if node.kind() == "constructor_type" {
@@ -2409,12 +2409,12 @@ impl<'a> Lower<'a> {
                 self.ty(TypeNode::Def(def), at)
             }
             "type_query" => {
-                let mut target = node.named_child(0);
+                let mut target = node.inner(0);
                 if let Some(inner) = target.filter(|t| t.kind() == "instantiation_expression") {
-                    if let Some(args) = inner.child_by_field_name("type_arguments") {
+                    if let Some(args) = inner.part("type_arguments") {
                         self.type_args(args);
                     }
-                    target = inner.named_child(0);
+                    target = inner.inner(0);
                 }
                 match target {
                     Some(inner) => {
@@ -2443,7 +2443,7 @@ impl<'a> Lower<'a> {
                 self.push_scope(ScopeKind::Block, self.def, at);
                 let mut parts = Vec::new();
                 for field in ["left", "right", "consequence", "alternative"] {
-                    parts.push(match node.child_by_field_name(field) {
+                    parts.push(match node.part(field) {
                         Some(t) => self.type_expr(t),
                         None => self.ty(TypeNode::Unknown, at),
                     });
@@ -2455,7 +2455,7 @@ impl<'a> Lower<'a> {
                 for bound in children(node).into_iter().skip(1) {
                     self.type_expr(bound);
                 }
-                match node.named_child(0) {
+                match node.inner(0) {
                     Some(name) => {
                         let sym = self.sym(name);
                         self.ty(TypeNode::Infer(sym), at)
@@ -2466,14 +2466,14 @@ impl<'a> Lower<'a> {
             "this_type" | "this" => self.ty(TypeNode::This, at),
             "type_predicate" | "type_predicate_annotation" | "asserts" | "asserts_annotation" => {
                 if let (Some(name), Some(ty)) = (
-                    node.child_by_field_name("name"),
-                    node.child_by_field_name("type"),
+                    node.part("name"),
+                    node.part("type"),
                 ) {
                     let sym = self.sym(name);
                     let ty = self.type_expr(ty);
                     return self.ty(TypeNode::Is(sym, ty), at);
                 }
-                match node.named_child(0) {
+                match node.inner(0) {
                     Some(inner) if inner.kind().starts_with("type_predicate") => {
                         self.type_expr(inner)
                     }
@@ -2500,16 +2500,16 @@ impl<'a> Lower<'a> {
         let outer = self.scope;
         self.push_scope(ScopeKind::Block, self.def, at);
         let name = clause
-            .child_by_field_name("name")
+            .part("name")
             .map_or(0, |n| self.sym(n));
-        let source = match clause.child_by_field_name("type") {
+        let source = match clause.part("type") {
             Some(t) => self.type_expr(t),
             None => self.ty(TypeNode::Unknown, at),
         };
         let renamed = clause
-            .child_by_field_name("alias")
+            .part("alias")
             .map(|t| self.type_expr(t));
-        let value = match holder.child_by_field_name("type") {
+        let value = match holder.part("type") {
             Some(t) => self.type_expr(t),
             None => self.ty(TypeNode::Any, at),
         };
