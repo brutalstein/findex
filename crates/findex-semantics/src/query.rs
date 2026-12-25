@@ -163,7 +163,14 @@ impl Program {
                 }
             }
         }
-        out.into_iter().collect()
+        let mut out: Vec<At> = out.into_iter().collect();
+        self.sort_by_place(&mut out);
+        out
+    }
+
+    /// Files are numbered as they are read, which depends on earlier questions; answers must not.
+    pub(crate) fn sort_by_place(&self, all: &mut [At]) {
+        all.sort_by_cached_key(|at| (self.file(at.0).path.to_string(), at.1));
     }
 
     /// The definition whose name is written at a place, or the innermost one around it.
@@ -594,7 +601,8 @@ impl Program {
             out.capped |= found.capped;
             out.unread += found.unread;
             // One step per caller: its surest and first call.
-            let mut callers: BTreeMap<(Option<At>, String), Relation> = BTreeMap::new();
+            let mut callers: BTreeMap<(String, Option<DefId>), (Option<At>, Relation)> =
+                BTreeMap::new();
             for relation in found.relations {
                 let follows = match relation.link.kind {
                     LinkKind::Call => true,
@@ -606,14 +614,15 @@ impl Program {
                 }
                 let from = relation.link.from.as_ref();
                 let from = from.and_then(|p| self.at(p));
-                let module = from.map_or(relation.link.path.clone(), |_| String::new());
-                let key = (from, module);
-                let better = callers.get(&key).is_none_or(|k| relation.tier < k.tier);
+                let key = (relation.link.path.clone(), from.map(|f| f.1));
+                let better = callers
+                    .get(&key)
+                    .is_none_or(|(_, k)| relation.tier < k.tier);
                 if better {
-                    callers.insert(key, relation);
+                    callers.insert(key, (from, relation));
                 }
             }
-            for ((from, _), relation) in callers {
+            for (from, relation) in callers.into_values() {
                 if out.steps.len() >= limit {
                     out.capped = true;
                     return out;

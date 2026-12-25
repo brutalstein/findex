@@ -590,6 +590,7 @@ impl Program {
         }
         out.sort_unstable();
         out.dedup();
+        self.sort_by_place(&mut out);
         out
     }
 }
