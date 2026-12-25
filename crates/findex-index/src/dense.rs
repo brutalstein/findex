@@ -347,7 +347,7 @@ pub(crate) fn similar_files(conn: &Connection, task: &str) -> Result<Option<Simi
             continue;
         };
         let mut top = [0.0_f32; 4];
-        for passage in rest.chunks_exact(ROW) {
+        for passage in rest.as_chunks::<ROW>().0 {
             let score = cosine(passage, &raw);
             if score > top[3] {
                 top[3] = score;
