@@ -35,7 +35,7 @@ may transmit returned evidence to its provider; respect user consent and enterpr
 - Update: hash every accepted file, replace changed content, remove absent/disallowed paths in a single `BEGIN IMMEDIATE` transaction (concurrent writers wait on the busy timeout instead of failing). Roll back if the safety cap is exceeded. A known file whose read fails for a reason other than absence (locked mid-save) keeps its entry until a later reconciliation can read it.
 - Query: (1) definitions whose normalized name equals the concatenated query (`GitignoreBuilder`, `gitignore builder`, `gitignore_builder`), types before functions before methods; (2) FTS5 candidates ranked by query-term coverage per file, then same-line co-occurrence, then BM25. Only returned hits are re-verified against the current file hash; stale hits are counted, never returned; `truncated` reports remaining candidates. Excerpts pass through `redact_secrets`.
 - MCP: stdio JSON-RPC. Legacy `initialize` (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05) and the 2026-07-28 stateless era (`server/discover`, per-request `_meta` protocol version, `-32022` for unsupported versions) are both served. Oversized frames, invalid JSON and invalid requests get JSON-RPC errors and the server keeps reading. `findex_context` (marked `anthropic/alwaysLoad`), `findex_search`, `findex_symbols`, `findex_find_symbol` and `findex_impact` are exposed; server `instructions` mark returned source as untrusted data.
-- Context engine (`findex-index/src/context.rs`): a rule-based router maps the task text (English and Turkish intent words) to `definition`, `callers`, `tests`, `impact`, `file` or `concept`. Identifier tasks get Tree-sitter definitions plus every word-boundary occurrence in files the FTS index lists, classified as call/reference/import by the following token, with comment lines omitted by a per-language lexer (`//`/`/* */` with nesting for Rust/Swift/Kotlin/Scala, `#`, multi-line and raw strings) and counted. File tasks list the named file's definitions; concept tasks run the lexical query. Evidence is packed greedily under a character/4 token budget; an untruncated report states exhaustive coverage. Call sites are name matches, not type-resolved; relations/SCIP data are not used here.
+- Context engine (`findex-index/src/context.rs`): a rule-based router maps the task text (English and Turkish intent words) to `definition`, `callers`, `tests`, `impact`, `file` or `concept`. Identifier tasks get Tree-sitter definitions plus every word-boundary occurrence in files the FTS index lists, classified as call/reference/import by the following token, with comment lines omitted by a per-language lexer (`//`/`/* */` with nesting for Rust/Swift/Kotlin/Scala, `#`, multi-line and raw strings) and counted. File tasks list the named file's definitions; concept tasks run the lexical query. Lines are chosen as described under region selection below, and evidence is packed under the token budget (an estimate from words, punctuation and characters, not a model tokenizer); an untruncated report states exhaustive coverage. Call sites are name matches, not type-resolved; relations/SCIP data are not used here.
 - Validation: the runner is offline by default; real Claude sessions need `--enable-live-model-tests`, an approval string and subscription checks (`validation/harness/claude_session.py`), and CI asserts that no Claude process is spawned.
 - CLI: no fabricated saving metrics. `findex claude` launches original native CLI; `doctor` warns when environment API key is present without reading its value.
 
@@ -103,9 +103,20 @@ or outdated row is recomputed. Shown lines never come from a summary: they are r
 
 `report.rs` reads a pasted issue report (about 80 words, or 40 over several lines) as a document. It separates title,
 prose, code blocks, names and places: stack frames, file paths, module paths and links with line numbers. `suspects()`
-in `context.rs` then ranks files with their own fitted weights and shows up to ten files and five regions, the last
-one the likeliest test. Regions are at most 80 lines and shrink with the budget. The kind of line is `match` or
+in `context.rs` then ranks files with their own fitted weights and lists up to ten. The best ranked test competes for
+room with them, wherever it is in the ranking. The kind of line is `match` or
 `definition`, never a verdict: ranking says where to look, not what is wrong.
+
+`ranker/regions.rs` decides which lines of the ranked files are shown. It cuts each file along its definitions into
+segments and gives every segment a chance to be needed, from five signals: the task's words that are rare in this file,
+the same for its neighbours, the names of the definitions around it, whether it defines a name from the task, and
+whether the report points at one of its lines. A file has a chance of its own, from its place, its share of the scores, and whether
+it is a test. The budget then goes, step by step, where it buys the most expected lines per token: one more file, or more lines
+around the best place of a file already open. Nothing is reserved for tests, no region has a fixed length, and
+growth stops where lines are unlikely to be needed, so an answer may cost less than its budget. A file opens at a
+segment no better file has shown. A question opens its files in rank order first and grows them with what is left; in a report
+files compete with lines from the start. File order is never changed here. `region_weights.rs` is fitted by
+`validation/harness/fit_regions.py` on development issues only; refit after changing a signal.
 
 `map.rs` writes the map behind `findex look`. A link means one file names something exactly one other file of that
 language family defines outside any class. For JavaScript, TypeScript and Python the import must lead to that file or
@@ -119,8 +130,7 @@ vendored or auxiliary paths. Two are learned per question from the eight best fi
 first pass: definitions those files use, and their directories. They reorder candidates and
 never add one. `ranker_weights.rs` holds its weights, fitted by
 `validation/harness/fit_ranker.py` on the development repositories only, with
-separate weights for one-word lookups. Refit after changing a signal. Snippets
-select the five-line window covering the most query weight. All current source
+separate weights for one-word lookups. Refit after changing a signal. All current source
 checks, candidate/output caps, redaction and rendered budgets still apply.
 
 Three signals need an optional model (`dense.rs`): a static 62,500-token embedding

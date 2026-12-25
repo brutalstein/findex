@@ -5,6 +5,7 @@
 //! Relationship kinds are named for what was actually checked. Call sites are
 //! lexical name matches followed by a call token, not type-resolved calls.
 
+use crate::ranker::regions::{self, FileSignals, Segment, Span, Subject};
 use crate::symbols::{containing, definitions_by_identifier, definitions_in_file, DefinitionRow};
 use crate::{
     cached_connect, excerpt_of, live_source, ranker, report, request, synchronize, Result,
@@ -14,6 +15,7 @@ use findex_core::storage_dir;
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use serde_json::json;
+use std::cell::OnceCell;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -65,7 +67,7 @@ pub struct ContextReport {
     /// True when evidence was left out because of the budget or a scan cap.
     pub truncated: bool,
     pub budget_tokens: usize,
-    /// Estimated as rendered characters / 4; not a model tokenizer count.
+    /// Estimated from words, punctuation and characters; not a model tokenizer count.
     pub used_tokens: usize,
     pub stale_results_discarded: usize,
     pub sync: SyncStats,
@@ -130,10 +132,24 @@ pub fn context_in_db(
         )?;
         if candidates.is_empty() && report.ranked.is_empty() {
             report.intent = "concept";
-            concept(&root, task, &conn, &mut report, &mut candidates)?;
+            concept(
+                &root,
+                task,
+                &conn,
+                &mut report,
+                &mut candidates,
+                &mut Vec::new(),
+            )?;
         }
     } else if report.identifiers.is_empty() || report.intent == "concept" {
-        concept(&root, task, &conn, &mut report, &mut candidates)?;
+        concept(
+            &root,
+            task,
+            &conn,
+            &mut report,
+            &mut candidates,
+            &mut Vec::new(),
+        )?;
     } else {
         for identifier in report.identifiers.clone() {
             let requested_owner = qualifiers.iter().find(|(name, _)| *name == identifier);
@@ -247,21 +263,33 @@ pub fn context_in_db(
                     .to_string(),
             );
             let mut related = Vec::new();
-            concept(&root, task, &conn, &mut report, &mut related)?;
+            concept(
+                &root,
+                task,
+                &conn,
+                &mut report,
+                &mut related,
+                &mut Vec::new(),
+            )?;
             related.extend(candidates);
             candidates = related;
         } else if is_report(task, &report.identifiers) {
             // The named code is one signal among the task's words: the whole
             // task decides the order, for the definitions as well.
             let mut related = Vec::new();
-            concept(&root, task, &conn, &mut report, &mut related)?;
-            let place = |path: &str| related.iter().position(|e| e.path == path);
-            candidates.sort_by_key(|e| {
-                (e.kind == "definition").then(|| place(&e.path).unwrap_or(usize::MAX))
-            });
+            concept(
+                &root,
+                task,
+                &conn,
+                &mut report,
+                &mut related,
+                &mut candidates,
+            )?;
             candidates.extend(related);
         } else if report.intent == "definition" {
             rank_definitions(&conn, task, &mut report, &mut candidates)?;
+            let room = report.budget_tokens.saturating_sub(overhead(&report));
+            fit_definitions(&mut candidates, room, false);
         }
     }
     pack(candidates, &mut report);
@@ -1871,60 +1899,99 @@ fn throw_site(path: &str, lines: &[&str], names: &[String]) -> Option<usize> {
     })
 }
 
-/// The lines shown for one ranked file.
-struct Excerpt {
-    centre: usize,
-    first: usize,
-    last: usize,
-    text: String,
-    /// Centred on the line that raises an exception the task names.
-    raises: bool,
+/// Tokens a text is likely to cost. Four characters each undercounts dense code by a fifth, so
+/// words and runs of punctuation are counted as well, and the larger number holds.
+fn estimate(text: &str) -> usize {
+    let (mut pieces, mut word, mut marks, mut blank) = (0, 0_usize, 0_usize, false);
+    for c in text.chars().chain([' ']) {
+        let in_word = c.is_alphanumeric() || c == '_';
+        if !in_word {
+            pieces += word.div_ceil(6);
+            word = 0;
+        }
+        if in_word || c.is_whitespace() {
+            pieces += marks.div_ceil(2);
+            marks = 0;
+        }
+        if c == '\n' && !blank {
+            pieces += 1;
+        }
+        blank = c == '\n' || blank && c.is_whitespace();
+        word += usize::from(in_word);
+        marks += usize::from(!in_word && !c.is_whitespace());
+    }
+    pieces.max(text.len().div_ceil(4))
 }
 
-/// Excerpts of `files`, each read and verified now; `None` for a stale one.
-fn excerpts(
-    root: &Path,
+/// Tokens one line of evidence is likely to cost.
+pub(crate) fn line_cost(line: &str) -> usize {
+    estimate(&format!("\n  {}", escape_evidence_line(line)))
+}
+
+/// The segments of one ranked file, and the line of each that covers the task best.
+pub(crate) fn file_segments(
+    conn: &Connection,
     ranking: &ranker::Ranking,
-    files: &[ranker::Ranked],
+    hit: &ranker::Ranked,
+    text: &str,
+) -> Result<(Vec<Segment>, Vec<usize>)> {
+    Ok(ranking.segments(text, &spans(conn, hit)?, &hit.lines))
+}
+
+fn spans(conn: &Connection, hit: &ranker::Ranked) -> Result<Vec<Span>> {
+    let rows = definitions_in_file(conn, &hit.path, &hit.hash, MAX_OWNER_DEFINITIONS)?;
+    let span = |row: DefinitionRow| Span {
+        first: row.start_line,
+        last: row.end_line,
+        name: row.name,
+    };
+    Ok(rows.into_iter().map(span).collect())
+}
+
+/// Files read and verified now, each ready to be shown in part; `None` for a stale one.
+/// `names` are exceptions whose raising line opens the file. The flag tells that one did.
+fn subjects(
+    root: &Path,
+    conn: &Connection,
+    ranking: &ranker::Ranking,
+    files: &[(&ranker::Ranked, FileSignals)],
     names: &[String],
-) -> Vec<Option<Excerpt>> {
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
-    let share = files.len().div_ceil(threads).max(1);
-    let read = |hit: &ranker::Ranked| {
+) -> Result<Vec<Option<(Subject, bool)>>> {
+    let known: Vec<_> = files
+        .iter()
+        .map(|(hit, signals)| Ok((*hit, signals, spans(conn, hit)?)))
+        .collect::<Result<_>>()?;
+    let read = |(hit, signals, spans): &(&ranker::Ranked, &FileSignals, Vec<Span>)| {
         let text = live_source(root, &hit.path, &hit.hash)?;
-        let lines: Vec<&str> = text.lines().collect();
+        let source: Vec<&str> = text.lines().collect();
         // A report often points at an exception import. Prefer its verified
         // raise/throw site and cite the enclosing function at that line.
-        let source = !names.is_empty()
+        let acts = !names.is_empty()
             && is_code_path(&hit.path)
             && !is_test_path(&hit.path)
             && !is_vendored_path(&hit.path)
             && !is_auxiliary_path(&hit.path);
-        let throws = if source {
-            throw_site(&hit.path, &lines, names)
-        } else {
-            None
+        let raises = acts
+            .then(|| throw_site(&hit.path, &source, names))
+            .flatten();
+        let (segments, centres) = ranking.segments(&text, spans, &hit.lines);
+        let subject = Subject {
+            chance: regions::file_chance(signals),
+            segments,
+            opening: raises.map(|index| index + 1),
+            costs: vec![OnceCell::new(); source.len()],
+            // `kind path:first-last [enclosing]`, whose name and numbers are not known yet.
+            heading: estimate(&hit.path) + 16,
+            // Secrets are masked in the lines shown, by `region`.
+            lines: source.iter().map(|line| (*line).to_owned()).collect(),
+            centres,
         };
-        let centre = throws.map_or_else(|| ranking.line(&text), |index| index + 1);
-        let first = centre.saturating_sub(2).max(1);
-        let last = (centre + 2).min(lines.len()).max(first);
-        let text = lines
-            .get(first - 1..last)
-            .unwrap_or_default()
-            .iter()
-            .map(|line| findex_core::redact_secrets(line).into_owned())
-            .collect::<Vec<_>>()
-            .join("\n");
-        Some(Excerpt {
-            centre,
-            first,
-            last,
-            text,
-            raises: throws.is_some(),
-        })
+        Some((subject, raises.is_some()))
     };
-    std::thread::scope(|scope| {
-        let workers: Vec<_> = files
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
+    let share = known.len().div_ceil(threads).max(1);
+    Ok(std::thread::scope(|scope| {
+        let workers: Vec<_> = known
             .chunks(share)
             .map(|part| scope.spawn(|| part.iter().map(read).collect::<Vec<_>>()))
             .collect();
@@ -1935,17 +2002,49 @@ fn excerpts(
                     .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
             })
             .collect()
+    }))
+}
+
+/// Lines `first..=last` of a ranked file as evidence.
+fn region(
+    conn: &Connection,
+    hit: &ranker::Ranked,
+    subject: &Subject,
+    (first, last): (usize, usize),
+) -> Result<Evidence> {
+    let best = subject.segments.iter().zip(&subject.centres);
+    let best = best.filter(|(_, line)| (first..=last).contains(line));
+    let best = best.max_by(|(a, _), (b, _)| a.signals[0].total_cmp(&b.signals[0]));
+    let centre = subject.opening.or(best.map(|(_, line)| *line));
+    let centre = centre.unwrap_or(first).clamp(first, last);
+    let enclosing = containing(conn, &hit.path, &hit.hash, centre)?;
+    let shown = subject.lines[first - 1..last].iter();
+    let shown: Vec<_> = shown
+        .map(|line| findex_core::redact_secrets(line))
+        .collect();
+    Ok(Evidence {
+        kind: if hit.named { "named" } else { "match" },
+        in_test: is_test_path(&hit.path),
+        path: hit.path.clone(),
+        line: first,
+        end_line: last,
+        enclosing: enclosing.into_iter().next().map(|(name, _)| name),
+        text: shown.join("\n"),
+        digest: Some(hit.hash.clone()),
+        relevance_score: 0.7,
     })
 }
 
-/// Natural-language task: rank files, each shown at the lines that cover the
-/// task best, inside their enclosing definition with two lines of context.
+/// Natural-language task: rank files and open each, in order, at the lines that answer the
+/// task best. What the budget has left shows more of the likeliest ones. `named` holds what a
+/// name in the task led to: its definitions come first, in the order of their files.
 fn concept(
     root: &Path,
     task: &str,
     conn: &Connection,
     report: &mut ContextReport,
     candidates: &mut Vec<Evidence>,
+    named: &mut Vec<Evidence>,
 ) -> Result<()> {
     let tests_first = report.intent == "tests";
     let ranking = ranker::rank_files(conn, task, tests_first)?;
@@ -1956,73 +2055,95 @@ fn concept(
         report.truncated = true;
         report.missing.push(format!("concept retrieval uses a bounded candidate window and at most {MAX_RANKED} ranked files; narrow the task to inspect more"));
     }
-    let mut raised = Vec::new();
+    let names = if tests_first {
+        Vec::new()
+    } else {
+        report.identifiers.clone()
+    };
+    let roles = ranking.files.iter();
+    let roles: Vec<_> = roles.map(|f| (f.score, is_test_path(&f.path))).collect();
+    let signals = regions::file_signals(&roles);
+    let files: Vec<_> = ranking.files.iter().zip(signals).collect();
+    let (mut hits, mut open, mut raised) = (Vec::new(), Vec::new(), Vec::new());
     // Read a page of files at once; a further page only replaces stale ones.
-    for page in ranking.files.chunks(MAX_RANKED) {
-        if candidates.len() >= MAX_RANKED {
+    for page in files.chunks(MAX_RANKED) {
+        if hits.len() >= MAX_RANKED {
             break;
         }
-        let names: &[String] = if tests_first {
-            &[]
-        } else {
-            &report.identifiers
-        };
-        for (hit, shown) in page.iter().zip(excerpts(root, &ranking, page, names)) {
-            if candidates.len() >= MAX_RANKED {
+        for ((hit, _), subject) in page
+            .iter()
+            .zip(subjects(root, conn, &ranking, page, &names)?)
+        {
+            if hits.len() >= MAX_RANKED {
                 break;
             }
-            let Some(shown) = shown else {
+            let Some((subject, raises)) = subject else {
                 report.stale_results_discarded += 1;
                 continue;
             };
-            if shown.raises {
+            if raises {
                 raised.push(hit.path.clone());
             }
-            let enclosing = containing(conn, &hit.path, &hit.hash, shown.centre)?
-                .into_iter()
-                .next()
-                .map(|(name, _)| name);
-            candidates.push(Evidence {
-                kind: "match",
-                in_test: is_test_path(&hit.path),
-                path: hit.path.clone(),
-                line: shown.first,
-                end_line: shown.last,
-                enclosing,
-                text: shown.text,
-                digest: Some(hit.hash.clone()),
-                relevance_score: 0.7,
-            });
+            hits.push(*hit);
+            open.push(subject);
         }
     }
-    if candidates.is_empty() {
+    if hits.is_empty() {
         report
             .missing
             .push(format!("no indexed text matches: {task}"));
     }
-    // Agents act on source; keep the lexical rank within source and prose.
-    candidates.sort_by_key(|e| !is_code_path(&e.path));
-    for e in candidates.iter() {
-        if report.ranked.len() < 5 && !report.ranked.contains(&e.path) {
-            report.ranked.push(e.path.clone());
-        }
-    }
+    report.ranked = hits.iter().take(5).map(|hit| hit.path.clone()).collect();
     // Break a close tie only for a single throwing file in the verified window.
     if let [path] = raised.as_slice() {
         if let Some(index) = report.ranked.iter().take(3).position(|p| p == path) {
             report.ranked[..=index].rotate_right(1);
         }
     }
+    let room = report.budget_tokens.saturating_sub(overhead(report));
+    let place = |e: &Evidence| hits.iter().position(|hit| hit.path == e.path);
+    named.sort_by_key(|e| (e.kind == "definition").then(|| place(e).unwrap_or(usize::MAX)));
+    report.truncated |= fit_definitions(named, room, true);
+    let definitions: Vec<&Evidence> = named.iter().filter(|e| e.kind == "definition").collect();
+    let spent = definitions.iter().map(|e| estimate(&render_evidence(e)));
+    let budget = room.saturating_sub(spent.sum());
+    let shown = regions::allocate(&open, budget, open.len(), 0.0);
+    report.truncated |= shown.iter().any(Option::is_none);
+    for ((hit, subject), lines) in hits.into_iter().zip(&open).zip(shown) {
+        if let Some(lines) = lines {
+            let mut evidence = region(conn, hit, subject, lines)?;
+            evidence.kind = "match";
+            // Lines of a definition that is shown anyway tell nothing new.
+            let told = |d: &&Evidence| {
+                let end = d.line + d.text.lines().count();
+                d.path == hit.path && d.line <= evidence.line && evidence.end_line < end
+            };
+            if !definitions.iter().any(told) {
+                candidates.push(evidence);
+            }
+        }
+    }
     Ok(())
 }
 
-/// Files listed for a report, and how many of them show a region instead of a few lines.
+/// Files listed for a report; the best ranked test competes with them wherever it is.
 const MAX_SUSPECTS: usize = 10;
-const SUSPECT_REGIONS: usize = 5;
-const MAX_REGION_LINES: usize = 80;
 
-/// Problem report: the files it most likely concerns, each at the definition that covers it
-/// best. The last region goes to the likeliest test file, where the behaviour is pinned down.
+/// The files that compete for the lines of an answer to a report, with their signals.
+pub(crate) fn contenders(ranking: &ranker::Ranking) -> Vec<(&ranker::Ranked, FileSignals)> {
+    let files = &ranking.files;
+    let test = |file: &ranker::Ranked| is_test_path(&file.path) && is_code_path(&file.path);
+    let roles: Vec<_> = files.iter().map(|f| (f.score, test(f))).collect();
+    let mut all = files.iter().zip(regions::file_signals(&roles));
+    let mut picked: Vec<_> = all.by_ref().take(MAX_SUSPECTS).collect();
+    if !picked.iter().any(|(file, _)| test(file)) {
+        picked.extend(all.find(|(file, _)| test(file)));
+    }
+    picked
+}
+
+/// Problem report: the files it most likely concerns. How many are shown and how much of each
+/// depends on how sure the ranking is and on what the budget buys.
 fn suspects(
     root: &Path,
     task: &str,
@@ -2034,66 +2155,95 @@ fn suspects(
     report.identifiers.clear();
     report.scope = "admitted indexed files; BLAKE3 verified when read; files the report most likely concerns, ranked by its words, names, paths and trace; `named` files are in the report itself; suspects, not a confirmed cause";
     report.truncated = ranking.truncated || ranking.files.len() > MAX_SUSPECTS;
-    // About ten tokens a line; a third of the budget is left for the other files.
-    let region = report.budget_tokens * 2 / 3 / 10 / SUSPECT_REGIONS;
-    let region = region.clamp(10, MAX_REGION_LINES);
-    let show = |hit: &ranker::Ranked, limit: usize| -> Result<Option<Evidence>> {
-        let Some(text) = live_source(root, &hit.path, &hit.hash) else {
-            return Ok(None);
-        };
-        let definitions = definitions_in_file(conn, &hit.path, &hit.hash, MAX_OWNER_DEFINITIONS)?;
-        let spans = definitions.iter().map(|d| (d.start_line, d.end_line));
-        let spans: Vec<_> = spans.collect();
-        let (first, last) = ranking.region(&text, &spans, &hit.lines, limit);
-        let shown = text.lines().skip(first - 1).take(last + 1 - first);
-        let shown: Vec<_> = shown.map(findex_core::redact_secrets).collect();
-        let enclosing = containing(conn, &hit.path, &hit.hash, usize::midpoint(first, last))?;
-        Ok(Some(Evidence {
-            kind: if hit.named { "named" } else { "match" },
-            in_test: is_test_path(&hit.path),
-            path: hit.path.clone(),
-            line: first,
-            end_line: last,
-            enclosing: enclosing.into_iter().next().map(|(name, _)| name),
-            text: shown.join("\n"),
-            digest: Some(hit.hash.clone()),
-            relevance_score: 0.7,
-        }))
-    };
-    let mut files = ranking.files.iter();
-    for (place, limit) in
-        (0..MAX_SUSPECTS).map(|n| (n, if n < SUSPECT_REGIONS { region } else { 5 }))
+    let (mut hits, mut open) = (Vec::new(), Vec::new());
+    let files = contenders(&ranking);
+    for ((hit, _), subject) in files
+        .iter()
+        .zip(subjects(root, conn, &ranking, &files, &[])?)
     {
-        let test = (place + 1 == SUSPECT_REGIONS)
-            .then(|| {
-                let unseen = |hit: &&ranker::Ranked| !report.ranked.contains(&hit.path);
-                let mut tests = ranking.files.iter().filter(unseen);
-                tests.find(|hit| is_test_path(&hit.path) && is_code_path(&hit.path))
-            })
-            .flatten();
-        let test = test.map(|hit| show(hit, limit)).transpose()?.flatten();
-        if let Some(test) = test {
-            candidates.push(test);
-            continue;
-        }
-        for hit in files.by_ref() {
-            if candidates.iter().any(|shown| shown.path == hit.path) {
-                continue;
-            }
-            if let Some(shown) = show(hit, limit)? {
-                report.ranked.push(hit.path.clone());
-                candidates.push(shown);
-                break;
-            }
+        let Some((subject, _)) = subject else {
             report.stale_results_discarded += 1;
+            continue;
+        };
+        if report.ranked.len() < MAX_SUSPECTS {
+            report.ranked.push(hit.path.clone());
         }
+        hits.push(*hit);
+        open.push(subject);
     }
-    if candidates.is_empty() {
+    if hits.is_empty() {
         report
             .missing
             .push("no indexed text matches the report".to_owned());
     }
+    // One more file is worth more once the likeliest one has been shown at some length.
+    let discovery = (report.budget_tokens as f32 / 100.0).clamp(10.0, 20.0);
+    let budget = report.budget_tokens.saturating_sub(overhead(report));
+    let shown = regions::allocate(&open, budget, 0, discovery);
+    report.truncated |= shown.iter().any(Option::is_none);
+    let mut found = Vec::new();
+    for ((hit, subject), lines) in hits.into_iter().zip(&open).zip(shown) {
+        if let Some((first, last)) = lines {
+            let worth = subject.chance * (discovery + (last + 1 - first) as f32);
+            found.push((worth, region(conn, hit, subject, (first, last))?));
+        }
+    }
+    // The best ranked file leads, whatever its length; the others follow by worth.
+    if let [_, rest @ ..] = found.as_mut_slice() {
+        rest.sort_by(|a, b| b.0.total_cmp(&a.0));
+    }
+    candidates.extend(found.into_iter().map(|(_, evidence)| evidence));
     Ok(())
+}
+
+/// Fits definition bodies into `room` tokens, so that one long body does not hide where the
+/// others are: the first is shown as far as it leaves room to open the rest, further ones whole
+/// while half the room lasts and then by their opening lines. In a question that only mentions
+/// the name (`aside`), definitions leave the larger half to the files that answer it. True
+/// when some were left out.
+fn fit_definitions(candidates: &mut Vec<Evidence>, room: usize, aside: bool) -> bool {
+    let cost = |evidence: &Evidence| estimate(&render_evidence(evidence));
+    let opening = |evidence: &Evidence| {
+        let lines = evidence.text.lines().take(regions::OPENING);
+        let text = lines.collect::<Vec<_>>().join("\n");
+        Evidence {
+            text,
+            ..evidence.clone()
+        }
+    };
+    let definitions = candidates.iter().filter(|e| e.kind == "definition");
+    let others: usize = definitions.skip(1).map(|e| cost(&opening(e))).sum();
+    let whole = if aside { room / 3 } else { room / 2 };
+    let (mut spent, mut dropped) = (0, false);
+    candidates.retain_mut(|evidence| {
+        if evidence.kind != "definition" {
+            return true;
+        }
+        if spent > 0 && spent + cost(evidence) > whole {
+            *evidence = opening(evidence);
+        } else if spent == 0 {
+            let limit = if aside {
+                whole
+            } else {
+                whole.max(room.saturating_sub(others))
+            };
+            let mut used = estimate(&evidence.path) + 16;
+            let lines: Vec<&str> = evidence.text.lines().collect();
+            let fits = lines.iter().take_while(|line| {
+                used += line_cost(line);
+                used <= limit
+            });
+            let keep = fits.count().max(regions::OPENING.min(lines.len()));
+            evidence.text = lines[..keep].join("\n");
+        }
+        if aside && spent > 0 && spent + cost(evidence) > room / 2 {
+            dropped = true;
+            return false;
+        }
+        spent += cost(evidence);
+        true
+    });
+    dropped
 }
 
 /// A name defined in several files: the file the ranker prefers comes first.
@@ -2146,11 +2296,9 @@ fn pack(mut candidates: Vec<Evidence>, report: &mut ContextReport) {
             (tests_last && e.in_test, rank)
         });
     }
-    // Everything but the evidence (header, missing, coverage, footer), plus
-    // slack for the footer's TRUNCATED wording and wider counts.
-    let mut used = (report.render().len() + 32).div_ceil(4);
+    let mut used = overhead(report);
     for evidence in candidates {
-        let needed = render_evidence(&evidence).len().div_ceil(4);
+        let needed = estimate(&render_evidence(&evidence));
         if used + needed > report.budget_tokens {
             report.truncated = true;
             continue;
@@ -2159,6 +2307,12 @@ fn pack(mut candidates: Vec<Evidence>, report: &mut ContextReport) {
         report.evidence.push(evidence);
     }
     report.used_tokens = used;
+}
+
+/// Everything but the evidence (header, missing, coverage, footer), plus slack for the
+/// footer's TRUNCATED wording and its counts.
+fn overhead(report: &ContextReport) -> usize {
+    estimate(&report.render()) + 16
 }
 
 fn render_header(report: &ContextReport) -> String {
@@ -2266,17 +2420,29 @@ impl ContextReport {
                 out.push_str(&format!("{coverage}\n"));
             }
         }
-        let count = |kind: &str| self.evidence.iter().filter(|e| e.kind == kind).count();
+        let counts = [
+            ("definition", "definitions"),
+            ("call", "calls"),
+            ("possible call", "possible calls"),
+            ("reference", "references"),
+            ("import", "imports"),
+            ("match", "matches"),
+            ("named", "named by the report"),
+            ("mention", "prose mentions"),
+            ("file", "file heads"),
+        ];
+        let counts = counts.iter().filter_map(|(kind, label)| {
+            let count = self.evidence.iter().filter(|e| e.kind == *kind).count();
+            (count > 0).then(|| format!("{count} {label}"))
+        });
+        let counts: Vec<_> = counts.collect();
         out.push_str(&format!(
-            "shown: {} definitions, {} calls, {} possible calls, {} references, {} imports, {} matches, {} prose mentions, {} file heads; ~{}/{} estimated tokens (characters/4, not model-tokenized); {}\n",
-            count("definition"),
-            count("call"),
-            count("possible call"),
-            count("reference"),
-            count("import"),
-            count("match"),
-            count("mention"),
-            count("file"),
+            "shown: {}; ~{}/{} estimated tokens (not model-tokenized); {}\n",
+            if counts.is_empty() {
+                "nothing".to_owned()
+            } else {
+                counts.join(", ")
+            },
             self.used_tokens,
             self.budget_tokens,
             if self.truncated {
@@ -3799,6 +3965,77 @@ void render_duration() {}
     }
 
     #[test]
+    fn a_definition_longer_than_the_budget_is_cut_not_dropped() {
+        let long = format!(
+            "fn poll_everything() {{\n{}}}\n",
+            "    poll_one_more_time(first, second, third);\n".repeat(80)
+        );
+        let (root, _state, db) = project(&[("src/a.rs", &long), ("src/b.rs", &long)]);
+        let report = ask(&root, &db, "poll_everything", 400);
+        assert_eq!(report.intent, "definition");
+        assert_eq!(report.evidence.len(), 2, "one body must not hide the other");
+        let shown = |i: usize| report.evidence[i].text.lines().count();
+        assert!(shown(0) > shown(1) && shown(1) == regions::OPENING);
+        assert!(report.used_tokens <= 400);
+    }
+
+    #[test]
+    fn a_name_in_a_question_leaves_room_for_the_files_that_answer_it() {
+        let named = format!(
+            "struct PacketHeader {{\n{}}}\n",
+            "    field: u8,\n".repeat(38)
+        );
+        let mut files: Vec<(String, String)> = (0..8)
+            .map(|i| (format!("src/part{i}.rs"), named.clone()))
+            .collect();
+        files.push((
+            "src/compress.rs".to_owned(),
+            "fn compress_payload() { apply_compression() }\n".to_owned(),
+        ));
+        let files: Vec<_> = files
+            .iter()
+            .map(|(p, t)| (p.as_str(), t.as_str()))
+            .collect();
+        let (root, _state, db) = project(&files);
+        let task = "how is compression applied to PacketHeader payload bytes";
+        let report = ask(&root, &db, task, 600);
+        assert!(report.evidence.iter().any(|e| e.kind == "definition"));
+        assert!(
+            report.evidence.iter().any(|e| e.path == "src/compress.rs"),
+            "{}",
+            report.render()
+        );
+    }
+
+    #[test]
+    fn a_large_budget_shows_more_of_the_likeliest_file_and_still_opens_the_others() {
+        let body = "    let session = rotate(key);\n".repeat(30);
+        let long = format!("fn rotate_session_key() {{\n{body}}}\n");
+        let (root, _state, db) = project(&[
+            ("src/rotate.rs", &long),
+            ("src/one.rs", "fn one() { session() }\n"),
+            ("src/two.rs", "fn two() { key() }\n"),
+        ]);
+        let shown = |budget| {
+            let report = ask(&root, &db, "session key rotation", budget);
+            assert_eq!(report.ranked[0], "src/rotate.rs");
+            let lines = report.evidence[0].end_line + 1 - report.evidence[0].line;
+            (report.evidence.len(), lines)
+        };
+        let (files, lines) = shown(330);
+        assert!(files == 3 && lines < 32, "{files} {lines}");
+        assert_eq!(shown(2000), (3, 32));
+    }
+
+    #[test]
+    fn dense_code_is_not_undercounted() {
+        assert_eq!(estimate("a(b)[c];"), 6);
+        assert_eq!(estimate(""), 0);
+        let prose = "words of a plain sentence ".repeat(4);
+        assert!(estimate(&prose) >= prose.len().div_ceil(4));
+    }
+
+    #[test]
     fn unknown_identifier_is_reported_missing_not_guessed() {
         let (root, _state, db) = project(&[("src/lib.rs", LIB)]);
         let report = ask(&root, &db, "who calls `does_not_exist_anywhere`", 2000);
@@ -3890,13 +4127,11 @@ void render_duration() {}
         assert_eq!(report.intent, "report");
         assert_eq!(report.ranked[0], "src/db/store.rs");
         let first = &report.evidence[0];
-        assert_eq!((first.kind, first.line, first.end_line), ("named", 3, 5));
+        assert_eq!(first.kind, "named");
+        assert!(first.line <= 3 && first.end_line == 5, "{first:?}");
         assert_eq!(first.enclosing.as_deref(), Some("put_record"));
         let test = report.evidence.iter().position(|e| e.in_test);
-        assert!(
-            test.is_some_and(|place| place < SUSPECT_REGIONS),
-            "{test:?}"
-        );
+        assert!(test.is_some_and(|place| place < 5), "{test:?}");
         let mut paths: Vec<_> = report.evidence.iter().map(|e| &e.path).collect();
         paths.sort();
         paths.dedup();

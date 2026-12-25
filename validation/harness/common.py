@@ -189,9 +189,9 @@ def findex_binary(label: str) -> Path:
 
 
 def isolated_env(state_dir: Path) -> dict:
-    """Findex stores its index under %LOCALAPPDATA%; isolate each system/run."""
+    """Findex stores its index under %LOCALAPPDATA% ($XDG_CACHE_HOME elsewhere); isolate each system/run."""
     env = dict(os.environ)
     state_dir.mkdir(parents=True, exist_ok=True)
-    env["LOCALAPPDATA"] = str(state_dir)
+    env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
     env.pop("FINDEX_CLAUDE_CHILD", None)
     return env

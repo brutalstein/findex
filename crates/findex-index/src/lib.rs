@@ -635,6 +635,30 @@ pub fn rank_signals(database: &Path, task: &str) -> Result<Vec<(String, Vec<f32>
         .collect())
 }
 
+/// One ranked file for offline fitting: its path, its signals, and its segments as first line,
+/// last line and signals.
+pub type FileSegments = (String, Vec<f32>, Vec<(usize, usize, Vec<f32>)>);
+
+/// The files that compete for a place in the answer to `task`, segment by segment.
+pub fn region_signals(database: &Path, task: &str) -> Result<Vec<FileSegments>> {
+    let conn = connect(database)?;
+    let ranking = ranker::rank_files(&conn, task, false)?;
+    let mut out = Vec::new();
+    for (hit, signals) in context::contenders(&ranking) {
+        let text: String = conn.query_row(
+            "SELECT d.body FROM docs AS d JOIN files AS f ON f.id = d.rowid WHERE f.path = ?1",
+            [&hit.path],
+            |row| row.get(0),
+        )?;
+        let (segments, _) = context::file_segments(&conn, &ranking, hit, &text)?;
+        let segments = segments
+            .into_iter()
+            .map(|s| (s.first, s.last, s.signals.to_vec()));
+        out.push((hit.path.clone(), signals.to_vec(), segments.collect()));
+    }
+    Ok(out)
+}
+
 /// Constructs an FTS expression without allowing user input to act as query operators.
 fn fts_query(query: &str) -> Option<(String, Vec<String>)> {
     let terms = split_query_terms(query);
