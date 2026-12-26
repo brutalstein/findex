@@ -5,6 +5,7 @@ Run with a Python that has the packages LocAgent pins (networkx 3.4.2, llama-ind
 0.4.0, tree-sitter 0.21.3 …) and with --locagent pointing at a checkout of github.com/gersteinlab/LocAgent. Nothing of the
 measured projects is run; LocAgent reads them with `ast`.
 
+Names of code in a question are looked up in LocAgent's dictionary of names first, as its search does with the terms it is given.
 In LocAgent a language model picks the search words and the functions to walk from. Without one, `serve` gives the whole
 question to its BM25 search, the first of its tools, and then prints what its graph tool says around the functions found, the
 way its prompt tells the model to use them. This measures the tools, not the agent.
@@ -15,6 +16,7 @@ import argparse
 import json
 import logging
 from pathlib import Path
+import re
 import sys
 
 
@@ -47,7 +49,14 @@ def serve(tree: Path) -> None:
     for line in sys.stdin:
         asked = json.loads(line)
         budget, out, used = 4 * asked["budget"], [], 0
-        found = [n.text for n in retriever.retrieve(asked["question"])]
+        # A model would give its search the names in the question; those it looks up in its dictionary of names first.
+        found = []
+        for word in re.split(r"[\s`,;()\[\]{}\"'?!]+", asked["question"]):
+            word = word.strip(".:")
+            if re.search(r"\w_\w|\w\.\w|[a-z][A-Z]|^_|^[A-Z][a-z]", word) and not asked["question"].startswith(word):
+                last = word.split(".")[-1]
+                found += [n for n in searcher.global_name_dict.get(last, []) if "." not in word or n.endswith(word)][:4]
+        found += [n.text for n in retriever.retrieve(asked["question"])]
         found = [n for n in dict.fromkeys(found) if graph.nodes[n].get("type") in ("function", "class")]
 
         def add(text: str) -> bool:

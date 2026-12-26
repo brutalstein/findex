@@ -95,7 +95,7 @@ fn a_call_that_may_land_in_a_replacing_method_is_only_possible() {
         .through
         .as_deref()
         .expect("declared")
-        .starts_with("Store.save"));
+        .ends_with("app/store.py:2"));
     holds(dir.path(), &found);
 }
 

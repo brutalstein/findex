@@ -27,8 +27,16 @@ const NEAR: usize = 48;
 const FAR: f32 = 0.02;
 /// What a fit to the whole question counts, where 1 is a fit to a half.
 const WHOLE: f32 = 0.5;
+/// How well a definition fits that the question names, where the likeliest other one has 1.
+const NAMED: f32 = 2.0;
 /// Why a path is shown when its ends were not given.
 const FITS: &str = "connects functions that fit the question";
+/// Why a use of a definition is shown that the question names.
+const USES: &str = "uses a definition the question names";
+/// Names in a question that are looked up, definitions one of them may have, and uses of each definition that are shown.
+const MAX_NAMES: usize = 6;
+const MAX_SAME: usize = 4;
+const MAX_USERS: usize = 8;
 /// Definitions one symbol may stand for.
 const MAX_MEANT: usize = 12;
 const MAX_LEADS: usize = 5;
@@ -155,6 +163,31 @@ fn path(program: &mut Program, way: &[Hop], why: String) -> Path {
     Path { why, tier, hops }
 }
 
+/// Words of a question that are written like names of code: `save_all`, `Store.load`, `HttpClient`, `Response`.
+fn names(question: &str) -> Vec<&str> {
+    let mut out: Vec<&str> = Vec::new();
+    for (index, word) in question
+        .split(|c: char| c.is_whitespace() || "`,;()[]{}\"'?!".contains(c))
+        .filter(|w| !w.is_empty())
+        .enumerate()
+    {
+        let word = word.trim_matches(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'));
+        let inner = word.trim_matches('_');
+        let capital = word.starts_with(char::is_uppercase) && index > 0;
+        let mixed = inner.contains(['_', '.']) || inner.chars().skip(1).any(char::is_uppercase);
+        let number = word.starts_with(|c: char| c.is_ascii_digit());
+        if inner.len() > 2
+            && !number
+            && (capital || mixed || inner.len() < word.len())
+            && !out.contains(&word)
+        {
+            out.push(word);
+        }
+    }
+    out.truncate(4 * MAX_NAMES);
+    out
+}
+
 /// The question and its two halves: a question about a connection mostly names one end in each, and the words of one end
 /// drown those of the other.
 fn parts(question: &str) -> Vec<&str> {
@@ -257,7 +290,15 @@ fn run(program: &mut Program, inquiry: &Inquiry, likely: &[Vec<Likely>]) -> Inve
     if !from.is_empty() && !to.is_empty() {
         between(program, &from, &to, &kinds, &bounds, &mut out);
     } else {
-        likeliest = around(program, &from, &to, likely, &kinds, &bounds, &mut out);
+        likeliest = around(
+            program,
+            [&from, &to],
+            &inquiry.question,
+            likely,
+            &kinds,
+            &bounds,
+            &mut out,
+        );
     }
     excerpts(program, &likeliest, &mut out);
     out
@@ -312,14 +353,26 @@ fn between(
 /// At most one end is known. The functions that fit the question are followed, and the ways that connect them come first.
 fn around(
     program: &mut Program,
-    from: &[At],
-    to: &[At],
+    [from, to]: [&[At]; 2],
+    question: &str,
     likely: &[Vec<Likely>],
     kinds: &[Via],
     bounds: &Bounds,
     out: &mut Investigation,
 ) -> Vec<Entity> {
+    let mut said: Vec<At> = Vec::new();
+    let mut looked_up = 0;
+    for name in names(question) {
+        let found = find(program, name);
+        if looked_up < MAX_NAMES && !found.is_empty() {
+            looked_up += 1;
+            if found.len() <= MAX_SAME {
+                said.extend(found);
+            }
+        }
+    }
     let mut walker = Walker::new(program, bounds.work);
+    let said = walker.nodes(&said);
     // How well each function fits the whole question and each half of it.
     let mut fits: BTreeMap<At, [f32; 3]> = BTreeMap::new();
     for (part, some) in likely.iter().enumerate() {
@@ -330,6 +383,9 @@ fn around(
             let fit = &mut fits.entry(at).or_default()[part];
             *fit = fit.max(weight(rank));
         }
+    }
+    for at in &said {
+        fits.insert(*at, [NAMED; 3]);
     }
     let alone = |fit: &[f32; 3]| fit[0].max(fit[1]).max(fit[2]) + 0.2 * (fit[0] + fit[1] + fit[2]);
     let mut seeds: Vec<(At, [f32; 3])> = fits.into_iter().collect();
@@ -362,6 +418,14 @@ fn around(
             ways.push((fit - FAR * way.len() as f32, way));
         }
     }
+    let mut uses: Vec<Hop> = Vec::new();
+    for at in &said {
+        let (mut hops, _) = walker.backward(*at, kinds);
+        let mut seen = BTreeSet::from([*at]);
+        hops.retain(|h| seen.insert(h.from));
+        hops.truncate(MAX_USERS);
+        uses.append(&mut hops);
+    }
     out.definitions_followed = walker.visited;
     drop(walker);
     ways.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -377,6 +441,10 @@ fn around(
         }
         covered.extend(on);
         out.paths.push(path(program, &way, FITS.to_owned()));
+    }
+    for hop in uses {
+        covered.insert(hop.from);
+        out.paths.push(path(program, &[hop], USES.to_owned()));
     }
     let left = seeds.iter().filter(|(at, _)| !covered.contains(at));
     out.candidates = left.map(|(at, _)| entity(program, *at)).collect();
@@ -400,8 +468,11 @@ fn excerpts(program: &mut Program, likeliest: &[Entity], out: &mut Investigation
         shown.extend([one.line, line]);
     };
     let early = likeliest.len().min(FIRST_CANDIDATES);
-    let (first, rest) = out.paths.split_at(out.paths.len().min(1));
-    for (paths, candidates) in [(first, &likeliest[..early]), (rest, &likeliest[early..])] {
+    let (uses, ways): (Vec<&Path>, Vec<&Path>) = out.paths.iter().partition(|p| p.why == USES);
+    let (first, rest) = ways.split_at(ways.len().min(1));
+    let (likely, others) = likeliest.split_at(early);
+    let none: &[Entity] = &[];
+    for (paths, candidates) in [(first, likely), (&uses[..], none), (rest, others)] {
         for hop in paths.iter().flat_map(|p| &p.hops) {
             let inside = hop.path == hop.from.path;
             show(&hop.from, if inside { hop.line } else { hop.from.line });
@@ -487,7 +558,8 @@ impl Investigation {
     #[must_use]
     pub fn render(&self) -> String {
         let mut out = String::new();
-        for (index, path) in self.paths.iter().enumerate() {
+        let (uses, ways): (Vec<&Path>, Vec<&Path>) = self.paths.iter().partition(|p| p.why == USES);
+        for (index, path) in ways.iter().enumerate() {
             let start = path.hops.first().map_or("", |h| &h.from.name);
             let _ = write!(out, "path {}: {start}", index + 1);
             for hop in &path.hops {
@@ -500,9 +572,19 @@ impl Investigation {
                 let _ = write!(out, " {arrow} {}", hop.to.name);
             }
             out.push('\n');
-            if self.paths.len() == 1 || !path.why.starts_with(FITS) {
+            if ways.len() == 1 || !path.why.starts_with(FITS) {
                 let _ = writeln!(out, "  {}", path.why);
             }
+        }
+        let mut used: Vec<(&Entity, Vec<&str>)> = Vec::new();
+        for hop in uses.iter().flat_map(|p| &p.hops) {
+            match used.iter_mut().find(|(to, _)| *to == &hop.to) {
+                Some((_, by)) => by.push(&hop.from.name),
+                None => used.push((&hop.to, vec![&hop.from.name])),
+            }
+        }
+        for (to, by) in used {
+            let _ = writeln!(out, "{} is used by {}", to.name, by.join(", "));
         }
         // Each file once, in the order of its most useful place.
         let mut files: Vec<&str> = Vec::new();
@@ -538,5 +620,31 @@ impl Investigation {
             if self.complete { "complete within the depth" } else { "INCOMPLETE" }
         );
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_of_code_are_told_from_words() {
+        let question = "Does `Store.load` call read_row, _hidden() or HttpClient when the Response of a request is 2.0?";
+        let expected = [
+            "Store.load",
+            "read_row",
+            "_hidden",
+            "HttpClient",
+            "Response",
+        ];
+        assert_eq!(names(question), expected);
+        assert!(names("How does saving a file end up here?").is_empty());
+    }
+
+    #[test]
+    fn a_question_is_cut_between_words() {
+        assert_eq!(parts("one"), ["one"]);
+        assert_eq!(parts(" ab cd ef "), ["ab cd ef", "ab cd", " ef"]);
+        assert_eq!(parts("çok uzun değil").len(), 3);
     }
 }
