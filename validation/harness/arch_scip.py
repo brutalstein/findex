@@ -1,4 +1,5 @@
 """Judges Findex's Rust edges by rust-analyzer's index: arch_scip.py REPO GRAPH.json INDEX.scip
+or, for all: arch_scip.py REPOS GRAPHS INDEXES OUT.json
 
 An edge is right when some name on its lines is defined in, or is the module of, the file it leads to. A `use`
 statement that rust-analyzer binds to another file of the project is found when Findex has a right edge from it.
@@ -101,7 +102,19 @@ def judge(root, graph, index):
     return {"right": right, "wrong": wrong, "unknown": unknown, "found": found, "missed": missed}, bad, lost
 
 
-if __name__ == "__main__":
+def every(repos, graphs, indexes, out):
+    rows = {}
+    for index in sorted(pathlib.Path(indexes).glob("*.scip")):
+        graph = pathlib.Path(graphs) / f"{index.stem}.json"
+        if graph.is_file() and (pathlib.Path(repos) / index.stem).is_dir():
+            rows[index.stem] = judge(pathlib.Path(repos) / index.stem, json.load(open(graph)), index)[0]
+            print(index.stem, rows[index.stem])
+    json.dump(rows, open(out, "w"), indent=1)
+
+
+if __name__ == "__main__" and len(sys.argv) == 5 and sys.argv[4] != "-v":
+    every(*sys.argv[1:])
+elif __name__ == "__main__":
     result, bad, lost = judge(pathlib.Path(sys.argv[1]), json.load(open(sys.argv[2])), sys.argv[3])
     print(json.dumps(result))
     for row in (bad[:12] + ["--"] + lost[:12]) if "-v" in sys.argv else []:

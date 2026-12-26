@@ -2,6 +2,7 @@
 
     arch_group.py corpus CORPUS.json SPLIT GRAPHS GRAPHIFY OUT FINDEX_PARTS CUT_BINARY GRAPHIFY_SOURCE
     arch_group.py academic PROCESSED OUT CUT_BINARY GRAPHIFY_SOURCE NAME... [--sarif DIR]
+    arch_group.py within OUT SYSTEM                    scores all again on the files SYSTEM placed, as the protocol asks for SARIF
     arch_group.py edges CORPUS.json SPLIT GRAPHS GRAPHIFY OUT
 
 Fixed before the held-out projects were opened:
@@ -133,6 +134,18 @@ def academic(args):
         print(name, {s: [round(100 * v[k]) for k in ("mojofm", "a2a", "c2c", "ari")] for s, v in row.items()})
 
 
+def within(args):
+    out, system = pathlib.Path(args[0]), args[1]
+    rows = {}
+    for path in sorted(out.glob("*.json.gz")):
+        saved = json.load(gzip.open(path))
+        if system in saved["groups"]:
+            truth = {f: g for f, g in saved["truth"].items() if f in saved["groups"][system]}
+            rows[path.name.split(".")[0]] = {s: metrics.score({f: g for f, g in groups.items() if f in truth}, truth) for s, groups in saved["groups"].items()}
+    json.dump(rows, open(out / f"scores-{system}.json", "w"), indent=1, sort_keys=True)
+    table(rows)
+
+
 def edges(args):
     listed, split, graphs, rival, out = args
     for row in json.load(open(listed)):
@@ -156,4 +169,4 @@ def edges(args):
 
 
 if __name__ == "__main__":
-    {"corpus": corpus, "academic": academic, "edges": edges}[sys.argv[1]](sys.argv[2:])
+    {"corpus": corpus, "academic": academic, "edges": edges, "within": within}[sys.argv[1]](sys.argv[2:])
