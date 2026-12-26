@@ -10,6 +10,15 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 First release candidate. No earlier version was published.
 
+### Functions a bug report points to (2026-12-25)
+- New: `findex locate` takes a bug report and lists the functions its fix most likely changes, each with lines, reasons and relations. `findex_context` starts its answer to a
+  pasted report with the same list. No language model is called.
+- On 261 held-out reports from 94 repositories, scored once: a changed function comes first in 47.9% and is among the first five in 73.2%; 16.5% and 42.5% before.
+- Against SweRankEmbed-Small on 213 of them: 47.4% to 28.6% first, 73.2% to 57.7% in the first five. On SWE-bench Lite it is behind that model's published numbers
+  (66.1% to 74.5% at ten), and larger rerankers are further ahead. SpIDER was not run.
+- Answers to reports take longer (median 25 ms, 9 before) and show fewer lines at small budgets, because the list takes up to 15%.
+  [Method, tables and limits](validation/results/20261225-function-localization/NOTE.md).
+
 ### Who calls what, bound to the right definition (2026-12-25)
 - New: `findex trace` and the MCP tool `findex_trace` list callers, callees, references, implementations, impact and call paths in TypeScript, JavaScript and
   Python. Each row has its line and says how it is known: `inferred`, `possible` or `unresolved`. No compiler or language server is needed.

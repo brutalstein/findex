@@ -1,7 +1,5 @@
 # Function-level localization: which functions does a bug report want changed?
 
-**Draft:** two measurements are still running; the marked parts and some of the listed files are missing.
-
 2026-12-25. Rules, systems and targets were fixed in [PROTOCOL.md](PROTOCOL.md) before the held-out reports were scored. They were scored once.
 A function the fix changed is not proof of a cause, and nothing here shows that an agent fixes more bugs.
 
@@ -9,17 +7,74 @@ A function the fix changed is not proof of a cause, and nothing here shows that 
 
 | Against | Verdict | Basis |
 |---|---|---|
-| (being measured) | <!--VERDICTS--> | |
+| SweRankEmbed-Small, SWERank's retriever, on held-out reports | **won** | run here; every primary measure, 95% intervals exclude zero |
+| the same on SWE-bench Lite | **lost** at 10 and 20, behind at 5 | published numbers |
+| the same on Loc-Bench | tied | published numbers |
+| the same on SWE-PolyBench | ahead in all three languages, not like for like | published numbers, labels differ |
+| SpIDER | **not comparable** | its judge is a paid model and was not run. Even with a judge that is always right it would be behind at hit@1 and MRR and level elsewhere, on held-out reports |
+| SweRankEmbed-Large and the SweRankLLM rerankers | **not run**; published numbers are ahead of Findex | need a GPU |
+| LocAgent | not run; its published numbers are ahead on SWE-bench Lite and level on Loc-Bench at 10 | paid model |
+| OpenHands with a language model | not run; published numbers far ahead on SWE-PolyBench | paid model |
+| BM25 over functions; file ranking, then functions; Findex before | **won** | run here, all 261 reports |
 
 ## Held-out reports
 
-Being measured. <!--HELD-->
+261 reports of 94 repositories, percent:
+
+| | hit@1 | hit@5 | hit@10 | hit@20 | recall@10 | recall@20 | all@10 | MRR |
+|---|---|---|---|---|---|---|---|---|
+| **Findex** | 47.9 | 73.2 | 81.6 | 89.3 | 63.2 | 73.3 | 50.6 | 59.5 |
+| Findex before | 16.5 | 42.5 | 54.0 | 65.5 | 40.4 | 50.2 | 33.3 | 28.8 |
+| File ranking, then functions | 30.3 | 46.0 | 60.2 | 74.7 | 40.6 | 56.0 | 29.5 | 39.5 |
+| BM25 over functions | 24.5 | 47.1 | 60.2 | 71.6 | 43.5 | 53.9 | 34.1 | 35.7 |
+
+Targets set beforehand were **not met**: hit@1 60%, hit@5 85%, recall@20 90%. By language, hit@1 / hit@5 / recall@20: JavaScript 55.8 / 77.9 / 84.1, Python
+50.0 / 71.7 / 69.7, TypeScript 39.1 / 70.7 / 68.0. Precision of the first five is 20.9%, F1 26.2%: most fixes change one or two functions, so most of a list of five is wrong.
+
+Against SweRankEmbed-Small, on the 213 reports whose snapshot has at most 1,500 functions, as registered:
+
+| | hit@1 | hit@5 | recall@10 | recall@20 | all@10 | MRR |
+|---|---|---|---|---|---|---|
+| Findex | 47.4 | 73.2 | 64.5 | 74.2 | 51.6 | 59.5 |
+| SweRankEmbed-Small | 28.6 | 57.7 | 49.9 | 61.5 | 37.6 | 41.9 |
+| difference | +18.8 [13.0, 24.9] | +15.5 [10.6, 20.5] | +14.6 [9.5, 19.9] | +12.7 [8.2, 17.5] | +14.1 [8.4, 20.2] | +17.6 [13.3, 22.0] |
+| SpIDER with a perfect judge | 28.6 | 71.4 | 65.3 | 76.8 | 51.6 | 47.2 |
+
+Not registered, added afterwards because the rule left out large projects: 22 of the 48 larger snapshots (7 repositories, up to 15,035 functions, taken in order of name until the
+run was stopped to save time). Findex against SweRankEmbed-Small: hit@1 50.0 to 40.9 and hit@5 63.6 to 50.0, both within chance; recall@20 65.2 to 42.9 (+22.3
+[6.9, 36.2]) and all@10 40.9 to 27.3 (+13.6 [3.7, 26.3]). 26 snapshots were not run.
 
 ## Public benchmarks
 
 Run once each with their own labels. Findex numbers are ours; the others are **published, not rerun**.
 
-Being measured. <!--PUBLIC-->
+SWE-bench Lite (274 reports) and Loc-Bench (558 of 560; two repositories are gone). Acc@k: all labelled functions among the first k.
+
+| | Lite @5 | Lite @10 | Lite @20 | Loc-Bench @10 | Loc-Bench @15 |
+|---|---|---|---|---|---|
+| **Findex** | 59.5 [53, 64] | 66.1 [60, 72] | 74.5 [68, 80] | 59.7 [54, 64] | 64.2 |
+| BM25 | 31.8 | 36.9 | | | |
+| SweRankEmbed-Small | 63.1 | 74.5 | 81.8 | 58.6 | 63.4 |
+| SweRankEmbed-Large | 71.9 | 82.1 | | 63.2 | 67.3 |
+| SweRankEmbed-Large + LLM-Large | 81.4 | 88.7 | | 71.3 | 76.3 |
+| LocAgent, Claude 3.5 | 73.4 | 77.4 | | 59.3 | 60.7 |
+
+SWE-PolyBench, recall@20 / all labelled functions among 20:
+
+| | Python (197) | JavaScript (976) | TypeScript (493) |
+|---|---|---|---|
+| **Findex** | .55 / .41 | .64 / .50 | .50 / .39 |
+| SweRankEmbed-Small | .42 / .35 | .52 / .45 | .29 / .21 |
+| SpIDER, neighbours by file | .49 / .40 | .60 / .52 | .35 / .28 |
+| SpIDER, also by calls | .60 / .52 | .66 / .58 | .48 / .42 |
+| OpenHands | .84 / .77 | .93 / .89 | .66 / .62 |
+
+Read the SWE-PolyBench rows with care. SpIDER keeps 29.6% of the TypeScript reports, those with functions its graph knows; here every report with a labelled function
+counts, about twice as many, and every labelled function. The TypeScript figures therefore describe different sets. The intervals are wide, because a few
+repositories hold most reports: Python recall@20 [.41, .69], TypeScript [.30, .66]. microsoft/vscode alone reaches only .30.
+
+The gap on SWE-bench Lite and the lead on held-out reports disagree. Lite holds twelve large, well-known Python projects; the held-out set, 94 mostly smaller ones in three
+languages. The advantage should not be assumed for projects like django or sympy.
 
 ## Does the call graph help?
 
@@ -97,7 +152,7 @@ The shipped build gives the same first 20 functions as the scored one for all 26
 
 ## Files
 
-`holdout-all.txt` all reports; `holdout-with-swerank.txt` the comparison with SWERank; `scores.json.gz` every score per report; `predictions.json.gz` the first 20
+`holdout-all.txt` all reports; `holdout-with-swerank.txt` the registered comparison with SWERank, `holdout-with-larger.txt` with the 22 larger snapshots added; `scores.json.gz` every score per report; `predictions.json.gz` the first 20
 functions per report and system; `public.txt`, `public.json.gz` the public benchmarks; `perf.json` cost; `regions.txt` excerpts.
 
     python validation/harness/fault_corpus.py --help

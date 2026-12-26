@@ -52,6 +52,10 @@ preserved.
 | FX-BM-034 | relations_bench, held-out 2 | the same, 12 repositories, as registered | Linux x64 | Measured 2026-12-25 | 0.861 / 0.085 / 0.155 | 0.927 / 0.905 / 0.916 | Codegraph 0.882, Repowise 0.899 F1; call sites 0.771 against 0.858 and 0.880 | validation/results/20261225-semantic-relations/ |
 | FX-BM-035 | relations_chains, held-out 2 | callers up to three calls away, shipped tool, P / R | Linux x64 | Measured 2026-12-25 | — | 0.981 / 0.921 | recall on development 0.277 before the walk was repaired | validation/results/20261225-semantic-relations/ |
 | FX-BM-036 | relations_perf | callers of one definition over MCP, new question, median; slowest p99 | Linux x64 | Measured 2026-12-25 | 2.3–105 ms; 196 ms | 1.4–3.5 ms; 1,096 ms | Codegraph 0.2 ms; 2.8 ms | validation/results/20261225-semantic-relations/ |
+| FX-BM-037 | fault_bench, 52cf7b9 | changed functions, 261 held-out reports, 94 repositories, hit@1 / hit@5 / recall@20 | Linux x64 | Measured 2026-12-25, run once | 0.165 / 0.425 / 0.502 | 0.479 / 0.732 / 0.733 | on 213 reports 0.474 / 0.732 / 0.742, SweRankEmbed-Small 0.286 / 0.577 / 0.615; targets 0.60 / 0.85 / 0.90 missed | validation/results/20261225-function-localization/ |
+| FX-BM-038 | fault_public, 52cf7b9 | SWE-bench Lite and Loc-Bench, all functions in the first ten | Linux x64 | Measured 2026-12-25 | new | 0.661 and 0.597 | SweRankEmbed-Small as published 0.745 and 0.586 | validation/results/20261225-function-localization/ |
+| FX-BM-039 | fault_public, 52cf7b9 | SWE-PolyBench recall@20, Python / JavaScript / TypeScript | Linux x64 | Measured 2026-12-25 | new | 0.55 / 0.64 / 0.50 | published, other label rules: SweRankEmbed-Small 0.42 / 0.52 / 0.29; SpIDER up to 0.60 / 0.66 / 0.48 | validation/results/20261225-function-localization/ |
+| FX-BM-040 | fault_perf | answer to a report over MCP, 53 reports, p50 / p95 / p99 | Linux x64 | Measured 2026-12-25 | 9 / 32 / 40 ms | 25 / 157 / 276 ms | peak memory p99 27 to 85 MiB | validation/results/20261225-function-localization/ |
 
 ## Notes
 

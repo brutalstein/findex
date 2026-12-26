@@ -5,6 +5,15 @@ Living summary of what Findex has demonstrated, as of **2026-12-25**
 `validation/results/` or a campaign record; campaign records themselves are
 historical and are not rewritten. Machine: native Windows 11, NVMe.
 
+## Functions a bug report points to — 2026-12-25
+
+261 held-out reports, 94 repositories, scored once: a function the fix changed is first in 47.9%, in the first five in 73.2%, recall@20 73.3%; before 16.5%, 42.5%, 50.2%.
+Against SweRankEmbed-Small, run on 213 of them: hit@1 +18.8 points [+13.0, +24.9], hit@5 +15.5 [+10.6, +20.5], recall@20 +12.7 [+8.2, +17.5].
+SWE-bench Lite, all functions in the first ten: 66.1%, that model's published 74.5%: behind. Loc-Bench 59.7% to 58.6%: level.
+Targets missed (60%, 85%, 90%). Call relations did not improve the held-out order. Answers to reports: median 25 ms, 9 before.
+Not shown: SpIDER with its paid judge or the larger rerankers under the same conditions, that agents fix more, accuracy or speed on Windows.
+[Protocol, public benchmarks and limits](../validation/results/20261225-function-localization/NOTE.md).
+
 ## Lines shown under a token budget — 2026-12-25
 
 Semble's own benchmark was reproduced within 0.002, then scored on 42 held-out repositories (832 questions). Recall at 500 / 1,000 / 2,000 / 4,000

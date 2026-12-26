@@ -1,0 +1,10 @@
+sh15         top5   500 precision=0.492 recall=0.018 f1=0.032 context_efficiency=0.695 hit_file=0.343 hit_region=0.230 ndcg500=0.023 lines=13 regions=2
+sh15         top5  1000 precision=0.539 recall=0.077 f1=0.113 context_efficiency=0.724 hit_file=0.435 hit_region=0.286 ndcg500=0.099 lines=53 regions=3
+sh15         top5  2000 precision=0.538 recall=0.151 f1=0.195 context_efficiency=0.721 hit_file=0.509 hit_region=0.324 ndcg500=0.202 lines=120 regions=5
+sh15         top5  4000 precision=0.527 recall=0.281 f1=0.307 context_efficiency=0.734 hit_file=0.512 hit_region=0.339 ndcg500=0.399 lines=287 regions=5
+sh15         all    500 precision=0.491 recall=0.018 f1=0.032 context_efficiency=0.694 hit_file=0.343 hit_region=0.230 ndcg500=0.023 lines=13 regions=2
+sh15         all   1000 precision=0.533 recall=0.077 f1=0.114 context_efficiency=0.715 hit_file=0.454 hit_region=0.292 ndcg500=0.099 lines=55 regions=4
+sh15         all   2000 precision=0.506 recall=0.152 f1=0.193 context_efficiency=0.680 hit_file=0.601 hit_region=0.366 ndcg500=0.202 lines=131 regions=9
+sh15         all   4000 precision=0.508 recall=0.283 f1=0.305 context_efficiency=0.706 hit_file=0.621 hit_region=0.388 ndcg500=0.401 lines=306 regions=10
+sh15 hit@1 0.5868 ms {'n': 167, 'mean': 135.82755078580098, 'variance': 9232.426308617338, 'stdev': 96.08551560259922, 'min': 21.229811500234064, 'p50': 109.9284109996006, 'p95': 335.7797897497221, 'p99': 443.1165442492784, 'max':
+issues 167 failed []
