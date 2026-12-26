@@ -149,11 +149,12 @@ For a report, functions compete as well as files. Each step adds to the one befo
 | Module in `findex-index/src` | What it does |
 |---|---|
 | `ranker/functions.rs` | Collects the functions of the likeliest files and what speaks for each; computes both orders |
-| `ranker/links.rs` | Resolves the files of the leading functions with `findex-semantics`, within a fixed number of steps, and turns uses into signals |
+| `ranker/closer.rs` | Reads the 100 leading functions once more: which part of the report meets which part of them |
 | `ranker/function_weights.rs` | Fitted weights and small trees, written by `validation/harness/fit_functions.py`. Refit after changing a signal |
-| `locate.rs` | Checks hashes, words the reasons, adds relations and open questions |
+| `locate.rs` | Checks hashes, words the reasons, adds relations and open questions; ends the list of an answer with a budget |
+| `ranker/links.rs` | Resolves what the listed functions use with `findex-semantics`, within a fixed number of steps. It does not change the order |
 
-`findex locate` and the suspects in `findex_context` come from the same code. Reasons and choices: `docs/adr/0009-learned-order-of-suspect-functions.md`.
+`findex locate` and the suspects in `findex_context` come from the same code. Reasons and choices: `docs/adr/0009-learned-order-of-suspect-functions.md` and `docs/adr/0010-closer-look-instead-of-relations.md`.
 
 ## Relationships (2026-12-25)
 

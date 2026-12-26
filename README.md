@@ -82,10 +82,10 @@ on, went back to the code as it was before each fix, and pasted the report in. D
 So about half the time the first file is right, and five times out of six the right one is in the first five. Findex shows them as
 suspects. It does not claim to know the cause.
 
-It now also names the function. On 261 other reports, from 94 projects it had never seen, a function the fix changed came first
-in 48% and was among the first five in 73%. Before, that was 17% and 43%. SweRankEmbed-Small, a neural model built for this, got 29% and 58% on
-the 213 of those reports I could run it on, where Findex got 47% and 73%. On SWE-bench Lite, twelve big Python projects, that model's published numbers are better than
-Findex's. [Both sides of it are here](validation/results/20261225-function-localization/NOTE.md).
+It now also names the function. On 232 other reports, from 93 projects it had never seen, a function the fix changed came first
+in 50% and was among the first five in 82%. SweRankEmbed-Small, a neural model built for this, got 35% and 70% on
+the 194 of those reports I could run it on in full, where Findex got 51% and 83%. On SWE-bench Lite, twelve big Python projects, that model's published numbers are better than
+Findex's. The details are [here](validation/results/20261226-function-localization-2/NOTE.md) and, for the public benchmarks, [here](validation/results/20261225-function-localization/NOTE.md).
 
 ### Where the lead is real, and where it isn't
 

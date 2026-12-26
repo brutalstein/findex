@@ -1,11 +1,22 @@
 # Evidence status
 
-Living summary of what Findex has demonstrated, as of **2026-12-25**
+Living summary of what Findex has demonstrated, as of **2026-12-26**
 (version 0.2.0 release candidate, not yet released). Every number points to a committed run under
 `validation/results/` or a campaign record; campaign records themselves are
 historical and are not rewritten. Machine: native Windows 11, NVMe.
 
-## Functions a bug report points to — 2026-12-25
+## Functions a bug report points to, second round — 2026-12-26
+
+232 fresh reports, 93 repositories, scored once by both builds: a changed function first in 50.0%, 45.3% with the first round's build (+4.7 points [+1.2, +8.6]); MRR 63.5, 60.1
+(+3.4 [+1.2, +5.7]). In the first five 81.9%, 80.2% (within chance); recall@20 79.0%, 77.3% (within chance). This set is easier than the first, so compare only within it.
+Targets missed (60%, 85%, 90%). TypeScript hit@1 45.6%, still the lowest. Call relations no longer order anything; embeddings were tried and left out.
+Against SweRankEmbed-Small on the 194 of them with at most 1,500 functions: hit@1 +16.0 [+7.6, +24.3], hit@5 +12.9 [+5.6, +20.0], recall@20 +8.9 [+4.3, +14.0].
+Line recall of `findex_context` at 500 / 1,000 / 2,000 / 4,000 tokens: 0.038 / 0.096 / 0.169 / 0.294, before the list existed 0.024 / 0.089 / 0.171 / 0.296, so the loss is gone.
+Peak memory p99 84 to 40 MiB, slowest warm answers 280 to 174 ms, median 21 to 27 ms, not better.
+Not shown: that agents fix more, accuracy or speed on Windows, other languages. The public benchmarks were not run again.
+[Protocol, ablations and limits](../validation/results/20261226-function-localization-2/NOTE.md).
+
+## Functions a bug report points to, first round — 2026-12-25
 
 261 held-out reports, 94 repositories, scored once: a function the fix changed is first in 47.9%, in the first five in 73.2%, recall@20 73.3%; before 16.5%, 42.5%, 50.2%.
 Against SweRankEmbed-Small, run on 213 of them: hit@1 +18.8 points [+13.0, +24.9], hit@5 +15.5 [+10.6, +20.5], recall@20 +12.7 [+8.2, +17.5].

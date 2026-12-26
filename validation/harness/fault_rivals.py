@@ -22,7 +22,7 @@ import torch
 import torch.nn.functional as F
 
 from fault_bench import bodies
-from fault_corpus import key, load
+from fault_corpus import key, load, rank
 
 PREFIX = "Represent this query for searching relevant code: "
 LIMIT = 1024
@@ -107,17 +107,22 @@ def main() -> int:
     parser.add_argument("--split", action="append", required=True)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--most", type=int, help="leave out snapshots with more functions than this (for a quick look only)")
+    parser.add_argument("--least", type=int, default=0, help="leave out snapshots with fewer functions than this")
+    parser.add_argument("--minutes", type=float, help="start no further report after this time; reports come in the order of the hash of their names")
     parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
     torch.set_num_threads(args.threads)
     encoder = Encoder(args.model)
     kept = Kept(args.home, encoder)
+    begun = time.monotonic()
     for split in args.split:
-        for row in load(args.home, split)[:args.limit]:
+        for row in sorted(load(args.home, split), key=lambda r: rank(r["id"]))[:args.limit]:
+            if args.minutes and time.monotonic() - begun > 60 * args.minutes:
+                break
             out = args.home / "runs" / split / "swerank" / (key(row["id"]) + ".json")
             if out.exists() or not row["truth"]["functions"] and row["official"] is None:
                 continue
-            if args.most and sum(map(len, row["units"].values())) > args.most:
+            if not args.least <= sum(map(len, row["units"].values())) <= (args.most or 10**9):
                 continue
             started, before = time.perf_counter(), len(kept.known)
             found = list(bodies(args.home / "trees" / split / key(row["id"]), row["units"]))

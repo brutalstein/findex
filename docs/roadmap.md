@@ -202,7 +202,10 @@ Evidence: `validation/results/20261225-function-localization/NOTE.md`. Accuracy 
 
 - [x] A pasted report gets an ordered list of functions with reasons, relations and open questions, from the command line and over MCP.
 - [x] Ahead of SweRankEmbed-Small on held-out reports, without a language model.
-- [ ] Hit@1 ≥ 60%, hit@5 ≥ 85%, recall@20 ≥ 90% on held-out reports (47.9%, 73.2%, 73.3%).
+- [ ] Hit@1 ≥ 60%, hit@5 ≥ 85%, recall@20 ≥ 90% on held-out reports (47.9%, 73.2%, 73.3%; second round, on a fresh and easier set, 50.0%, 81.9%, 79.0%).
 - [ ] Level with SweRankEmbed-Small on SWE-bench Lite (behind its published numbers).
-- [ ] Relations that improve the order on held-out reports, or an order without them.
+- [x] Relations that improve the order on held-out reports, or an order without them (now without: `validation/results/20261226-function-localization-2/NOTE.md`).
+- [x] No loss of needed lines in answers to reports because of the list.
+- [ ] A median answer to a report as fast as before the list (9 ms, now 27 ms).
+- [ ] A fresh held-out set for the next change; `holdout` and `holdout2` are used up.
 - [ ] Accuracy and speed measured on Windows.

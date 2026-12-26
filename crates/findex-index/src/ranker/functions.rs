@@ -820,9 +820,10 @@ pub(crate) fn ranked(conn: &Connection, ranking: &Ranking, task: &str) -> Result
     Ok(examined(conn, ranking, task)?.0)
 }
 
-/// Also returns the signals of the closer look, in the order before it.
+/// Indexes and signals of the functions that got a closer look, in the order before it.
 pub(crate) type Closer = Vec<(usize, CloserSignals)>;
 
+/// `ranked`, with the signals of the closer look for fitting.
 pub(crate) fn examined(
     conn: &Connection,
     ranking: &Ranking,

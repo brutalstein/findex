@@ -1,0 +1,41 @@
+# fit_functions.py closer: the shipped fit
+cv first order                     hit@1=46.8 hit@5=73.5 hit@10=81.8 hit@20=87.5 recall@5=53.2 recall@10=63.2 recall@20=71.7 mrr=58.7
+cv after the closer look           hit@1=49.2 hit@5=75.5 hit@10=82.8 hit@20=88.4 recall@5=55.0 recall@10=64.6 recall@20=73.1 mrr=60.8
+
+# ablations with the Rust signals: k100 shipped recipe, k60 closer look at 60, none without text and shape signals, noshape without the kind of code
+k100                               hit@1=49.3 hit@5=75.3 hit@10=82.8 hit@20=88.6 recall@5=54.6 recall@10=64.5 recall@20=73.2 mrr=60.9
+  python                           hit@1=51.8 hit@5=75.2 hit@10=82.6 hit@20=88.4 recall@5=55.0 recall@10=64.3 recall@20=72.9 mrr=62.7
+  javascript                       hit@1=49.0 hit@5=78.2 hit@10=85.6 hit@20=90.2 recall@5=58.9 recall@10=69.3 recall@20=76.9 mrr=61.6
+  typescript                       hit@1=44.6 hit@5=72.6 hit@10=80.5 hit@20=87.5 recall@5=49.9 recall@10=60.1 recall@20=70.3 mrr=56.9
+k60                                hit@1=49.0 hit@5=75.2 hit@10=82.6 hit@20=88.2 recall@5=54.7 recall@10=64.3 recall@20=72.9 mrr=60.7
+  python                           hit@1=52.0 hit@5=75.1 hit@10=82.3 hit@20=88.0 recall@5=54.8 recall@10=64.3 recall@20=72.5 mrr=62.7
+  javascript                       hit@1=48.9 hit@5=78.4 hit@10=84.9 hit@20=90.0 recall@5=59.4 recall@10=68.5 recall@20=76.7 mrr=61.6
+  typescript                       hit@1=43.5 hit@5=72.4 hit@10=80.8 hit@20=86.8 recall@5=49.9 recall@10=60.3 recall@20=70.1 mrr=56.3
+none                               hit@1=47.8 hit@5=74.5 hit@10=81.9 hit@20=87.9 recall@5=54.0 recall@10=63.6 recall@20=72.4 mrr=59.7
+  python                           hit@1=50.3 hit@5=74.9 hit@10=81.3 hit@20=87.4 recall@5=54.4 recall@10=63.4 recall@20=71.9 mrr=61.3
+  javascript                       hit@1=48.1 hit@5=77.4 hit@10=85.3 hit@20=90.0 recall@5=58.3 recall@10=68.7 recall@20=76.5 mrr=60.9
+  typescript                       hit@1=42.8 hit@5=70.8 hit@10=79.8 hit@20=86.8 recall@5=49.2 recall@10=59.3 recall@20=69.5 mrr=55.5
+noshape                            hit@1=48.2 hit@5=75.0 hit@10=82.5 hit@20=88.0 recall@5=54.5 recall@10=64.1 recall@20=72.7 mrr=60.1
+  python                           hit@1=50.8 hit@5=75.1 hit@10=82.2 hit@20=87.6 recall@5=54.7 recall@10=63.9 recall@20=72.2 mrr=61.8
+  javascript                       hit@1=48.0 hit@5=78.3 hit@10=85.3 hit@20=90.0 recall@5=59.0 recall@10=68.7 recall@20=76.7 mrr=60.9
+  typescript                       hit@1=43.4 hit@5=71.8 hit@10=80.4 hit@20=86.7 recall@5=49.8 recall@10=60.1 recall@20=69.7 mrr=56.1
+
+# prototype signals: min close to what was ported, +dense with embeddings, old the first signals only
+min+dense                          hit@1=49.4 hit@5=76.0 hit@10=83.5 hit@20=88.8 recall@5=55.4 recall@10=65.1 recall@20=73.6 mrr=61.2
+    py 52.6/76.1  ja 48.5/78.8  ty 44.0/72.9
+    hit@1 +0.23 [-0.58, +1.02]    hit@5 +0.77 [+0.10, +1.38]    hit@10 +0.49 [-0.03, +1.00]    hit@20 +0.36 [-0.08, +0.79]    recall@5 +0.75 [+0.26, +1.28]    recall@10 +0.31 [-0.08, +0.75]    recall@20 +0.48 [+0.07, +0.88]    mrr +0.37 [-0.08, +0.82]
+min+emb                            hit@1=49.3 hit@5=75.8 hit@10=83.3 hit@20=88.8 recall@5=55.2 recall@10=64.9 recall@20=73.6 mrr=61.1
+    py 52.4/75.9  ja 49.9/78.3  ty 42.9/73.4
+    hit@1 +0.21 [-0.56, +0.98]    hit@5 +0.64 [+0.03, +1.24]    hit@10 +0.31 [-0.23, +0.85]    hit@20 +0.36 [-0.05, +0.77]    recall@5 +0.49 [+0.00, +1.00]    recall@10 +0.11 [-0.32, +0.57]    recall@20 +0.47 [+0.10, +0.86]    mrr +0.18 [-0.26, +0.60]
+min-code                           hit@1=48.7 hit@5=75.5 hit@10=82.7 hit@20=88.2 recall@5=54.9 recall@10=64.5 recall@20=73.0 mrr=60.6
+    py 51.0/75.7  ja 49.7/78.9  ty 43.4/71.8
+    hit@1 -0.44 [-1.20, +0.34]    hit@5 +0.28 [-0.26, +0.80]    hit@10 -0.31 [-0.80, +0.16]    hit@20 -0.21 [-0.60, +0.17]    recall@5 +0.20 [-0.25, +0.63]    recall@10 -0.34 [-0.75, +0.06]    recall@20 -0.12 [-0.45, +0.20]    mrr -0.26 [-0.69, +0.16]
+min-kin                            hit@1=49.1 hit@5=75.4 hit@10=82.7 hit@20=88.5 recall@5=54.8 recall@10=64.4 recall@20=73.2 mrr=60.7
+    py 51.4/75.7  ja 50.2/78.7  ty 43.7/71.8
+    hit@1 -0.03 [-0.72, +0.68]    hit@5 +0.23 [-0.35, +0.77]    hit@10 -0.31 [-0.78, +0.18]    hit@20 +0.08 [-0.28, +0.40]    recall@5 +0.12 [-0.33, +0.55]    recall@10 -0.36 [-0.78, +0.01]    recall@20 +0.04 [-0.27, +0.36]    mrr -0.21 [-0.61, +0.19]
+min                                hit@1=49.3 hit@5=75.2 hit@10=82.7 hit@20=88.5 recall@5=54.6 recall@10=64.4 recall@20=73.2 mrr=60.9
+    py 51.5/75.6  ja 50.8/78.4  ty 43.8/71.4
+    hit@1 +0.21 [-0.50, +0.94]    hit@5 +0.00 [-0.60, +0.56]    hit@10 -0.31 [-0.79, +0.16]    hit@20 +0.08 [-0.28, +0.44]    recall@5 -0.07 [-0.52, +0.40]    recall@10 -0.37 [-0.80, +0.05]    recall@20 +0.07 [-0.24, +0.41]    mrr -0.01 [-0.41, +0.40]
+old                                hit@1=47.8 hit@5=73.6 hit@10=81.6 hit@20=87.9 recall@5=53.4 recall@10=63.3 recall@20=72.5 mrr=59.5
+    py 50.8/74.0  ja 48.1/76.8  ty 41.7/69.9
+    hit@1 -1.34 [-2.17, -0.48]    hit@5 -1.54 [-2.31, -0.83]    hit@10 -1.46 [-2.09, -0.84]    hit@20 -0.51 [-0.99, -0.07]    recall@5 -1.27 [-1.85, -0.71]    recall@10 -1.48 [-2.03, -0.96]    recall@20 -0.70 [-1.14, -0.24]    mrr -1.39 [-1.91, -0.85]

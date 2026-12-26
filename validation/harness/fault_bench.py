@@ -205,6 +205,8 @@ def main() -> int:
     parser.add_argument("--system", action="append", required=True, help="bm25; NAME=PATH of a Findex executable; NAME=shown:PATH of one without `locate`; NAME=files:SHOWN for functions inside its files")
     parser.add_argument("--against")
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--least", type=int, default=0, help="score: only snapshots with at least this many functions")
+    parser.add_argument("--most", type=int, default=10**9, help="score: only snapshots with at most this many functions")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
@@ -227,6 +229,9 @@ def main() -> int:
             wanted = {tuple(f[:3]) for f in row["truth"]["functions"]}
             if not wanted:
                 left["no existing function changed"] += 1
+                continue
+            if not args.least <= sum(map(len, row["units"].values())) <= args.most:
+                left["other size"] += 1
                 continue
             for name, _ in systems:
                 path = home / "runs" / split / name / (key(row["id"]) + ".json")

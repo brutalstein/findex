@@ -1,6 +1,6 @@
 # ADR-0009: Suspect functions are ordered by small models over explainable signals
 
-**Status:** Accepted (2026-12-25). Builds on ADR-0008.
+**Status:** Accepted (2026-12-25), steps 2 to 4 replaced by [ADR-0010](0010-closer-look-instead-of-relations.md) (2026-12-26). Builds on ADR-0008.
 
 ## Problem
 

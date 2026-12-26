@@ -297,3 +297,18 @@ held-out order.
 **Reverse if:** a build without relations also wins on `holdout2`: then drop them from the order and keep them as evidence for the listed functions only.
 
 **Evidence:** `validation/results/20261225-function-localization/NOTE.md`
+
+## FX-DEC-20261226-008 — A closer look orders the leading functions; relations are only shown
+
+**Context:** Relations did not improve the held-out order of suspect functions and caused most of its time and memory. The list cost up to a quarter of the excerpts' line recall.
+
+**Decision:** 100 functions from a linear first order are read again and ordered by small trees over text and shape signals. Relations are resolved for the listed functions only.
+In an answer with a budget the list ends where functions fall behind.
+
+**Rejected:** relations in the order, also adaptively; static embeddings (hit@5 +0.8 points, nothing at hit@1); ensembles; learned word pairs. See `docs/adr/0010-closer-look-instead-of-relations.md`.
+
+**Trade-off:** fewer functions listed at 4,000 tokens (6.0 instead of 9.0; a changed one among them in 63% instead of 70% of 90 development reports) for the lines given back.
+
+**Reverse if:** a new held-out set shows relations or embeddings improving hit@1.
+
+**Evidence:** `validation/results/20261226-function-localization-2/NOTE.md`

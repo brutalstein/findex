@@ -10,6 +10,14 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 First release candidate. No earlier version was published.
 
+### Better order of suspect functions, for less (2026-12-26)
+- The 100 likeliest functions get a closer look: which part of the report meets their name, code, file and folders, and what kind of code they are. Callers and callees no longer
+  change the order; they are still shown for the listed functions.
+- On 232 fresh reports from 93 repositories a changed function comes first in 50.0%, 45.3% before; among the first five in 81.9%, 80.2% before, which is within chance.
+- The list in `findex_context` ends where functions fall behind, and its header is shorter. Answers show as many needed lines as before the list was added, more at small budgets.
+- Peak memory of the largest answers halved (84 to 40 MiB) and the slowest take a third less time. The median answer is not faster.
+  [Method, tables and limits](validation/results/20261226-function-localization-2/NOTE.md).
+
 ### Functions a bug report points to (2026-12-25)
 - New: `findex locate` takes a bug report and lists the functions its fix most likely changes, each with lines, reasons and relations. `findex_context` starts its answer to a
   pasted report with the same list. No language model is called.

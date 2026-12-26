@@ -56,6 +56,9 @@ preserved.
 | FX-BM-038 | fault_public, 52cf7b9 | SWE-bench Lite and Loc-Bench, all functions in the first ten | Linux x64 | Measured 2026-12-25 | new | 0.661 and 0.597 | SweRankEmbed-Small as published 0.745 and 0.586 | validation/results/20261225-function-localization/ |
 | FX-BM-039 | fault_public, 52cf7b9 | SWE-PolyBench recall@20, Python / JavaScript / TypeScript | Linux x64 | Measured 2026-12-25 | new | 0.55 / 0.64 / 0.50 | published, other label rules: SweRankEmbed-Small 0.42 / 0.52 / 0.29; SpIDER up to 0.60 / 0.66 / 0.48 | validation/results/20261225-function-localization/ |
 | FX-BM-040 | fault_perf | answer to a report over MCP, 53 reports, p50 / p95 / p99 | Linux x64 | Measured 2026-12-25 | 9 / 32 / 40 ms | 25 / 157 / 276 ms | peak memory p99 27 to 85 MiB | validation/results/20261225-function-localization/ |
+| FX-BM-041 | fault_bench, `holdout2` | hit@1 / hit@5 / recall@20 of changed functions, 232 fresh reports | Linux x64 | Measured 2026-12-26 | 45.3 / 80.2 / 77.3 | 50.0 / 81.9 / 79.0 | hit@1 +4.7 [1.2, 8.6], others within chance | validation/results/20261226-function-localization-2/ |
+| FX-BM-042 | fault_perf | answer to a report over MCP, 53 reports, p50 / p95 / p99 | Linux x64 | Measured 2026-12-26 | 21.5 / 144 / 280 ms | 26.8 / 124 / 174 ms | peak memory p99 84 to 40 MiB | validation/results/20261226-function-localization-2/ |
+| FX-BM-043 | region_bench dev | line recall at 500 / 1,000 / 2,000 / 4,000 tokens, 167 reports | Linux x64 | Measured 2026-12-26 | 0.018 / 0.077 / 0.152 / 0.283 | 0.038 / 0.096 / 0.169 / 0.294 | before the list 0.024 / 0.089 / 0.171 / 0.296 | validation/results/20261226-function-localization-2/ |
 
 ## Notes
 
