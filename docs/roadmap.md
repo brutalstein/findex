@@ -210,6 +210,19 @@ Evidence: `validation/results/20261225-function-localization/NOTE.md`. Accuracy 
 - [ ] A fresh held-out set for the next change; `holdout` and `holdout2` are used up.
 - [ ] Accuracy and speed measured on Windows.
 
+## Architecture milestone (2026-12-26)
+
+Evidence: `validation/results/20261226-architecture/NOTE.md`. Accuracy and speed were measured on Linux; Windows CI ran the tests.
+
+- [x] Dependencies ≥ 98% precise and ≥ 90% found (99.5% and 99.2%; Rust 98.3% and 92.9%).
+- [x] ≥ 80% of key facts in 4,000 tokens (90.5%), ahead of Graphify beyond chance.
+- [ ] Parts ≥ 85% pair F1 against maintainers' labels (75.9%).
+- [ ] A single large package cut the way its maintainers see it, and flat folders cut at all.
+- [ ] Plain modularity instead of the chosen settings, tried on fresh projects; `held` is used up.
+- [ ] The right place first for a question in words in more than half of them (39.2%).
+- [ ] Imports of sibling Python libraries by their installed name.
+- [ ] Whether agents work better with it.
+
 ## Multi-hop investigation milestone (2026-12-26)
 
 Evidence: `validation/results/20261226-multi-hop-investigation/NOTE.md`. Accuracy and speed were measured on Linux; Windows CI ran the tests.

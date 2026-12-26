@@ -10,6 +10,15 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 First release candidate. No earlier version was published.
 
+### What a project is made of (2026-12-26)
+- New: `findex architecture` and the MCP tool `findex_architecture` show a project's parts, their packages, purposes, interfaces and entry points, which part imports which with the line, and
+  circles, for the whole project, one part or a question. Rust, TypeScript, JavaScript and Python; other languages get folders only. `findex look` ends its map with it.
+- 47 fresh projects: 99.5% of the dependencies right and 99.2% found (Rust 98.3% and 92.9%); 90.5% of the key facts of 426 questions named within 4,000 tokens, Graphify 59.8%, Findex before 78.7%.
+- Parts match the maintainers' components with a pair F1 of 75.9%: Graphify 10.9%, its clustering on Findex's graph 40.0%, second-level folders 70.7%. The target of 85% was missed.
+- `findex overview` stays better for a bare list of packages in 1,000 tokens, `findex context` as good for finding what a sentence is about.
+- Fixed: `findex investigate` could exceed its budget by a few tokens. Its `--json` now says `searched_every_known_step` instead of `complete`, and what a missing path means.
+  [Method, tables and limits](validation/results/20261226-architecture/NOTE.md).
+
 ### How one definition leads to another (2026-12-26)
 - New: `findex investigate` and the MCP tool `findex_investigate` show how two definitions in TypeScript, JavaScript or Python are connected: calls, base classes, methods that may
   replace the one called, and functions handed over, each step with its line. Without names it takes a question in plain words and guesses the ends.

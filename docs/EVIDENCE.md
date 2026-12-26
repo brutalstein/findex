@@ -5,6 +5,17 @@ Living summary of what Findex has demonstrated, as of **2026-12-26**
 `validation/results/` or a campaign record; campaign records themselves are
 historical and are not rewritten. Machine: native Windows 11, NVMe.
 
+## What a project is made of — 2026-12-26
+
+71 projects whose maintainers map paths to components, 47 of them held out and scored once. Pair F1 of the parts 75.9% [69.3, 82.0]; Graphify's communities 10.9% (+64.9 [+58.3, +71.1]), its
+clustering on Findex's own graph 40.0% (+35.8 [+29.6, +42.1]), second-level folders 70.7% (+5.2 [+0.0, +10.3]). Nine academic systems: 64.6%, second-level folders 59.9%, within chance. On seven of
+them against SARIF: F1 +19.2 [+4.3, +36.4], MoJoFM +5.4 [-7.5, +18.0], within chance. Target of 85% missed.
+Dependencies against TypeScript and Pyright: 99.5% precise, 99.2% found, of 175,525; Graphify's imports 83.4% and 95.9%, level between components. Rust: 98.3% and 92.9% on ten projects.
+426 questions at 4,000 tokens: 90.5% of the key facts, Graphify 59.8% (+30.6 [+25.0, +36.6]), Findex before 78.7% (+11.7 [+7.3, +16.3]). A right place is named first in only 39.2%.
+Package metadata, hub weights and split thresholds gained nothing beyond chance on held-out projects. Documents were not shown to help find a place.
+Not shown: that agents work better, accuracy or speed on Windows, run-time relations; Graphify with a language model was not run.
+[Protocol, tables and limits](../validation/results/20261226-architecture/NOTE.md).
+
 ## How one definition leads to another — 2026-12-26
 
 840 questions made from the TypeScript checker and Pyright, 39 fresh repositories, scored once; right only if every step is. `findex_investigate` 92.7%, `findex_trace path` before 69.6%

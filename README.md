@@ -163,6 +163,23 @@ functions handed over. On 840 test questions from 39 projects it was right 93% o
 Without names it guesses the ends, and then the whole chain is in the answer only about one time in three. No chain found
 doesn't mean there is none. [How this was measured](validation/results/20261226-multi-hop-investigation/NOTE.md).
 
+New to a project? Ask what it's made of:
+
+```powershell
+findex architecture
+findex architecture packages/core
+findex architecture "which part decides about retries"
+```
+
+You get its parts, what each is for in the project's own words, what others import from it, and which part uses which, each with
+the import line that shows it. The parts are Findex's own reading of folders and imports; the lines are fact. It reads imports in
+Rust, TypeScript, JavaScript and Python, and a project that keeps every file in one folder comes out as one part.
+
+On 47 projects it had never seen, its answers named 90% of the facts asked for within 4,000 tokens; Graphify's named 60%. Of its
+file-to-file links in TypeScript, JavaScript and Python 99.5% were right. Its parts matched the maintainers' own map better than
+Graphify's, but only a little better than simply taking the folders two levels down. [How this was
+measured](validation/results/20261226-architecture/NOTE.md).
+
 It understands definitions in Rust, Python, JavaScript, TypeScript, C, C++, Go, Java and C#. Other text files are searched as
 text. The [reference](docs/reference.md) covers the remaining commands, including importing compiler data for exact
 symbol lookups.

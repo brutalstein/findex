@@ -55,16 +55,18 @@ for (const file of files) {
   if (text.length > 500000) continue
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const found = []
-  const visit = node => {
+  // A list instead of recursion: one held-out project has a call chain too long for the stack.
+  const open = [source]
+  while (open.length) {
+    const node = open.pop()
     let name
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) name = node.moduleSpecifier
     else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) name = node.moduleReference.expression
     else if (ts.isCallExpression(node) && node.arguments.length && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) name = node.arguments[0]
     else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) name = node.argument.literal
     if (name && ts.isStringLiteralLike(name)) found.push([name.text, source.getLineAndCharacterOfPosition(node.getStart()).line + 1])
-    ts.forEachChild(node, visit)
+    ts.forEachChild(node, child => { open.push(child) })
   }
-  visit(source)
   for (const [name, line] of found) {
     const answer = ts.resolveModuleName(name, file, options(path.dirname(file)), ts.sys).resolvedModule
     let to = null
