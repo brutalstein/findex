@@ -5,7 +5,9 @@ HOLDOUT usable ones per language are held out, the next DEVELOP are for developm
 that competing tools develop on (those can never be held out, since a competitor was tuned on them).
 `fetch` clones the pinned commits and installs their dependencies without running any script of theirs.
 `extend` holds out the next SECOND names of the same ranking: a second unseen set, for changes made after the first was opened.
-Usage: python relations_corpus.py freeze | extend | fetch --split dev|holdout|holdout2 --home DIR
+`third` holds out every name still left that no other Findex benchmark uses: the unseen set of the multi-hop benchmark.
+`truth` fetches, asks the compiler (relations_oracle) and removes the installed packages again, one repository after another.
+Usage: python relations_corpus.py freeze | extend | third | fetch|truth --split dev|holdout|holdout2|holdout3 --home DIR
 """
 from __future__ import annotations
 
@@ -82,6 +84,48 @@ def extend() -> None:
         rest = [(n, head(n)) for n in sorted(names, key=digest) if n not in used][:SECOND + 4]
         corpus["holdout2"][language] = dict([(n, h) for n, h in rest if h][:SECOND])
     FILE.write_text(json.dumps(corpus, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def third() -> None:
+    corpus = json.loads(FILE.read_text(encoding="utf-8"))
+    if "holdout3" in corpus:
+        raise SystemExit("the third held-out set is frozen")
+    others = " ".join(p.read_text(encoding="utf-8").lower() for p in FILE.parent.iterdir() if p != FILE)
+    corpus["holdout3"] = {}
+    for language, names in CANDIDATES.items():
+        used = {n for split in ("holdout", "dev", "holdout2") for n in corpus[split][language]}
+        rest = [n for n in sorted(names, key=digest) if n not in used and n.lower() not in others and n.lower().replace("/", "__") not in others]
+        corpus["holdout3"][language] = {n: h for n in rest if (h := head(n))}
+    FILE.write_text(json.dumps(corpus, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def truth(split: str, home: Path, only: list[str]) -> None:
+    """`home/tools` holds TypeScript and Pyright. Files over 512 KiB and minified ones are left out, as Findex does."""
+    corpus = json.loads(FILE.read_text(encoding="utf-8"))[split]
+    (home / "truth").mkdir(parents=True, exist_ok=True)
+
+    def one(item: tuple[str, str]) -> None:
+        language, name = item
+        tree, out = place(home, name), home / "truth" / (name.replace("/", "__") + ".json")
+        if out.exists():
+            return
+        fetch(split, home, [name])
+        listed = subprocess.run([*GIT, "-C", str(tree), "ls-files"], capture_output=True, text=True).stdout.split("\n")
+        files = [f for f in listed if f.endswith(EXTENSIONS[language]) and ".min." not in f and (tree / f).is_file()
+                 and not (tree / f).is_symlink() and (tree / f).stat().st_size <= 512 * 1024]
+        out.with_suffix(".list").write_text("\n".join(files) + "\n")
+        here, venv = Path(__file__).resolve().parent, tree.parent / (tree.name + ".venv")
+        command = ["node", "--max-old-space-size=6000", str(here / "relations_oracle.mjs"), str(home / "tools"), str(tree)] if language == "typescript" \
+            else [sys.executable, str(here / "relations_oracle.py"), str(home / "tools"), str(tree), str(venv / "bin/python")]
+        done = subprocess.run([*command, str(out.with_suffix(".list")), str(out)], capture_output=True, text=True)
+        print(name, "ok" if out.exists() else "FAILED " + done.stderr[-300:], flush=True)
+        shutil.rmtree(venv, ignore_errors=True)
+        for folder in tree.rglob("node_modules"):
+            if folder.is_dir() and not folder.is_symlink():
+                shutil.rmtree(folder, ignore_errors=True)
+
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(one, [(l, n) for l, repos in corpus.items() for n in repos if not only or n in only]))
 
 
 def place(home: Path, name: str) -> Path:
@@ -170,10 +214,13 @@ def fetch(split: str, home: Path, only: list[str]) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("freeze", "extend", "fetch"))
-    parser.add_argument("--split", choices=("dev", "holdout", "holdout2"), default="dev")
+    parser.add_argument("command", choices=("freeze", "extend", "third", "fetch", "truth"))
+    parser.add_argument("--split", choices=("dev", "holdout", "holdout2", "holdout3"), default="dev")
     parser.add_argument("--home", type=Path)
     parser.add_argument("only", nargs="*")
     options = parser.parse_args()
-    freeze() if options.command == "freeze" else extend() if options.command == "extend" else fetch(options.split, options.home, options.only)
+    if options.command in ("fetch", "truth"):
+        {"fetch": fetch, "truth": truth}[options.command](options.split, options.home.resolve(), options.only)
+    else:
+        {"freeze": freeze, "extend": extend, "third": third}[options.command]()
     sys.exit(0)

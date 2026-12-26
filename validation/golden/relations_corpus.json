@@ -74,5 +74,50 @@
    "pyinvoke/invoke": "6a71e680c535ba6520e935c497099fbca011d03c",
    "wntrblm/nox": "b3689f1eb44a10b092bb97edf1ff3c0096d7fd7d"
   }
+ },
+ "holdout3": {
+  "typescript": {
+   "sindresorhus/p-queue": "7f272ab5ff2254c0dc2537b7977e88ede1cd55e8",
+   "typestack/class-transformer": "a2734a5d154c9b0beb9a10555a04416bc371de06",
+   "redis/ioredis": "e78c40229f93568532b5112729603955fce07e02",
+   "inversify/InversifyJS": "fdd9186891e777884012984c64c271e576155f08",
+   "npm/node-semver": "10745038c12c6f98e0079b3f28365f28bf74f8e2",
+   "trpc/trpc": "cc244082da130563811707d8d3bd0bbfef1c99dd",
+   "typeorm/typeorm": "a68efbacdfceca3f2b76ffcbdf7de7c1ab8b09a5",
+   "nanostores/nanostores": "6761cd349b050d10df0d5b6b857806943a38bca7",
+   "paulmillr/chokidar": "612b133c09d688d61a2663cbfdf437893eca6d51",
+   "nodejs/undici": "1c13124331979e1f251e0cf05026863b556a8784",
+   "kysely-org/kysely": "ed80b2c83e179a1eed486a4a7483a5785eeff776",
+   "supermacro/neverthrow": "5ef3a018bda74fb960e44b68fc3672635ee8037d",
+   "isaacs/node-glob": "49c07cdd5d3ea0e9b6132094c643c1bbdbc4c187",
+   "date-fns/date-fns": "a9739fb3e5384a810e90d7376446f6d84ecc5029",
+   "expressjs/express": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+   "microsoft/tsyringe": "78222334f49265ea2874fac2c73284345c1124d9",
+   "primus/eventemitter3": "b0144e940ace8add8f335a8adfbed9284eb419f3",
+   "isaacs/minimatch": "f9fa038ab9da94fba08017f5ea036b969fd8b804",
+   "typestack/routing-controllers": "bf6fbfdc7fa5d4cd7d72eca8e5846b888ea58572",
+   "pmndrs/jotai": "75a9043288abb43a334b84c9c93b4dd514c943d2"
+  },
+  "python": {
+   "python-poetry/poetry-core": "06a4ed55ad790c0aa8ce269c7d53e689c8b542a4",
+   "python-pendulum/pendulum": "74e7b19cba01de22b8cc44612143243aff4d0813",
+   "scrapy/scrapy": "5a327c210739f002b1ab422f1d1a4b332df826a3",
+   "aio-libs/aiohttp": "8d67a9e4d5ab98ebb55a20f231537bf35a8fd6e4",
+   "httpie/cli": "5b604c37c6c67e18e7c3e9aee6c88a8c22b98345",
+   "bottlepy/bottle": "4bf4816ab20852a333c72a535b8b8579b4043522",
+   "coleifer/peewee": "47fd204d3e4531adaf0550dbe519433462e1c8f8",
+   "encode/starlette": "a82d6354056b4a4e6454d95868677077b7fbb60d",
+   "davidhalter/parso": "eb39be03008100a707df6c361ced685c955fe154",
+   "pytoolz/toolz": "451af60dec590a6010e2babdbf391ea8f815122f",
+   "networkx/networkx": "b8ddbea92fd41f6c6086d73197922bceed6d9924",
+   "dateutil/dateutil": "b06a4e661a5439e7214497413363c81686d8e1e0",
+   "cookiecutter/cookiecutter": "c88fbe921c97c58b65f1883ba90a0ab53cc91b34",
+   "msiemens/tinydb": "378f4af53c4f02fa70228fc21e2658fc2ec7c2db",
+   "Delgan/loguru": "894d538395bf40aa0514e41ec2d80b87a07e46a8",
+   "hynek/structlog": "3403c4e52671e1945ba2cd354f5b69589c17ef38",
+   "pygments/pygments": "fa4f943139b88a6a304abb8ba5fd41955689754a",
+   "tkem/cachetools": "e1d6511a04d61a819c61691965b5bbdc7511418c",
+   "gorakhargosh/watchdog": "bd311f939f4fba37d3d14c89ceeb6dedb308d670"
+  }
  }
 }
