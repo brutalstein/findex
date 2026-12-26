@@ -215,7 +215,17 @@ impl Program {
                         });
                         let slot = match own_def {
                             Some(d) => Slot::Def((class.0, d)),
-                            None => Slot::Var(class.0, var.clone(), member.at),
+                            None => {
+                                let mut var = var.clone();
+                                // Another method may meet whatever the declaration allows, not only what this one assigns.
+                                let stated = var.ty.filter(|_| python);
+                                if let Some(Ty::Inst(..)) =
+                                    stated.map(|t| self.node_type(class.0, t))
+                                {
+                                    var.value = None;
+                                }
+                                Slot::Var(class.0, var, member.at)
+                            }
                         };
                         found.push(Hit { slot, env });
                     }
