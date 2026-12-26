@@ -33,13 +33,14 @@ const MAX_EVIDENCE: usize = 3;
 const MAX_INTERFACE: usize = 12;
 /// Parts a question is answered with.
 const MAX_CHOSEN: usize = 4;
+/// Files that fit a question best.
+const MAX_FILES: usize = 8;
 
 #[derive(Debug, Clone, Default)]
 pub struct Request {
     /// A folder, file, package, or name of a part; or a question in words. Nothing: the whole project.
     pub about: Option<String>,
     pub direction: Direction,
-    pub budget: usize,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -151,6 +152,8 @@ pub struct Architecture {
     pub decisions: Vec<Statement>,
     /// Definitions a question in words may mean, likeliest first.
     pub matches: Vec<Match>,
+    /// Files that fit the words of a question best.
+    pub likely_files: Vec<String>,
     /// Ids of the parts the request is about; empty for the whole project.
     pub about: Vec<String>,
     /// The request named a place; otherwise parts were guessed from words.
@@ -159,8 +162,6 @@ pub struct Architecture {
     pub unassigned: usize,
     pub stale_files_left_out: usize,
     pub scope: &'static str,
-    #[serde(skip)]
-    pub(super) shown: String,
 }
 
 const SCOPE: &str = "Parts are inferred: folders, cut where imports cross least. Packages and purposes are quoted from manifests and documents. \
@@ -213,7 +214,7 @@ impl Reader<'_> {
 
     /// Where a name is defined: in the file it is imported from, or in the only file of the part that defines it.
     fn definition(&self, name: &str, path: &str, dir: &str) -> Result<Option<(String, u32)>> {
-        let mut stmt = self.conn.prepare_cached("SELECT path, min(start_line) FROM symbols WHERE name = ?1 AND kind NOT IN ('impl', 'module', 'method') GROUP BY path ORDER BY path <> ?2, path LIMIT 200")?;
+        let mut stmt = self.conn.prepare_cached("SELECT path, min(start_line) FROM symbols WHERE name = ?1 COLLATE NOCASE AND name = ?1 AND kind NOT IN ('impl', 'module', 'method') GROUP BY path ORDER BY path <> ?2, path LIMIT 200")?;
         let rows = stmt.query_map(params![name, path], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
         })?;
@@ -278,7 +279,9 @@ fn describe(
     {
         chosen = named(about, &graph, &parts, &ids, &home, &folders);
         if chosen.parts.is_empty() {
-            chosen = guessed(about, database, &graph, &parts, &ids, &home, &words)?;
+            chosen = guessed(
+                about, database, &graph, &parts, &ids, &home, &folders, &words,
+            )?;
         }
     }
     let focus: BTreeSet<usize> = chosen.parts.iter().copied().collect();
@@ -375,7 +378,7 @@ fn describe(
         .into_iter()
         .map(|all| all.into_iter().map(|i| ids[i].clone()).collect())
         .collect();
-    let mut answer = Architecture {
+    Ok(Architecture {
         snapshot: graph.snapshot.clone(),
         source_files: graph.tests.iter().filter(|t| !**t).count(),
         test_files: graph.tests.iter().filter(|t| **t).count(),
@@ -385,6 +388,7 @@ fn describe(
         cycles,
         decisions: words.decisions,
         matches: chosen.matches,
+        likely_files: chosen.files,
         about: chosen.parts.iter().map(|i| ids[*i].clone()).collect(),
         named: chosen.named,
         unassigned: (0..graph.files.len())
@@ -392,10 +396,7 @@ fn describe(
             .count(),
         stale_files_left_out: reader.checked.values().filter(|live| !**live).count(),
         scope: SCOPE,
-        shown: String::new(),
-    };
-    answer.shown = render::render(&answer, request.budget.clamp(MIN_BUDGET, MAX_BUDGET));
-    Ok(answer)
+    })
 }
 
 #[derive(Default)]
@@ -405,6 +406,7 @@ struct Chosen {
     place: Option<String>,
     named: bool,
     matches: Vec<Match>,
+    files: Vec<String>,
 }
 
 /// The part that a path, a package or a name means.
@@ -473,6 +475,7 @@ fn named(
         place,
         named,
         matches: Vec::new(),
+        files: Vec::new(),
     }
 }
 
@@ -493,6 +496,7 @@ fn terms(text: &str) -> BTreeSet<String> {
 
 /// The parts that a question in words is most likely about: by what the project says of them, their names, and the
 /// functions Findex ranks first for the question.
+#[allow(clippy::too_many_arguments)]
 fn guessed(
     question: &str,
     database: &Path,
@@ -500,6 +504,7 @@ fn guessed(
     parts: &[Part],
     ids: &[String],
     home: &[Option<usize>],
+    folders: &BTreeSet<&str>,
     words: &Words,
 ) -> Result<Chosen> {
     let wanted = terms(question);
@@ -511,10 +516,9 @@ fn guessed(
         .map(|(i, p)| (p.as_str(), i))
         .collect();
     let mut matches = Vec::new();
-    for (rank, one) in crate::likely(database, question, 60)?
-        .into_iter()
-        .enumerate()
-    {
+    let (likely, mut files) = crate::locate::likely_places(database, question, 60)?;
+    files.truncate(MAX_FILES);
+    for (rank, one) in likely.into_iter().enumerate() {
         let part = place.get(one.path.as_str()).and_then(|f| home[*f]);
         if let Some(part) = part {
             score[part] += 1.0 / (rank as f64 + 5.0);
@@ -565,11 +569,29 @@ fn guessed(
     let best = order.first().map_or(0.0, |i| score[*i]);
     order.retain(|i| score[*i] >= 0.25 * best);
     order.truncate(MAX_CHOSEN);
+    // A path in the question is no guess: its parts come first.
+    let mut mentioned: Vec<usize> = Vec::new();
+    for word in question
+        .split(|c: char| c.is_whitespace() || matches!(c, '`' | '"' | '\'' | '(' | ')' | ',' | '?'))
+    {
+        let word = word.trim_end_matches(['.', ':', ';']);
+        let quoted = question.contains(&format!("`{word}`"));
+        if word.len() > 1 && (quoted || word.contains('/')) {
+            let found = named(word, graph, parts, ids, home, folders).parts;
+            mentioned.extend(found.into_iter().take(MAX_CHOSEN));
+        }
+    }
+    let named = !mentioned.is_empty();
+    mentioned.extend(order);
+    let mut seen = BTreeSet::new();
+    mentioned.retain(|part| seen.insert(*part));
+    mentioned.truncate(MAX_CHOSEN);
     Ok(Chosen {
-        parts: order,
+        parts: mentioned,
         place: None,
-        named: false,
+        named,
         matches,
+        files,
     })
 }
 
@@ -839,9 +861,9 @@ fn circles(count: usize, arrows: &[(usize, usize)]) -> Vec<Vec<usize>> {
 }
 
 impl Architecture {
-    /// The answer as text, within the budget that was asked for.
+    /// The answer as text of at most `budget` tokens.
     #[must_use]
-    pub fn render(&self) -> &str {
-        &self.shown
+    pub fn render(&self, budget: usize) -> String {
+        render::render(self, budget.clamp(MIN_BUDGET, MAX_BUDGET))
     }
 }

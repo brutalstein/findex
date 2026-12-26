@@ -238,6 +238,14 @@ pub(super) fn render(found: &Architecture, budget: usize) -> String {
             text: "No source files in a known language are indexed here.".to_owned(),
         });
     }
+    if !found.likely_files.is_empty() {
+        let files = list(&found.likely_files, 8, |f| format!("`{f}`"));
+        lines.push(Line {
+            at: (0, 0, 4),
+            rank: if found.named { 29 } else { 8 },
+            text: format!("Files that fit the question best: {files}"),
+        });
+    }
     for (index, one) in found.matches.iter().enumerate() {
         let part = one
             .component
@@ -245,7 +253,7 @@ pub(super) fn render(found: &Architecture, budget: usize) -> String {
             .map_or(String::new(), |c| format!(" in `{c}`"));
         lines.push(Line {
             at: (1, index, 0),
-            rank: 9 + index * 2,
+            rank: if found.named { 30 } else { 9 } + index * 2,
             text: format!("- {}:{} {}{part}", one.path, one.line, one.name),
         });
     }
@@ -282,7 +290,7 @@ pub(super) fn render(found: &Architecture, budget: usize) -> String {
     for (index, dependency) in found.dependencies.iter().enumerate() {
         lines.push(Line {
             at: (3, index, 0),
-            rank: 28 + index * 2,
+            rank: if found.named { 21 } else { 28 } + index * 2,
             text: arrow(dependency),
         });
     }
@@ -453,7 +461,7 @@ impl Architecture {
                     halve(&mut one[key], 0);
                 }
             }
-            for key in ["packages", "decisions", "matches", "cycles"] {
+            for key in ["packages", "decisions", "matches", "likely_files", "cycles"] {
                 halve(&mut value[key], 0);
             }
             if round > 1 {

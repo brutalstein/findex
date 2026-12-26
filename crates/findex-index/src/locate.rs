@@ -83,6 +83,15 @@ pub struct Likely {
 
 /// The likeliest functions for a question, from an index that is up to date. Their files are not read again here.
 pub fn likely(database: &Path, question: &str, limit: usize) -> Result<Vec<Likely>> {
+    Ok(likely_places(database, question, limit)?.0)
+}
+
+/// The likeliest functions, and the paths of the files they were looked for in, likeliest first.
+pub(crate) fn likely_places(
+    database: &Path,
+    question: &str,
+    limit: usize,
+) -> Result<(Vec<Likely>, Vec<String>)> {
     let conn = crate::connect(database)?;
     let ranking = ranker::rank_report(&conn, question)?;
     let verdict = functions::ranked(&conn, &ranking, question)?;
@@ -100,7 +109,8 @@ pub fn likely(database: &Path, question: &str, limit: usize) -> Result<Vec<Likel
             score: verdict.scores[*i] - best,
         }
     });
-    Ok(all.collect())
+    let files = ranking.files.iter().map(|f| f.path.clone()).collect();
+    Ok((all.collect(), files))
 }
 
 /// What a text costs, by the same estimate every budget of Findex uses.

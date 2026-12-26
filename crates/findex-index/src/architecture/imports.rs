@@ -640,23 +640,30 @@ impl Crates {
             }
             let dir = dir_of(path);
             let at = |rest: &str| join(dir, rest).unwrap_or_default();
-            let (mut name, mut root) = (None, None);
+            let (mut name, mut root, mut package) = (None, None, None);
             for (section, key, value) in toml(text) {
                 let text = quoted(&value).into_iter().next();
                 match (section.as_str(), key.as_str()) {
-                    ("package", "name") => name = name.or(text),
+                    ("package", "name") => package = text,
                     ("lib", "name") => name = text,
                     ("lib", "path") => root = text.map(|t| at(&t)),
                     _ => {}
                 }
             }
-            let Some(name) = name else { continue };
+            let Some(name) = name.or_else(|| package.clone()) else {
+                continue;
+            };
             let root = root.or_else(|| {
                 let usual = [at("src/lib.rs"), at("src/main.rs")];
                 usual.into_iter().find(|p| has(p))
             });
             if let Some(root) = root {
-                by_name.insert(name.replace('-', "_"), all.len());
+                // Bindings often call their library as the crate they wrap; `use` means the crate.
+                let first = package.as_ref() == Some(&name);
+                let name = name.replace('-', "_");
+                if first || !by_name.contains_key(&name) {
+                    by_name.insert(name, all.len());
+                }
                 all.push(Crate {
                     source: dir_of(&root).to_owned(),
                     root,

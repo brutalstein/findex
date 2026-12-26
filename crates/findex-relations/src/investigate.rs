@@ -111,6 +111,9 @@ pub struct Excerpt {
     pub lines: Vec<(u32, String)>,
 }
 
+const NO_PATH: &str =
+    "unknown: static analysis found none, which is no proof that the two are not connected";
+
 #[derive(Debug, Serialize)]
 pub struct Investigation {
     pub from: Vec<Entity>,
@@ -123,7 +126,10 @@ pub struct Investigation {
     /// Every known step within the depth was followed and every call by the wanted name was bound. That is no proof that
     /// nothing connects them. Never `true` for a question
     /// in plain words, whose ends are a guess.
-    pub complete: bool,
+    pub searched_every_known_step: bool,
+    /// Said when there is no path, so that no reader takes the end of a search for proof.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub missing_path_means: Option<&'static str>,
     pub definitions_followed: usize,
     pub digests: BTreeMap<String, String>,
     pub notes: Vec<String>,
@@ -243,7 +249,8 @@ fn run(program: &mut Program, inquiry: &Inquiry, likely: &[Vec<Likely>]) -> Inve
         candidates: Vec::new(),
         unresolved: Vec::new(),
         evidence: Vec::new(),
-        complete: false,
+        searched_every_known_step: false,
+        missing_path_means: None,
         definitions_followed: 0,
         digests: BTreeMap::new(),
         notes: Vec::new(),
@@ -334,7 +341,7 @@ fn between(
             steps: lead.reached.as_ref().map(Vec::len),
         });
     }
-    out.complete = !found.capped && found.unread == 0 && found.leads.is_empty();
+    out.searched_every_known_step = !found.capped && found.unread == 0 && found.leads.is_empty();
     if found.unread > 0 {
         out.notes.push(format!(
             "{} files changed since they were indexed or could not be read",
@@ -521,17 +528,45 @@ impl Investigation {
         for all in [&mut self.from, &mut self.to, &mut self.candidates] {
             all.retain(|e| !old(&e.path));
         }
-        self.complete = false;
+        self.searched_every_known_step = false;
         self.notes.push(format!(
             "{} files changed while this was worked out; what stood on them is left out",
             changed.len()
         ));
     }
 
+    /// The answer as text, never more than the budget: what does not fit is cut at the end of a line and said so.
+    #[must_use]
+    pub fn render(&self) -> String {
+        const CUT: &str = "CUT to fit the budget; INCOMPLETE\n";
+        let whole = self.write();
+        if estimated_tokens(&whole) <= self.budget {
+            return whole;
+        }
+        let mut end = whole.len();
+        loop {
+            // A first line that is too long by itself, such as one of a long path, is cut between two steps.
+            let before = &whole[..end];
+            end = before
+                .trim_end()
+                .rfind('\n')
+                .map_or_else(|| before.rfind(" -").unwrap_or(0), |at| at + 1);
+            let kept = whole[..end].trim_end();
+            let out = if kept.is_empty() {
+                CUT.to_owned()
+            } else {
+                format!("{kept}\n{CUT}")
+            };
+            if end == 0 || estimated_tokens(&out) <= self.budget {
+                return out;
+            }
+        }
+    }
+
     /// Drops evidence from the end until the answer fits its budget.
     fn fit(&mut self) {
         let mut left_out = 0;
-        while estimated_tokens(&self.render()) > self.budget {
+        while estimated_tokens(&self.write()) > self.budget {
             let Some(last) = self.evidence.pop() else {
                 break;
             };
@@ -554,10 +589,10 @@ impl Investigation {
                 "{left_out} more places fit the question but not the budget"
             ));
         }
+        self.missing_path_means = self.paths.is_empty().then_some(NO_PATH);
     }
 
-    #[must_use]
-    pub fn render(&self) -> String {
+    fn write(&self) -> String {
         let mut out = String::new();
         let (uses, ways): (Vec<&Path>, Vec<&Path>) = self.paths.iter().partition(|p| p.why == USES);
         for (index, path) in ways.iter().enumerate() {
@@ -614,11 +649,14 @@ impl Investigation {
         for note in &self.notes {
             let _ = writeln!(out, "note: {note}");
         }
-        let _ =
-            writeln!(
+        let _ = writeln!(
             out,
             "{}; relationships in the source, not a record of what ran; checked against its hash",
-            if self.complete { "every known step was followed" } else { "INCOMPLETE" }
+            if self.searched_every_known_step {
+                "every known step was followed"
+            } else {
+                "INCOMPLETE"
+            }
         );
         out
     }

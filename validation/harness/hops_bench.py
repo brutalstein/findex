@@ -285,7 +285,7 @@ def investigate_questions(tasks: list) -> list:
 
 def investigate_answer(answer: dict) -> dict:
     paths = [[[[h["from"]["path"], h["from"]["line"]], [h["to"]["path"], h["to"]["line"]], h["kind"], h["tier"]] for h in p["hops"]] for p in answer.get("paths", ())]
-    return {"paths": paths, "open": not answer.get("complete", False)}
+    return {"paths": paths, "open": not answer.get("searched_every_known_step", answer.get("complete", False))}
 
 
 SHIPPED = {"trace": (trace_questions, trace_answer), "investigate": (investigate_questions, investigate_answer)}

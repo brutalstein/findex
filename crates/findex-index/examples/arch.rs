@@ -1,4 +1,5 @@
-//! Answers architecture questions for the benchmarks: `arch PROJECT DATABASE BUDGET [ABOUT]`; `parts` as the budget prints the assignment.
+//! Answers architecture questions for the benchmarks: `arch PROJECT DATABASE BUDGET [ABOUT]`; `parts` as the budget prints the assignment;
+//! `ask` answers lines of `BUDGET,BUDGET..<tab>QUESTION` from standard input with the milliseconds and one text per budget.
 #![allow(clippy::print_stdout)]
 
 use findex_index::architecture::{architecture_in_db, graph_in_db, parts_of, Request};
@@ -32,14 +33,28 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         println!("{}", serde_json::json!({"ms": ms, "parts": out}));
         return Ok(());
     }
+    if budget == "ask" {
+        for line in std::io::stdin().lines() {
+            let line = line?;
+            let (budget, about) = line.split_once('\t').unwrap_or((&line, ""));
+            let request = Request {
+                about: Some(about.to_owned()),
+                ..Request::default()
+            };
+            let begun = std::time::Instant::now();
+            let answer = architecture_in_db(&project, &database, &request)?;
+            let ms = begun.elapsed().as_secs_f64() * 1e3;
+            let texts = budget.split(',').map(|b| Ok(answer.render(b.parse()?)));
+            let texts = texts.collect::<Result<Vec<_>, std::num::ParseIntError>>()?;
+            println!("{}", serde_json::json!([ms, texts]));
+        }
+        return Ok(());
+    }
     let request = Request {
         about: about.first().cloned(),
-        budget: budget.parse()?,
         ..Request::default()
     };
-    print!(
-        "{}",
-        architecture_in_db(&project, &database, &request)?.render()
-    );
+    let answer = architecture_in_db(&project, &database, &request)?;
+    print!("{}", answer.render(budget.parse()?));
     Ok(())
 }

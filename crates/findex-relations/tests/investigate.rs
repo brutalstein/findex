@@ -77,7 +77,7 @@ fn a_chain_over_files_is_found_step_by_step() {
         ["handle -call-> Service.create -call-> Service.persist"]
     );
     holds(dir.path(), &found);
-    assert!(found.complete);
+    assert!(found.searched_every_known_step);
 }
 
 #[test]
@@ -134,7 +134,11 @@ fn no_path_is_made_up() {
     ] {
         let found = ask(dir.path(), from, to);
         assert!(found.paths.is_empty(), "{from} {to}: {:?}", ways(&found));
-        assert!(found.complete, "{from} {to}: {:?}", found.notes);
+        assert!(
+            found.searched_every_known_step,
+            "{from} {to}: {:?}",
+            found.notes
+        );
     }
     let mut near = between("handle", "write_file");
     near.depth = 3;
@@ -149,7 +153,7 @@ fn a_call_by_the_name_that_cannot_be_bound_leaves_the_question_open() {
     let dir = sample();
     let found = ask(dir.path(), "mystery", "log");
     assert!(found.paths.is_empty());
-    assert!(!found.complete);
+    assert!(!found.searched_every_known_step);
     assert_eq!(found.unresolved.len(), 1);
     assert_eq!(found.unresolved[0].text.trim(), "thing.log()");
     assert!(found.render().contains("INCOMPLETE"));
@@ -162,7 +166,7 @@ fn a_name_with_several_owners_is_said_to_be_ambiguous() {
     assert_eq!(found.to.len(), 3);
     assert!(found.notes[0].contains("names 3 definitions"));
     let nobody = ask(dir.path(), "handle", "nobody");
-    assert!(nobody.paths.is_empty() && !nobody.complete);
+    assert!(nobody.paths.is_empty() && !nobody.searched_every_known_step);
 }
 
 #[test]
@@ -197,7 +201,7 @@ fn answers_follow_edits_renames_and_deletions() {
         .all(|h| h.path != "app/store.py"));
     fs::remove_file(root.join("app/disk.py")).expect("delete");
     let gone = ask(root, "handle", "write_row");
-    assert!(gone.paths.is_empty() && !gone.complete);
+    assert!(gone.paths.is_empty() && !gone.searched_every_known_step);
 }
 
 #[test]
@@ -209,7 +213,7 @@ fn a_question_in_words_finds_its_ends_and_never_claims_to_be_complete() {
         "How does handling a request end up writing a row into the SQL store?".to_owned();
     let found = investigate(dir.path(), &inquiry).expect("answer");
     holds(dir.path(), &found);
-    assert!(!found.complete);
+    assert!(!found.searched_every_known_step);
     let text = found.render();
     assert!(
         text.contains("handle") && text.contains("write_row"),
@@ -221,9 +225,8 @@ fn a_question_in_words_finds_its_ends_and_never_claims_to_be_complete() {
         inquiry.budget = budget;
         let small = investigate(dir.path(), &inquiry).expect("answer");
         let used = findex_index::estimated_tokens(&small.render());
-        // Notes and one path are always said.
         assert!(
-            used <= budget.max(200) + 40,
+            used <= budget.max(100),
             "{budget}: {used}\n{}",
             small.render()
         );
@@ -241,5 +244,37 @@ fn circles_end() {
     write(dir.path(), "b.ts", "import { a } from './a';\nexport function b() { a(); c(); }\nexport const c = () => { b(); };\n");
     assert_eq!(ways(&ask(dir.path(), "a", "c")), ["a -call-> b -call-> c"]);
     let none = ask(dir.path(), "a", "far");
-    assert!(none.paths.is_empty() && none.complete);
+    assert!(none.paths.is_empty() && none.searched_every_known_step);
+    let json = serde_json::to_value(&none).expect("json");
+    let means = json["missing_path_means"]
+        .as_str()
+        .expect("said in the data too");
+    assert!(means.contains("no proof") && json.get("complete").is_none());
+    assert!(ask(dir.path(), "a", "c").missing_path_means.is_none());
+}
+
+#[test]
+fn a_long_path_keeps_to_a_small_budget() {
+    let dir = tempdir().expect("project");
+    let name = |i: usize| format!("a_function_with_quite_a_long_name_number_{i}");
+    let mut text = String::new();
+    for i in 0..8 {
+        text.push_str(&format!("def {}():\n    {}()\n\n", name(i), name(i + 1)));
+    }
+    text.push_str(&format!("def {}():\n    pass\n", name(8)));
+    write(dir.path(), "chain.py", &text);
+    for budget in [100, 150, 200, 400, 1200] {
+        let mut inquiry = between(&name(0), &name(8));
+        (inquiry.depth, inquiry.budget) = (8, budget);
+        let found = investigate(dir.path(), &inquiry).expect("answer");
+        assert_eq!(found.paths[0].hops.len(), 8);
+        let text = found.render();
+        let used = findex_index::estimated_tokens(&text);
+        assert!(used <= budget, "{budget}: {used}\n{text}");
+        assert_eq!(
+            budget < 200,
+            text.contains("INCOMPLETE"),
+            "{budget}\n{text}"
+        );
+    }
 }

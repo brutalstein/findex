@@ -269,6 +269,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             }
         }
         "locate" => locate(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
+        "architecture" => architecture(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
         "investigate" => investigate(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
         "trace" => trace(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
         "graph-import-scip" => {
@@ -651,6 +652,7 @@ fn print_help() {
         "  findex look <owner/name> <question...>  Ask a saved repository; also --update, --remove"
     );
     println!("  findex overview                 Bounded, source-verified project inventory");
+    println!("  findex architecture [part|question] [--budget N] [--json]  Parts of the project, their interfaces and dependencies");
     println!("  findex search <terms...>        Search matching code and line evidence");
     println!(
         "  findex rank <terms...>          Rank files by BM25 + definition + call-site (no LLM)"
@@ -704,4 +706,39 @@ fn find_native_claude(project: &Path) -> Option<PathBuf> {
         return Some(resolved);
     }
     None
+}
+
+fn architecture(
+    project: &Path,
+    mut args: impl Iterator<Item = String>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use findex_index::architecture::{architecture, Direction, Request, MAX_BUDGET, MIN_BUDGET};
+    const USAGE: &str = "usage: findex architecture [--direction both|uses|used-by] [--budget 200..16000] [--json] [part, folder, file, package or question]";
+    let (mut request, mut budget, mut json) = (Request::default(), 2000, false);
+    let mut words = Vec::new();
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--direction" => {
+                request.direction = args
+                    .next()
+                    .and_then(|w| Direction::parse(&w))
+                    .ok_or(USAGE)?;
+            }
+            "--budget" => budget = args.next().ok_or(USAGE)?.parse()?,
+            "--json" => json = true,
+            flag if flag.starts_with("--") => return Err(USAGE.into()),
+            _ => words.push(arg),
+        }
+    }
+    if !(MIN_BUDGET..=MAX_BUDGET).contains(&budget) {
+        return Err(USAGE.into());
+    }
+    request.about = (!words.is_empty()).then(|| words.join(" "));
+    let found = architecture(project, &request)?;
+    if json {
+        println!("{}", found.json(budget));
+    } else {
+        print!("{}", found.render(budget));
+    }
+    Ok(())
 }

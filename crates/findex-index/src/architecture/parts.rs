@@ -204,6 +204,14 @@ pub(super) fn cut(graph: &Graph, chosen: &[usize], packages: &[Package]) -> Vec<
             }
         })
         .collect();
+    // `crates` with nothing but the package `crates/tool` in it is that package.
+    for part in out.iter_mut().filter(|p| !p.loose) {
+        let holds = |dir: &str| part.files.iter().all(|f| under(&graph.files[*f], dir));
+        let inner = cut.packages.iter().filter(|d| under(d, &part.dir));
+        if let Some(dir) = inner.filter(|d| holds(d)).min_by_key(|d| d.len()) {
+            part.dir = (*dir).to_owned();
+        }
+    }
     out.sort_by(|a, b| {
         b.files
             .len()
