@@ -662,22 +662,22 @@ pub fn region_signals(database: &Path, task: &str) -> Result<Vec<FileSegments>> 
     Ok(out)
 }
 
-/// A function that competes for a report: its path, first and last line, name, the place of its
-/// file, and its signals, its own first, then those from its callers, callees and file.
-pub type FunctionRow = (String, usize, usize, String, usize, Vec<f32>);
+/// A function that competes for a report: its path, first and last line, name, its signals, and
+/// for the leading ones those of the closer look.
+pub type FunctionRow = (String, usize, usize, String, Vec<f32>, Option<Vec<f32>>);
 
 /// The functions that compete for a report, for offline weight fitting.
-pub fn function_signals(project: &Path, database: &Path, task: &str) -> Result<Vec<FunctionRow>> {
+pub fn function_signals(database: &Path, task: &str) -> Result<Vec<FunctionRow>> {
     let conn = connect(database)?;
     let ranking = ranker::rank_report(&conn, task)?;
-    let root = project.canonicalize()?;
-    let (verdict, near) = ranker::functions::examined(&root, database, &conn, &ranking, task)?;
-    let rows = verdict.functions.into_iter().zip(near);
+    let (verdict, looked) = ranker::functions::examined(&conn, &ranking, task)?;
+    let mut closer = vec![None; verdict.functions.len()];
+    for (index, signals) in looked {
+        closer[index] = Some(signals.to_vec());
+    }
+    let rows = verdict.functions.into_iter().zip(closer);
     Ok(rows
-        .map(|(f, near)| {
-            let signals = f.signals.iter().chain(&near).copied().collect();
-            (f.path, f.first, f.last, f.name, f.file, signals)
-        })
+        .map(|(f, closer)| (f.path, f.first, f.last, f.name, f.signals.to_vec(), closer))
         .collect())
 }
 

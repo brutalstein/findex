@@ -434,14 +434,17 @@ impl Program {
         all.into_iter().map(|(link, _)| link).collect()
     }
 
-    /// The links of several files, in order, until `steps` are spent on them. What is not reached is left out. Counting
-    /// steps and not time gives the same answer on every machine.
-    pub fn links_within(&mut self, paths: &[String], steps: u64) -> Vec<Link> {
+    /// What the given lines of several files (path, first and last line) use and replace, in order, until `steps` are
+    /// spent on them. What is not reached is left out. Counting steps and not time gives the same answer on every machine.
+    pub fn links_within(&mut self, places: &[(String, u32, u32)], steps: u64) -> Vec<Link> {
         self.patience = self.worked.saturating_add(steps);
-        let all = paths.iter().flat_map(|path| self.links(path, &|_| true));
-        let all = all.collect();
+        let mut out = Vec::new();
+        for (path, first, last) in places {
+            let all = self.linked(path, &|_| true, Some((*first, *last)));
+            out.extend(all.into_iter().map(|(link, _)| link));
+        }
         self.patience = u64::MAX;
-        all
+        out
     }
 
     /// The same with the declarations themselves.
@@ -450,13 +453,23 @@ impl Program {
         path: &str,
         keep: &dyn Fn(&str) -> bool,
     ) -> Vec<(Link, Vec<At>)> {
+        self.linked(path, keep, None)
+    }
+
+    /// With `lines`, only the uses on them and the methods that start there: no imports and no bases.
+    fn linked(
+        &mut self,
+        path: &str,
+        keep: &dyn Fn(&str) -> bool,
+        lines: Option<(u32, u32)>,
+    ) -> Vec<(Link, Vec<At>)> {
         let Some(file) = self.load(path) else {
             return Vec::new();
         };
         let f = self.file(file);
         let mut out = Vec::new();
         for site in &f.sites {
-            if !keep(&self.names.text(site.name)) {
+            if !inside(lines, || f.line(site.at)) || !keep(&self.names.text(site.name)) {
                 continue;
             }
             if self.worked >= self.patience {
@@ -480,6 +493,9 @@ impl Program {
             out.push((link, answer.targets));
         }
         for import in &f.imports {
+            if lines.is_some() {
+                break;
+            }
             if !keep(&self.names.text(import.name)) && !keep(&self.names.text(import.local)) {
                 continue;
             }
@@ -514,7 +530,7 @@ impl Program {
             out.push((link, answer.targets));
         }
         for id in 0..f.defs.len() as DefId {
-            self.class_links((file, id), keep, &mut out);
+            self.class_links((file, id), keep, lines, &mut out);
         }
         out.into_iter().map(|one| self.confirm(one)).collect()
     }
@@ -524,6 +540,7 @@ impl Program {
         &mut self,
         class: At,
         keep: &dyn Fn(&str) -> bool,
+        lines: Option<(u32, u32)>,
         out: &mut Vec<(Link, Vec<At>)>,
     ) {
         let f = self.file(class.0);
@@ -532,6 +549,9 @@ impl Program {
             return;
         }
         for base in &def.bases {
+            if lines.is_some() {
+                break;
+            }
             if !keep(&self.names.text(base.name)) {
                 continue;
             }
@@ -562,6 +582,10 @@ impl Program {
                 },
                 _ => continue,
             };
+            let at = f.defs[method as usize].name_at;
+            if !inside(lines, || f.line(at)) || self.worked >= self.patience {
+                continue;
+            }
             let text = self.names.text(name);
             if !keep(&text) || &*text == "constructor" || member.is_static && f.lang == Lang::Ts {
                 continue;
@@ -576,7 +600,6 @@ impl Program {
                 status: Status::Inferred,
                 variable: None,
             };
-            let at = f.defs[method as usize].name_at;
             let link = self.link(
                 LinkKind::Override,
                 class.0,
@@ -718,4 +741,8 @@ fn kind_of(f: &File, expr: ExprId) -> &'static str {
         Expr::Await(_) => "await",
         _ => "other",
     }
+}
+
+fn inside(lines: Option<(u32, u32)>, line: impl Fn() -> u32) -> bool {
+    lines.is_none_or(|(first, last)| (first..=last).contains(&line()))
 }

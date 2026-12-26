@@ -1,19 +1,18 @@
 //! Ranks the functions and methods a problem report most likely wants changed.
 //!
 //! Every function of the files the report leads to is a document of its own: its words, its name
-//! and class, the phrases it shares with the report, the trace that runs through it. What the
-//! best of them call, and what calls them, comes from the static analysis of `findex-semantics`.
+//! and class, the phrases it shares with the report, the trace that runs through it. The best of
+//! them get a closer look (`closer`).
 //!
 //! The model is fitted offline (`validation/harness/fit_functions.py`) on issues of the `train`
 //! repositories of `validation/golden/fault_corpus.json`, from the signals computed here.
 
-use super::function_weights::{ALONE, LEAVES, NODES, ROOTS, TOGETHER};
-use super::links::{self, LinkSignals, Links};
+use super::closer::{self, CloserSignals};
+use super::function_weights::{ALONE, LEAVES, NODES, ROOTS};
 use super::{last_segment, saturate, squashed, stem, Query, Ranked, Ranking, FILLER};
 use crate::{camel_parts, context, report, symbols, Result};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 
 /// Files whose functions compete.
 const FILES: usize = 160;
@@ -84,8 +83,6 @@ pub(crate) mod own {
 pub type FunctionSignals = [f32; own::ALL.len()];
 
 pub struct Function {
-    /// Place of its file in the ranking.
-    pub file: usize,
     pub path: String,
     pub hash: String,
     pub file_bytes: usize,
@@ -118,7 +115,7 @@ struct Clues {
     phrases: HashSet<u64>,
 }
 
-fn tokens(line: &str) -> impl Iterator<Item = &str> {
+pub(super) fn tokens(line: &str) -> impl Iterator<Item = &str> {
     line.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
         .filter(|token| !token.is_empty())
 }
@@ -388,13 +385,7 @@ fn unmatched(conn: &Connection, ranking: &Ranking) -> Result<Vec<Ranked>> {
 }
 
 /// Functions of the ranked files with their signals, in file and line order.
-pub(crate) fn candidates(
-    conn: &Connection,
-    ranking: &Ranking,
-    task: &str,
-) -> Result<Vec<Function>> {
-    let query = &ranking.query;
-    let clues = Clues::read(task, query);
+fn candidates(conn: &Connection, ranking: &Ranking, clues: &Clues) -> Result<Vec<Function>> {
     // In order, so that sums over them do not change from run to run.
     let mut names: Vec<&String> = clues.written.keys().collect();
     names.sort_unstable();
@@ -571,7 +562,6 @@ pub(crate) fn candidates(
             signals[own::OWN_SHARE] = share(bag.own_length, bag.length);
             group.functions.push(functions.len());
             functions.push(Function {
-                file: index,
                 path: file.path.clone(),
                 hash: file.hash.clone(),
                 file_bytes: text.len(),
@@ -586,7 +576,7 @@ pub(crate) fn candidates(
         }
         files.push(group);
     }
-    weigh(&clues, &names, &mut functions, &bags, &files);
+    weigh(clues, &names, &mut functions, &bags, &files);
     Ok(functions)
 }
 
@@ -814,59 +804,64 @@ fn weigh(
     }
 }
 
-/// The functions that compete, in file and line order, with everything found out about them.
+/// Functions that get a closer look.
+const CLOSER: usize = 100;
+
+/// The functions that compete, in file and line order.
 pub(crate) struct Verdict {
     pub functions: Vec<Function>,
     pub scores: Vec<f32>,
     /// Indexes of the functions, likeliest first.
     pub order: Vec<usize>,
-    pub links: Links,
 }
 
-/// Scores each function by itself, then again with what the leading ones have to do with it.
-pub(crate) fn ranked(
-    project: &Path,
-    database: &Path,
-    conn: &Connection,
-    ranking: &Ranking,
-    task: &str,
-) -> Result<Verdict> {
-    Ok(examined(project, database, conn, ranking, task)?.0)
+/// Scores every function by itself, then the likeliest ones again after a closer look.
+pub(crate) fn ranked(conn: &Connection, ranking: &Ranking, task: &str) -> Result<Verdict> {
+    Ok(examined(conn, ranking, task)?.0)
 }
+
+/// Also returns the signals of the closer look, in the order before it.
+pub(crate) type Closer = Vec<(usize, CloserSignals)>;
 
 pub(crate) fn examined(
-    project: &Path,
-    database: &Path,
     conn: &Connection,
     ranking: &Ranking,
     task: &str,
-) -> Result<(Verdict, Vec<LinkSignals>)> {
-    let functions = candidates(conn, ranking, task)?;
+) -> Result<(Verdict, Closer)> {
+    let clues = Clues::read(task, &ranking.query);
+    let functions = candidates(conn, ranking, &clues)?;
     let alone = functions.iter().map(|f| dot(&f.signals, &ALONE));
-    let alone: Vec<f32> = alone.collect();
-    let links = links::between(project, database, &functions, &alone)?;
-    let around = links::signals(&functions, &alone, &links.edges);
-    let scores: Vec<f32> = functions
-        .iter()
-        .zip(&around)
-        .map(|(f, near)| {
-            dot(&f.signals, &TOGETHER.0) + dot(near, &TOGETHER.1) + grown(&f.signals, near)
-        })
-        .collect();
+    let mut scores: Vec<f32> = alone.collect();
+    let place = |i: &usize| (&functions[*i].path, functions[*i].first);
+    let by = |scores: &[f32], a: &usize, b: &usize| {
+        let better = scores[*b].total_cmp(&scores[*a]);
+        better.then_with(|| place(a).cmp(&place(b)))
+    };
     let mut order: Vec<usize> = (0..functions.len()).collect();
-    order.sort_by(|a, b| {
-        let place = |i: &usize| (&functions[*i].path, functions[*i].first);
-        scores[*b]
-            .total_cmp(&scores[*a])
-            .then_with(|| place(a).cmp(&place(b)))
-    });
+    order.sort_by(|a, b| by(&scores, a, b));
+    let leading = &order[..order.len().min(CLOSER)];
+    let looked = closer::signals(conn, task, &functions, &scores, leading)?;
+    let looked: Closer = leading.iter().copied().zip(looked).collect();
+    let after = looked
+        .iter()
+        .map(|(i, s)| (*i, grown(&functions[*i].signals, s)));
+    let after: Vec<(usize, f32)> = after.collect();
+    let lowest = after.iter().map(|(_, s)| *s).fold(f32::INFINITY, f32::min);
+    if let Some(first) = order.get(CLOSER) {
+        // The others keep their order, below those.
+        let down = scores[*first] - lowest + 1.0;
+        order[CLOSER..].iter().for_each(|i| scores[*i] -= down);
+    }
+    for (index, score) in after {
+        scores[index] = score;
+    }
+    order.sort_by(|a, b| by(&scores, a, b));
     let verdict = Verdict {
         functions,
         scores,
         order,
-        links,
     };
-    Ok((verdict, around))
+    Ok((verdict, looked))
 }
 
 fn dot(signals: &[f32], weights: &[f32]) -> f32 {
@@ -874,12 +869,12 @@ fn dot(signals: &[f32], weights: &[f32]) -> f32 {
 }
 
 /// The sum of the small decision trees.
-fn grown(alone: &FunctionSignals, near: &LinkSignals) -> f32 {
+fn grown(alone: &FunctionSignals, closer: &CloserSignals) -> f32 {
     let value = |feature: u8| {
         let feature = usize::from(feature);
         match alone.get(feature) {
             Some(value) => *value,
-            None => near[feature - alone.len()],
+            None => closer[feature - alone.len()],
         }
     };
     let mut sum = 0.0;
@@ -939,13 +934,12 @@ pub(crate) fn reasons(function: &Function) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ranker::links::near;
 
     #[test]
     fn every_step_of_a_tree_leads_on_or_to_a_leaf() {
         assert!(ROOTS.iter().all(|r| usize::from(*r) < NODES.len()));
         for (at, (feature, limit, low, high)) in NODES.iter().enumerate() {
-            assert!(usize::from(*feature) < own::ALL.len() + near::ALL.len());
+            assert!(usize::from(*feature) < own::ALL.len() + closer::closer::ALL.len());
             assert!(limit.is_finite());
             for next in [*low, *high] {
                 match usize::try_from(next) {

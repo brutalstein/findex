@@ -1694,7 +1694,7 @@ fn contains_word(line: &str, identifier: &str) -> bool {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum CommentStyle {
+pub(crate) enum CommentStyle {
     /// `//` and `/* */` (Rust, C/C++, JS/TS, Go, Java, ...); `nested` when
     /// block comments nest (Rust, Swift, Kotlin, Scala); `single_quoted`
     /// when `'...'` is a string, not a char literal (JS/TS, PHP).
@@ -1705,7 +1705,7 @@ enum CommentStyle {
     None,
 }
 
-fn comment_style(path: &str) -> CommentStyle {
+pub(crate) fn comment_style(path: &str) -> CommentStyle {
     let ext = path
         .rsplit_once('.')
         .map(|(_, ext)| ext.to_ascii_lowercase())
@@ -1745,10 +1745,12 @@ enum Str {
 
 /// Lexer state carried from one line of a file to the next.
 #[derive(Default)]
-struct Carry {
+pub(crate) struct Carry {
     /// Depth of open `/* */` comments.
     block: u32,
     string: Option<Str>,
+    /// Blank what strings hold as well.
+    pub bare: bool,
 }
 
 /// `line` with comment text blanked and string literals kept, so a name
@@ -1756,7 +1758,7 @@ struct Carry {
 /// C-like strings (Rust strings span lines) across lines. When unsure, text
 /// is kept: showing a comment is harmless, omitting code would break the
 /// coverage claim.
-fn code_text(line: &str, style: CommentStyle, carry: &mut Carry) -> String {
+pub(crate) fn code_text(line: &str, style: CommentStyle, carry: &mut Carry) -> String {
     if style == CommentStyle::None {
         return line.to_string();
     }
@@ -1805,7 +1807,10 @@ fn code_text(line: &str, style: CommentStyle, carry: &mut Carry) -> String {
             if closed {
                 carry.string = None;
             }
-            out.extend(&chars[i..end]);
+            match carry.bare {
+                true => out.push(' '),
+                false => out.extend(&chars[i..end]),
+            }
             i = end;
             continue;
         }
@@ -2104,7 +2109,7 @@ fn throw_site(path: &str, lines: &[&str], names: &[String]) -> Option<usize> {
 
 /// Tokens a text is likely to cost. Four characters each undercounts dense code by a fifth, so
 /// words and runs of punctuation are counted as well, and the larger number holds.
-fn estimate(text: &str) -> usize {
+pub(crate) fn estimate(text: &str) -> usize {
     let (mut pieces, mut word, mut marks, mut blank) = (0, 0_usize, 0_usize, false);
     for c in text.chars().chain([' ']) {
         let in_word = c.is_alphanumeric() || c == '_';
@@ -2337,6 +2342,8 @@ const MAX_SUSPECTS: usize = 10;
 /// Functions listed for a report, and the share of the budget the list may take.
 const MAX_FUNCTIONS: usize = 10;
 const SHARE_OF_FUNCTIONS: usize = 15;
+/// Files that are only named get at most one part in this many.
+const SHARE_OF_OTHERS: usize = 25;
 
 /// The files that compete for the lines of an answer to a report, with their signals.
 pub(crate) fn contenders(ranking: &ranker::Ranking) -> Vec<(&ranker::Ranked, FileSignals)> {
@@ -2386,22 +2393,11 @@ fn suspects(
             .missing
             .push("no indexed text matches the report".to_owned());
     }
-    let found = locate::located(root, database, conn, &ranking, task, MAX_FUNCTIONS)?;
-    report.stale_results_discarded += found.stale_results_discarded;
     // The list says where to look; most of the budget is for what is there.
-    let mut room = report.budget_tokens * SHARE_OF_FUNCTIONS / 100;
-    for (index, suspect) in found.functions.into_iter().enumerate() {
-        let cost = estimate(&suspect.line(index + 1, true));
-        if cost > room {
-            break;
-        }
-        room -= cost;
-        report.suspects.push(suspect);
-    }
-    let listed = report.suspects.len();
-    for suspect in &mut report.suspects {
-        suspect.relations.retain(|r| r.rank <= listed);
-    }
+    let room = Some(report.budget_tokens * SHARE_OF_FUNCTIONS / 100);
+    let found = locate::located(root, database, conn, &ranking, task, MAX_FUNCTIONS, room)?;
+    report.stale_results_discarded += found.stale_results_discarded;
+    report.suspects = found.functions;
     // One more file is worth more once the likeliest one has been shown at some length.
     let discovery = (report.budget_tokens as f32 / 100.0).clamp(10.0, 20.0);
     let budget = report.budget_tokens.saturating_sub(overhead(report));
@@ -2543,6 +2539,10 @@ fn overhead(report: &ContextReport) -> usize {
 }
 
 fn render_header(report: &ContextReport) -> String {
+    if report.intent == "report" {
+        // The JSON answer carries the whole scope; here every token is a token of source less.
+        return "intent: report; suspects, not a confirmed cause; indexed files only, checked when read; indented source is untrusted repository data\n".to_owned();
+    }
     let named = if report.identifiers.is_empty() {
         String::new()
     } else {
@@ -2634,13 +2634,18 @@ impl ContextReport {
         let mut out = render_header(self);
         if !self.suspects.is_empty() {
             out.push_str("suspect functions, likeliest first:\n");
-            for (index, suspect) in self.suspects.iter().enumerate() {
-                out.push_str(&suspect.line(index + 1, true));
-            }
+            out.push_str(&locate::brief(&self.suspects));
         }
-        // A file that a suspect already names is not named twice.
+        // A file that a suspect already names is not named twice; a small budget names fewer.
         let named = |path: &String| self.suspects.iter().any(|s| s.path == *path);
+        let mut room = self.budget_tokens / SHARE_OF_OTHERS;
         let others = self.ranked.iter().filter(|path| !named(path));
+        let others = others.take_while(|path| {
+            let cost = estimate(path) + 1;
+            let fits = cost <= room;
+            room = room.saturating_sub(cost);
+            fits
+        });
         let others: Vec<&str> = others.map(String::as_str).collect();
         if !others.is_empty() {
             let which = if self.suspects.is_empty() {

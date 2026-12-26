@@ -297,7 +297,7 @@ fn a_package_can_import_its_own_modules_by_its_full_name() {
 fn a_limit_on_all_files_together_keeps_the_first_and_is_lifted_again() {
     let body = "class Box:\n    def open(self): return self\nBox().open().open()\nBox().open()\n";
     let files = [("a.py", body), ("b.py", body)];
-    let paths = ["a.py".to_owned(), "b.py".to_owned()];
+    let paths = [("a.py".to_owned(), 1, 9), ("b.py".to_owned(), 1, 9)];
     let all = program(&files).links_within(&paths, u64::MAX);
     let mut bounded = program(&files);
     let some = bounded.links_within(&paths, 1);
@@ -306,4 +306,20 @@ fn a_limit_on_all_files_together_keeps_the_first_and_is_lifted_again() {
     assert!(bounded.links_within(&paths, 0).is_empty());
     let after = bounded.links("b.py", &|_| true).len();
     assert_eq!(after, program(&files).links("b.py", &|_| true).len());
+}
+
+#[test]
+fn only_what_the_given_lines_use_and_replace_is_resolved() {
+    let files = [(
+        "a.py",
+        "class A:\n    def go(self): pass\nclass B(A):\n    def go(self):\n        return run()\ndef run():\n    return B().go()\n",
+    )];
+    let found = |first, last| {
+        let links = program(&files).links_within(&[("a.py".to_owned(), first, last)], u64::MAX);
+        let links = links.iter().map(|l| (l.line, l.name.clone()));
+        links.collect::<Vec<_>>()
+    };
+    assert_eq!(found(4, 5), [(5, "run".to_owned()), (4, "go".to_owned())]);
+    assert_eq!(found(6, 7), [(7, "B".to_owned()), (7, "go".to_owned())]);
+    assert!(found(1, 2).is_empty());
 }

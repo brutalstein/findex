@@ -23,6 +23,7 @@ macro_rules! signals {
 }
 pub(crate) use signals;
 
+mod closer;
 #[rustfmt::skip]
 mod function_weights;
 pub(crate) mod functions;
