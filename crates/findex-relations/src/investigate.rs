@@ -570,7 +570,14 @@ impl Investigation {
             let Some(last) = self.evidence.pop() else {
                 break;
             };
+            // What says that something is missing counts too.
+            if left_out > 0 {
+                self.notes.pop();
+            }
             left_out += 1;
+            self.notes.push(format!(
+                "{left_out} more places fit the question but not the budget"
+            ));
             self.candidates.retain(|c| *c != last.entity);
             // A path is shown with the source of all its steps or not at all, except the best one.
             let on = |p: &Path| {
@@ -583,11 +590,6 @@ impl Investigation {
                 index += 1;
                 index == 1 || !on(p)
             });
-        }
-        if left_out > 0 {
-            self.notes.push(format!(
-                "{left_out} more places fit the question but not the budget"
-            ));
         }
         self.missing_path_means = self.paths.is_empty().then_some(NO_PATH);
     }

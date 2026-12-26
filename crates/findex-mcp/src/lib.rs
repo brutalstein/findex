@@ -1398,6 +1398,29 @@ mod tests {
     }
 
     #[test]
+    fn architecture_is_asked_with_checked_arguments() {
+        let call = |arguments: Value| {
+            let request = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"findex_architecture","arguments":arguments}});
+            architecture_call(&request, |_| Err("not asked".into())).expect("an answer")
+        };
+        for refused in [
+            json!({"about":7}),
+            json!({"direction":"up"}),
+            json!({"budget_tokens":199}),
+            json!({"budget_tokens":16001}),
+            json!({"format":"compact"}),
+        ] {
+            assert_eq!(call(refused.clone())["error"]["code"], -32602, "{refused}");
+        }
+        for taken in [
+            json!({}),
+            json!({"about":"src/core","direction":"used_by","budget_tokens":200,"format":"json"}),
+        ] {
+            assert!(call(taken.clone()).get("error").is_none(), "{taken}");
+        }
+    }
+
+    #[test]
     fn compact_format_is_advertised_only_by_supported_tools() {
         let response = handle(
             &json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}),

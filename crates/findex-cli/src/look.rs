@@ -310,7 +310,13 @@ fn prepare(repository: &Repository) -> Result<()> {
         "Source: https://github.com/{repository}, version `{version}`, commit {commit}. Copy: `{}`.",
         shown(&directory)
     );
-    let map = findex_index::project_map(&directory, &repository.to_string(), &about)?;
+    let mut map = findex_index::project_map(&directory, &repository.to_string(), &about)?;
+    let request = findex_index::architecture::Request::default();
+    let parts = findex_index::architecture::architecture(&directory, &request)?;
+    if parts.source_files > 0 {
+        map.push_str("\n#");
+        map.push_str(&parts.render(2000));
+    }
     std::fs::write(repository.map_file()?, map)?;
     Ok(())
 }

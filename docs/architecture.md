@@ -156,6 +156,18 @@ For a report, functions compete as well as files. Each step adds to the one befo
 
 `findex locate` and the suspects in `findex_context` come from the same code. Reasons and choices: `docs/adr/0009-learned-order-of-suspect-functions.md` and `docs/adr/0010-closer-look-instead-of-relations.md`.
 
+## Architecture of a project (2026-12-26)
+
+`findex-index/src/architecture/` describes a project from its index. Nothing is stored: the whole file graph is read from indexed text on each question.
+
+- `imports.rs` reads import statements of Rust, TypeScript, JavaScript and Python and finds the files they lead to, with the project settings of `findex-semantics`.
+- `graph.rs` is the file graph: files, edges with line and names, packages from manifests, imports that lead nowhere.
+- `parts.rs` cuts the folder tree into parts. Modularity adds up over parts, so the best cut is found exactly, bottom up.
+- `words.rs` finds what documents say about folders and files, and decision records.
+- `mod.rs` puts parts, dependencies, interfaces, circles and evidence together; every cited file is compared with its hash. `render.rs` fits text and JSON to the budget.
+
+Reasons and rejected designs: [ADR-0012](adr/0012-parts-from-folders-and-imports.md).
+
 ## Relationships (2026-12-25)
 
 `findex-semantics` decides what a written name refers to in TypeScript, JavaScript and Python: scopes, imports, project settings and light

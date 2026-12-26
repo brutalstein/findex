@@ -348,3 +348,47 @@ fn odd_projects_are_answered() {
     assert_eq!(found.components.iter().map(|c| c.files).sum::<usize>(), 41);
     assert_eq!(found.dependencies[0].files, 20);
 }
+
+/// Every answer given while files change and the index follows describes one state of the project, never a mixture.
+#[test]
+fn answers_during_updates_are_of_one_state() {
+    let old = "from lib.old import run\n";
+    let project = Project::new(&[
+        ("app/a.py", old),
+        ("app/b.py", old),
+        ("lib/old.py", "def run():\n    pass\n"),
+        ("lib2/new.py", "def run():\n    pass\n"),
+    ]);
+    project.whole();
+    let database = project.state.path().join("index.sqlite3");
+    let root = project.root.path();
+    std::thread::scope(|scope| {
+        let writer = scope.spawn(|| {
+            for round in 0..20 {
+                let text = if round % 2 == 0 {
+                    "from lib2.new import run\n"
+                } else {
+                    old
+                };
+                write(root, "app/a.py", text);
+                write(root, "app/b.py", text);
+                synchronize_into(root, &database).expect("index");
+            }
+        });
+        while !writer.is_finished() {
+            let found = project.ask_as_indexed(None, Direction::Both);
+            for one in &found.dependencies {
+                assert!(one
+                    .evidence
+                    .iter()
+                    .all(|e| e.path.starts_with("app/") && e.to.starts_with("lib")));
+                assert_eq!(
+                    one.imports, 2,
+                    "both files changed in one step: {:?}",
+                    found.dependencies
+                );
+            }
+        }
+    });
+    assert_eq!(arrows(&project, &project.whole()), ["app -> lib"]);
+}

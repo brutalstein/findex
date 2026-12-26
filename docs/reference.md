@@ -284,6 +284,31 @@ A symbol is a name, `Owner.name` or `path:line`. `--limit` (40 by default, at mo
 A missing row is not proof that nothing calls a function. Values of unknown type, installed packages, pytest fixtures and names built at run time
 stay unknown. Accuracy: [validation/results/20261225-semantic-relations](../validation/results/20261225-semantic-relations/NOTE.md).
 
+## Architecture: what a project is made of
+
+```powershell
+findex architecture
+findex architecture --budget 4000 packages/core
+findex architecture --direction used-by @shop/core
+findex architecture "which part decides about retries"
+```
+
+Without words: the whole project. With a folder, file, package or part: that part, what it is made of and what it uses and is used by. With a question: the parts, files and functions that fit
+its words best, marked as guessed. `--budget` is 2,000 tokens, 200 to 16,000, and holds for the text and for `--json`. The MCP tool is `findex_architecture`.
+
+| Statement | Where it comes from |
+|---|---|
+| package, its entry points | declared in `Cargo.toml`, `package.json`, `pyproject.toml`, `setup.cfg` or `go.mod` |
+| purpose, decision | quoted from a manifest, a document or an opening comment, with file and line; may be out of date |
+| part | inferred: folders, cut where imports cross least; declared packages stay apart |
+| `a` -> `b` | import statements in files of `a` that lead to files of `b`, with lines; imports that only serve the type checker are marked |
+| circle | parts that reach each other over such imports, those for types and tests left out |
+| not known | imports that lead to no indexed file, and code in languages whose imports are not read |
+
+Imports are read in Rust, TypeScript, JavaScript (also in Vue, Svelte and Astro files) and Python. Other languages get parts from folders alone. No arrow is no proof of independence: calls over a
+network, plug-ins found at run time and generated code are not seen. A project that keeps all its files in one folder is one part.
+Accuracy: [validation/results/20261226-architecture](../validation/results/20261226-architecture/NOTE.md).
+
 ## Investigating: how is A connected to B
 
 ```powershell
@@ -294,7 +319,8 @@ findex investigate --budget 2000 "How does saving a form end up sending an e-mai
 
 With `--from` and `--to` the answer is a chain, each step with the line that shows it. Without them the ends are guessed from the words, several short chains are shown and the
 answer is marked `INCOMPLETE`. `--follow` limits the kinds of step (`call`, `extends`, `dispatch`, `passes`), `--depth` the steps (5, at most 8), `--budget` the size (1,200 tokens, 100 to 8,000);
-`--json` gives stable paths, lines, tiers, unresolved calls and file hashes. The MCP tool is `findex_investigate`.
+`--json` gives stable paths, lines, tiers, unresolved calls and file hashes; it holds what the text at that budget holds and is larger. `searched_every_known_step` says that the search was not cut
+short. It never says that two definitions are unconnected: where no path was found, `missing_path_means` says so. The MCP tool is `findex_investigate`.
 
 | Step | Meaning |
 |---|---|

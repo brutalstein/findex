@@ -55,6 +55,7 @@ All tools are available as ordinary MCP tools:
 - `findex_find_symbol` — exact definitions.
 - `findex_symbols` — syntax definitions for one file.
 - `findex_trace` — callers, callees, references, implementations, impact and call paths of one definition in TypeScript, JavaScript and Python, bound by static analysis and labelled inferred, possible or unresolved.
+- `findex_architecture` — the parts of a project, their packages, purposes, interfaces and entry points, and which imports connect them; for the whole project, one part, or a question.
 - `findex_investigate` — how two definitions are connected over several steps, or which likely ones are for a question in plain words; same languages and labels.
 - `findex_impact` — *potential* file impact from imported SCIP/LSP references, or from bound relationships where none was imported.
 - `findex_graph_symbol` — source-verified typed observations by exact opaque symbol identity.
