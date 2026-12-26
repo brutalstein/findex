@@ -425,6 +425,8 @@ def words_answer(job: tuple) -> list[dict]:
     from mcp_client import McpProcess
     import time
     facts, tree = Facts(home, name), clean_tree(home, name)
+    if system.startswith("locagent"):
+        return locagent_answer(home, name, tasks, system, exe, budgets) if tasks[0]["language"] == "python" else []
     state = home / "state" / f"words-{system}" / key(name)
     shutil.rmtree(state, ignore_errors=True)
     state.mkdir(parents=True)
@@ -445,6 +447,29 @@ def words_answer(job: tuple) -> list[dict]:
         server.proc.stdin.close()
         server.proc.wait(20)
         shutil.rmtree(state, ignore_errors=True)
+    return out
+
+
+def locagent_answer(home: Path, name: str, tasks: list, system: str, exe: Path, budgets: list) -> list[dict]:
+    """locagent_tools.py; `exe` is a Python with its packages, LOCAGENT its checkout."""
+    import time
+    facts, out = Facts(home, name), []
+    command = [str(exe), str(Path(__file__).with_name("locagent_tools.py")), "serve", "--locagent", os.environ["LOCAGENT"], "--tree", str(clean_tree(home, name))]
+    server = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
+    ready = server.stdout.readline()
+    for task in tasks:
+        for budget in budgets:
+            began, reply = time.perf_counter(), None
+            if ready:
+                server.stdin.write(json.dumps({"question": task["question"], "budget": budget}) + "\n")
+                server.stdin.flush()
+                reply = json.loads(server.stdout.readline() or "null")
+            ms = 1000 * (time.perf_counter() - began)
+            reply = reply or {"text": "", "lines": {}, "places": [], "failed": True}
+            lines = defaultdict(set, {path: set(some) for path, some in reply["lines"].items()})
+            out.append({**covered(facts, task, lines, {tuple(p) for p in reply["places"]}), "system": system, "budget": budget, "ms": round(ms, 1), "tokens": len(reply["text"]) // 4, "failed": bool(reply.get("failed"))})
+    server.stdin.close()
+    server.wait(20)
     return out
 
 
@@ -495,7 +520,7 @@ def words(args, home: Path, by_repo: dict) -> int:
     budgets = args.budget or [500, 1000, 2000, 4000]
     for system, exe in zip(args.system, exes):
         with ProcessPoolExecutor(args.workers) as pool:
-            got = [r for some in pool.map(words_answer, [(home, n, ts, system, exe.resolve(), budgets) for n, ts in by_repo.items()]) for r in some]
+            got = [r for some in pool.map(words_answer, [(home, n, ts, system, exe.absolute(), budgets) for n, ts in by_repo.items()]) for r in some]
         rows = [r for r in rows if (r["system"], r["budget"]) not in {(system, b) for b in budgets}] + got
     if args.out:
         args.out.write_text(json.dumps(rows))

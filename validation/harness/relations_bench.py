@@ -120,6 +120,13 @@ def codebase_memory(exe: Path, tree: Path, state: Path) -> dict:
     return out
 
 
+def locagent(exe: Path, tree: Path, state: Path) -> dict:
+    """`exe` is a Python with LocAgent's packages; LOCAGENT names its checkout. It reads Python only."""
+    script = Path(__file__).with_name("locagent_tools.py")
+    subprocess.run([str(exe), str(script), "graph", "--locagent", os.environ["LOCAGENT"], "--tree", str(tree), "--out", str(state / "graph.json")], check=True, capture_output=True)
+    return json.loads((state / "graph.json").read_text())
+
+
 def findex(exe: Path, tree: Path, state: Path) -> dict:
     done = subprocess.run([str(exe), str(tree), str(state / "out.json")], check=True, capture_output=True, text=True,
                           env={**os.environ, "XDG_CACHE_HOME": str(state), "LOCALAPPDATA": str(state)})
@@ -201,8 +208,8 @@ def before_all(exe: Path, tree: Path, state: Path) -> dict:
     return before(exe, tree, state, sure=False)
 
 
-BUILDERS = {"codegraph": codegraph, "repowise": repowise, "cbm": codebase_memory, "findex": findex, "product": product, "compiled": compiled, "before": before, "beforeall": before_all}
-CALLS = {"codegraph": {"call"}, "repowise": {"calls"}, "cbm": {"CALLS", "DECORATES"}, **dict.fromkeys(("findex", "product", "compiled", "before", "beforeall"), {"call"})}
+BUILDERS = {"codegraph": codegraph, "repowise": repowise, "cbm": codebase_memory, "locagent": locagent, "findex": findex, "product": product, "compiled": compiled, "before": before, "beforeall": before_all}
+CALLS = {"codegraph": {"call"}, "repowise": {"calls"}, "cbm": {"CALLS", "DECORATES"}, "locagent": {"invokes"}, **dict.fromkeys(("findex", "product", "compiled", "before", "beforeall"), {"call"})}
 
 
 def build(job: tuple) -> str:
