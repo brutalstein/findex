@@ -1,8 +1,7 @@
-//! Answers the questions of `validation/harness/hops_bench.py` with the search itself, to compare ways of searching.
-//! Usage: ways <project> <questions.jsonl> <out.json> cheaper|turns|forward|backward [nodes] [work] [plain]
-//! `plain` looks for every kind of step at once instead of the surest kind first.
+//! Answers the questions of `validation/harness/hops_bench.py` with the search itself, without the product around it.
+//! Usage: ways <project> <questions.jsonl> <out.json> [nodes] [work]
 
-use findex_semantics::walk::{Bounds, Search, Via, Walker};
+use findex_semantics::walk::{Bounds, Via, Walker};
 use findex_semantics::{supported, Program, Source};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -70,20 +69,12 @@ fn run() {
     let mut texts = BTreeMap::new();
     walk(&root, &root, &mut texts);
     let mut program = Program::new(Rc::new(Tree { texts }));
-    let search = match args[4].as_str() {
-        "turns" => Search::Turns,
-        "forward" => Search::Forward,
-        "backward" => Search::Backward,
-        _ => Search::Cheaper,
-    };
     let number = |i: usize, or: u64| args.get(i).and_then(|n| n.parse().ok()).unwrap_or(or);
     let bounds = Bounds {
         depth: 5,
-        nodes: number(5, 400) as usize,
-        work: number(6, 4_000_000),
-        ways: 1,
+        nodes: number(4, 400) as usize,
+        work: number(5, 1_000_000),
     };
-    let plain = args.get(7).is_some_and(|w| w == "plain");
     let text = std::fs::read_to_string(&args[2]).unwrap_or_default();
     let mut out = serde_json::Map::new();
     for task in text
@@ -100,10 +91,7 @@ fn run() {
             continue;
         };
         let mut walker = Walker::new(&mut program, bounds.work);
-        let found = match plain {
-            true => walker.connect_plain(&[from], &[to], &Via::ALL, search, &bounds),
-            false => walker.connect(&[from], &[to], &Via::ALL, search, &bounds),
-        };
+        let found = walker.connect(&[from], &[to], &Via::ALL, &bounds);
         drop(walker);
         let place = |at| {
             let p = program.place(at);

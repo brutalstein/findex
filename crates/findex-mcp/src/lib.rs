@@ -49,6 +49,14 @@ pub fn serve(project: &Path) -> io::Result<()> {
             if let Some(response) = trace_call(request, traced) {
                 return Some(response);
             }
+            let investigated = |inquiry: &findex_relations::Inquiry| {
+                session(root).reconcile()?;
+                let index = findex_core::storage_dir(root)?.join("index.sqlite3");
+                findex_relations::investigate_in_db(root, &index, inquiry)
+            };
+            if let Some(response) = investigate_call(request, investigated) {
+                return Some(response);
+            }
             let mut response = handle_with_lookups(
                 request,
                 root,
@@ -70,8 +78,9 @@ pub fn serve(project: &Path) -> io::Result<()> {
 }
 
 /// Tools that can answer about a repository saved with `findex look`.
-const REPOSITORY_TOOLS: [&str; 7] = [
+const REPOSITORY_TOOLS: [&str; 8] = [
     "findex_trace",
+    "findex_investigate",
     "findex_context",
     "findex_find_symbol",
     "findex_search",
@@ -152,6 +161,81 @@ fn trace_call(
                 "No imported SCIP/LSP snapshot to read. Ask again without compiled."}],"isError":true}),
         ),
         Err(_) => unavailable(id, "trace"),
+    })
+}
+
+/// Answers `findex_investigate`; `None` for every other request.
+fn investigate_call(
+    request: &Value,
+    run: impl FnOnce(
+        &findex_relations::Inquiry,
+    ) -> findex_relations::Result<findex_relations::Investigation>,
+) -> Option<Value> {
+    use findex_relations::{Inquiry, Via, MAX_BUDGET, MAX_STEPS};
+    let method = request.get("method").and_then(Value::as_str);
+    let tool = request.pointer("/params/name").and_then(Value::as_str);
+    if method != Some("tools/call") || tool != Some("findex_investigate") {
+        return None;
+    }
+    let id = request.get("id")?.clone();
+    let none = json!({});
+    let given = request.pointer("/params/arguments").unwrap_or(&none);
+    let text = |key: &str, most: usize| match given.get(key) {
+        None => Some(None),
+        Some(Value::String(s)) if !s.trim().is_empty() && s.len() <= most => Some(Some(s.clone())),
+        Some(_) => None,
+    };
+    let number = |key: &str, default: usize, least: usize, most: usize| match given.get(key) {
+        None => Some(default),
+        Some(n) => usize::try_from(n.as_u64()?)
+            .ok()
+            .filter(|n| (least..=most).contains(n)),
+    };
+    let read = || {
+        let as_json = match text("format", 8)?.as_deref() {
+            None | Some("text") => false,
+            Some("json") => true,
+            Some(_) => return None,
+        };
+        let follow = match given.get("follow") {
+            None => Vec::new(),
+            Some(kinds) => {
+                let kinds = kinds.as_array()?.iter();
+                kinds
+                    .map(|kind| Via::parse(kind.as_str()?))
+                    .collect::<Option<Vec<Via>>>()?
+            }
+        };
+        let inquiry = Inquiry {
+            question: text("question", MAX_TASK_BYTES)?.unwrap_or_default(),
+            from: text("from", 500)?,
+            to: text("to", 500)?,
+            follow,
+            depth: number("depth", 5, 1, MAX_STEPS)?,
+            budget: number("budget_tokens", 1200, 100, MAX_BUDGET)?,
+        };
+        let known = inquiry.from.is_some() && inquiry.to.is_some();
+        (known || !inquiry.question.is_empty()).then_some((inquiry, as_json))
+    };
+    let Some((inquiry, as_json)) = read() else {
+        return Some(error(
+            id,
+            -32602,
+            "question is required unless from and to are both given; follow takes call, extends, dispatch, passes; depth 1-8, budget_tokens 100-8000",
+        ));
+    };
+    Some(match run(&inquiry) {
+        Ok(found) => {
+            let payload = match as_json {
+                true => serde_json::to_string(&found).unwrap_or_default(),
+                false => found.render(),
+            };
+            success(
+                id,
+                json!({"content":[{"type":"text","text":payload}],"isError":false}),
+            )
+        }
+        Err(_) => unavailable(id, "investigation"),
     })
 }
 
@@ -482,6 +566,22 @@ where
                         },
                         "required": ["name"],
                         "additionalProperties": false
+                    }
+                },{
+                    "name": "findex_investigate",
+                    "description": "How TypeScript, JavaScript or Python definitions are connected over several files: the chain of calls, base classes, replaceable methods and handed-over functions from one to another, each step with its source line. Give from and to when both are known, which can also show that no such chain exists; otherwise a question in plain words, whose ends are then guessed. Relationships in the source, not a record of what ran. For direct callers or callees use findex_trace; to find code, findex_context.",
+                    "inputSchema": {
+                        "type":"object",
+                        "properties":{
+                            "question":{"type":"string","minLength":1,"maxLength":8000},
+                            "from":{"type":"string","minLength":1,"maxLength":500,"description":"name, Owner.name or path:line"},
+                            "to":{"type":"string","minLength":1,"maxLength":500},
+                            "follow":{"type":"array","items":{"type":"string","enum":["call","extends","dispatch","passes"]},"description":"Kinds of step to take; default all, the surest first"},
+                            "depth":{"type":"integer","minimum":1,"maximum":8,"default":5},
+                            "budget_tokens":{"type":"integer","minimum":100,"maximum":8000,"default":1200},
+                            "format":{"type":"string","enum":["text","json"],"default":"text"}
+                        },
+                        "additionalProperties":false
                     }
                 },{
                     "name": "findex_trace",
@@ -1197,7 +1297,13 @@ mod tests {
         for tool in response["result"]["tools"].as_array().expect("tools") {
             let supports = matches!(
                 tool["name"].as_str(),
-                Some("findex_search" | "findex_find_symbol" | "findex_context" | "findex_trace")
+                Some(
+                    "findex_search"
+                        | "findex_find_symbol"
+                        | "findex_context"
+                        | "findex_trace"
+                        | "findex_investigate"
+                )
             );
             assert_eq!(
                 tool["inputSchema"]["properties"].get("format").is_some(),

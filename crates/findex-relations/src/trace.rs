@@ -128,7 +128,7 @@ fn definition(program: &Program, at: At) -> Definition {
 }
 
 /// Definitions a question can mean.
-fn find(program: &mut Program, symbol: &str) -> Vec<At> {
+pub(crate) fn find(program: &mut Program, symbol: &str) -> Vec<At> {
     if let Some((path, rest)) = symbol.rsplit_once(':').filter(|(p, _)| supported(p)) {
         let path = path.trim_end_matches(':').replace('\\', "/");
         if let Ok(line) = rest.parse::<u32>() {
@@ -181,7 +181,7 @@ fn row(program: &mut Program, relation: &Relation, depth: usize, wanted: &[At]) 
     }
 }
 
-fn line_of(program: &mut Program, path: &str, line: u32) -> String {
+pub(crate) fn line_of(program: &mut Program, path: &str, line: u32) -> String {
     let text = program.line(path, line).unwrap_or_default();
     let text = findex_core::redact_secrets(text.trim()).into_owned();
     match text.char_indices().nth(MAX_LINE) {
@@ -216,27 +216,38 @@ pub fn trace_in_db(project: &Path, index: &Path, question: &Question) -> Result<
         .map(|r| r.path.clone())
         .chain(answer.definitions.iter().map(|d| d.path.clone()))
         .collect();
-    let conn = Connection::open_with_flags(index, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    let mut stmt = conn.prepare("SELECT hash FROM files WHERE path=?1")?;
-    let mut changed = BTreeSet::new();
-    for path in paths {
-        let hash: Option<String> = stmt.query_row(params![path], |r| r.get(0)).optional()?;
-        // Parsed files are kept between questions: look at the disk once more before citing a line.
-        match hash.filter(|hash| verify_path(project, &path, hash)) {
-            Some(hash) => {
-                answer.digests.insert(path, hash);
-            }
-            None => {
-                changed.insert(path);
-            }
-        }
-    }
+    let (digests, changed) = live(project, index, paths)?;
+    answer.digests = digests;
     if !changed.is_empty() {
         answer.rows.retain(|r| !changed.contains(&r.path));
         answer.definitions.retain(|d| !changed.contains(&d.path));
         note_unread(changed.len(), &mut answer);
     }
     Ok(answer)
+}
+
+/// The hashes of files that are still what was indexed, and the files that are not.
+pub(crate) fn live(
+    project: &Path,
+    index: &Path,
+    paths: BTreeSet<String>,
+) -> Result<(BTreeMap<String, String>, BTreeSet<String>)> {
+    let conn = Connection::open_with_flags(index, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let mut stmt = conn.prepare("SELECT hash FROM files WHERE path=?1")?;
+    let (mut digests, mut changed) = (BTreeMap::new(), BTreeSet::new());
+    for path in paths {
+        let hash: Option<String> = stmt.query_row(params![path], |r| r.get(0)).optional()?;
+        // Parsed files are kept between questions: look at the disk once more before citing a line.
+        match hash.filter(|hash| verify_path(project, &path, hash)) {
+            Some(hash) => {
+                digests.insert(path, hash);
+            }
+            None => {
+                changed.insert(path);
+            }
+        }
+    }
+    Ok((digests, changed))
 }
 
 fn run(program: &mut Program, question: &Question) -> Answer {

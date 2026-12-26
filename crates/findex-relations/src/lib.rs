@@ -5,6 +5,7 @@
 #![deny(clippy::expect_used)]
 #![warn(clippy::all)]
 
+mod investigate;
 mod lsp;
 mod resolve;
 mod scip_import;
@@ -22,6 +23,11 @@ use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 pub type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
+pub use findex_semantics::walk::Via;
+pub use investigate::{
+    investigate, investigate_in_db, Entity, Excerpt, Inquiry, Investigation, Path as EvidencePath,
+    MAX_BUDGET,
+};
 pub use lsp::import_lsp_snapshot;
 pub use resolve::{symbol_at, SymbolAtReport};
 pub use scip_import::{import_scip, import_scip_bytes};

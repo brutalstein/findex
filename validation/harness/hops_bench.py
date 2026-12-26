@@ -14,6 +14,10 @@ Nodes are those of relations_chains.py: a function or method that stands in no o
 All overloads of a function are one node. A type annotation is no hand-over, and a subclass is no other method of its base's
 constructor, so neither makes a `pass` or `dispatch` question; a tool that gives such a step is not marked down for it.
 
+`words` asks questions in plain words (hops_words.py), whose ends the tool has to find, and measures what evidence arrives:
+which functions of the chain the answer shows a line of or lists with their place, whether it shows them all, and whether
+it shows the lines on which each leads to the next.
+
 `run` asks a tool; `score` grades. An answer is right when it starts at A, ends at B, and the compiler confirms every step in
 that order and direction; the right end by a wrong step is wrong. A step whose name the compiler cannot bind there is neither
 confirmed nor refuted: the path does not count as right, and is shown apart. For `none` and `unresolved` no path is the right
@@ -21,6 +25,7 @@ answer. Every question counts in the totals, also those a tool failed on.
 
 Usage: python hops_bench.py tasks --home DIR --split dev|holdout3 --out FILE
        python hops_bench.py run   --home DIR --tasks FILE --system NAME [--exe FILE]
+       python hops_bench.py words --home DIR --tasks FILE --system context|investigate|suspects|... --exe FILE [--budget N ...] --out FILE
        python hops_bench.py score --home DIR --tasks FILE --system NAME [...] [--against NAME] [--out FILE]
 """
 from __future__ import annotations
@@ -29,6 +34,7 @@ import argparse
 from collections import Counter, defaultdict, deque
 from concurrent.futures import ProcessPoolExecutor
 import json
+import os
 from pathlib import Path
 import random
 import re
@@ -65,6 +71,7 @@ class Facts:
         self.unknown: dict = defaultdict(set)
         self.names: dict = {}
         self.classes: set = set()
+        self.calls: dict = defaultdict(set)
         for file, answers in truth.files.items():
             for site in answers["sites"]:
                 called = site["kind"] != "reference"
@@ -77,6 +84,7 @@ class Facts:
                 for target in site["targets"]:
                     there = node(target[0], target[1])
                     self.may["call" if called else "pass"][caller].add(there)
+                    self.calls[caller, there].add(site["line"])
                     if target[3] == "class":
                         self.classes.add(there)
                     if target[3] in FUNCTION and target[4] and target[4] not in CONSTRUCTOR and there == self.whole((target[0], target[1])):
@@ -313,7 +321,7 @@ def answer(job: tuple) -> dict:
     home, name, tasks, system, exe = job
     kind = system.split("-")[0]
     if kind == "engine":
-        # engine-SEARCH[-nodes[-work[-plain]]]: examples/ways.rs, the search without the product around it.
+        # engine[-nodes[-work]]: examples/ways.rs, the search without the product around it.
         folder = home / "state" / f"hops-{system}" / key(name)
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
@@ -380,6 +388,82 @@ def grade(job: tuple) -> list[dict]:
     return [{**judge(facts, t, a.get(t["id"], {"failed": True, "paths": []})), "system": s} for s, a in answers.items() for t in tasks]
 
 
+# ---------------------------------------------------------------- questions in plain words
+
+def shown_by_text(text: str) -> tuple[dict, set]:
+    """Lines an answer of Findex shows as `  12: source` or below `match path:12-40`, and places it lists as `path:12-40`, by file."""
+    lines, places, file = defaultdict(set), set(), None
+    for row in text.split("\n"):
+        if m := re.match(r"\s*(\d+)[:|]\s?", row):
+            if file:
+                lines[file].add(int(m[1]))
+            continue
+        if re.fullmatch(r"\S.*\.(?:pyi?|[mc]?[jt]sx?)", row) and not row.startswith("path "):
+            file = row
+            continue
+        if file and (m := re.match(r" (\d+)-(\d+) \S", row)):
+            places.add((file, int(m[1]), int(m[2])))
+            continue
+        for path, first, last in re.findall(r"([\w@./$+\[\]()-]+\.(?:pyi?|[mc]?[jt]sx?)):(\d+)(?:-(\d+))?", row):
+            if row.startswith("match "):  # findex_context: the whole range follows
+                lines[path].update(range(int(first), int(last or first) + 1))
+                continue
+            places.add((path, int(first), int(last or first)))
+            file = path
+    return lines, places
+
+
+def words_questions(system: str, task: dict, budget: int) -> tuple:
+    if system.startswith("context"):
+        return "findex_context", {"task": task["question"], "budget_tokens": budget}
+    return "findex_investigate", {"question": task["question"], "budget_tokens": budget}
+
+
+def words_answer(job: tuple) -> list[dict]:
+    home, name, tasks, system, exe, budgets = job
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from mcp_client import McpProcess
+    import time
+    facts, tree = Facts(home, name), clean_tree(home, name)
+    state = home / "state" / f"words-{system}" / key(name)
+    shutil.rmtree(state, ignore_errors=True)
+    state.mkdir(parents=True)
+    env = {**os.environ, "XDG_CACHE_HOME": str(state), "LOCALAPPDATA": str(state)}
+    subprocess.run([str(exe), "index"], cwd=tree, env=env, check=True, capture_output=True)
+    server, out = McpProcess(exe, tree, env), []
+    try:
+        for task in tasks:
+            for budget in budgets:
+                tool, arguments = words_questions(system, task, budget)
+                began = time.perf_counter()
+                reply = server.request("tools/call", {"name": tool, "arguments": arguments})[0]["result"]
+                ms = 1000 * (time.perf_counter() - began)
+                text = reply["content"][0]["text"]
+                lines, places = shown_by_text(text)
+                out.append({**covered(facts, task, lines, places), "system": system, "budget": budget, "ms": round(ms, 1), "tokens": len(text) // 4, "failed": bool(reply.get("isError"))})
+    finally:
+        server.proc.stdin.close()
+        server.proc.wait(20)
+        shutil.rmtree(state, ignore_errors=True)
+    return out
+
+
+def covered(facts: Facts, task: dict, lines: dict, places: set) -> dict:
+    """A function is there when a line inside it is shown, or when it is listed by the place it starts at."""
+    route, there, steps = [tuple(n) for n in task["route"]], [], 0
+    for node in route:
+        around = [(a, b) for a, b, declared in facts.nodes.sorted.get(node[0], ()) if facts.whole((node[0], declared)) == node]
+        first, last = (min(a for a, _ in around), max(b for _, b in around)) if around else (node[1], node[1])
+        inside = any(first <= line <= last for line in lines.get(node[0], ()))
+        listed = any(path == node[0] and (facts.node(path, a) == node or abs(a - node[1]) <= 3) for path, a, _ in places)
+        there.append(inside or listed)
+    for a, b in zip(route, route[1:]):
+        at = facts.calls.get((a, b), set())
+        steps += any(line in lines.get(a[0], ()) for line in at)
+    return {"id": task["id"], "repo": task["repo"], "language": task["language"], "hops": task["hops"], "kind": task["kind"], "there": there,
+            "nodes": mean(there), "chain": all(there), "ends": there[0] and there[-1], "middle": mean(there[1:-1]), "steps": steps / (len(route) - 1)}
+
+
 def mean(values) -> float | None:
     values = list(values)
     return sum(values) / len(values) if values else None
@@ -401,14 +485,49 @@ def interval(rows_a: list, rows_b: list, of, draws: int = 5000) -> list:
     return [round(100 * v, 1) for v in (sum(s for s, _ in sums) / sum(n for _, n in sums), drawn[draws // 40], drawn[-draws // 40])]
 
 
+MEASURES = ("nodes", "chain", "ends", "middle", "steps")
+
+
+def words(args, home: Path, by_repo: dict) -> int:
+    """One executable for every system, or one each in the same order. Rows that are already in --out are kept."""
+    rows = json.loads(args.out.read_text()) if args.out and args.out.exists() else []
+    exes = args.exe * len(args.system) if args.exe and len(args.exe) == 1 else args.exe or []
+    budgets = args.budget or [500, 1000, 2000, 4000]
+    for system, exe in zip(args.system, exes):
+        with ProcessPoolExecutor(args.workers) as pool:
+            got = [r for some in pool.map(words_answer, [(home, n, ts, system, exe.resolve(), budgets) for n, ts in by_repo.items()]) for r in some]
+        rows = [r for r in rows if (r["system"], r["budget"]) not in {(system, b) for b in budgets}] + got
+    if args.out:
+        args.out.write_text(json.dumps(rows))
+    show_words(rows, args.against)
+    return 0
+
+
+def show_words(rows: list, against: str | None) -> None:
+    systems = list(dict.fromkeys(r["system"] for r in rows))
+    print(f"{'':26}" + " ".join(f"{m:>6}" for m in MEASURES) + "  tokens    ms   n")
+    for budget in sorted({r["budget"] for r in rows}):
+        of = {s: sorted((r for r in rows if r["system"] == s and r["budget"] == budget), key=lambda r: r["id"]) for s in systems}
+        for s in systems:
+            if of[s]:
+                ms = sorted(r["ms"] for r in of[s])
+                print(f"{budget:5} {s:20}" + " ".join(f"{100 * mean(r[m] for r in of[s]):6.1f}" for m in MEASURES) + f"  {mean(r['tokens'] for r in of[s]):6.0f} {ms[len(ms) // 2]:5.0f} {len(ms):3}")
+        for s in systems:
+            if against and s != against and of[s] and of.get(against):
+                shared = {r["id"] for r in of[s]} & {r["id"] for r in of[against]}
+                a, b = ([r for r in of[x] if r["id"] in shared] for x in (against, s))
+                print(f"      {against} - {s}: " + "; ".join("{} {:+} [{:+}, {:+}]".format(m, *interval(a, b, lambda r, m=m: r[m])) for m in MEASURES))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("tasks", "run", "score"))
+    parser.add_argument("command", choices=("tasks", "run", "score", "words"))
     parser.add_argument("--home", type=Path, required=True)
     parser.add_argument("--split", choices=("dev", "holdout3"), default="dev")
     parser.add_argument("--tasks", type=Path)
     parser.add_argument("--system", action="append", default=[])
-    parser.add_argument("--exe", type=Path)
+    parser.add_argument("--exe", type=Path, action="append")
+    parser.add_argument("--budget", type=int, action="append")
     parser.add_argument("--against")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--out", type=Path)
@@ -430,11 +549,13 @@ def main() -> int:
     if args.command == "run":
         for system in args.system:
             with ProcessPoolExecutor(args.workers) as pool:
-                got = {k: v for some in pool.map(answer, [(home, n, ts, system, args.exe and args.exe.resolve()) for n, ts in by_repo.items()]) for k, v in some.items()}
+                got = {k: v for some in pool.map(answer, [(home, n, ts, system, args.exe and args.exe[0].resolve()) for n, ts in by_repo.items()]) for k, v in some.items()}
             out = home / "hops" / split / f"{system}.json"
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(json.dumps(got))
         return 0
+    if args.command == "words":
+        return words(args, home, by_repo)
     answers = {s: json.loads((home / "hops" / split / f"{s}.json").read_text()) for s in args.system}
     with ProcessPoolExecutor(args.workers) as pool:
         rows = [r for some in pool.map(grade, [(home, n, ts, {s: {t["id"]: a.get(t["id"], {"failed": True, "paths": []}) for t in ts} for s, a in answers.items()}) for n, ts in by_repo.items()]) for r in some]

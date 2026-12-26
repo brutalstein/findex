@@ -6,14 +6,12 @@ use crate::ir::*;
 use crate::query::Tier;
 use crate::resolve::{constructs, Link, LinkKind, Place, Status};
 use serde::Serialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 /// Definitions of one name that are looked at as methods that replace it, and files that may hold them.
 const MAX_NAMESAKES: usize = 96;
 const MAX_HOLDERS: usize = 300;
-/// Reading a file that holds a name costs about this share of resolving what one definition uses.
-const PER_USER: usize = 3;
 
 /// What one step stands on.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, PartialOrd, Ord, Hash)]
@@ -31,6 +29,13 @@ pub enum Via {
 
 impl Via {
     pub const ALL: [Self; 4] = [Self::Call, Self::Extends, Self::Dispatch, Self::Passes];
+    pub const NAMES: [&'static str; 4] = ["call", "extends", "dispatch", "passes"];
+
+    #[must_use]
+    pub fn parse(word: &str) -> Option<Self> {
+        let at = Self::NAMES.iter().position(|name| *name == word)?;
+        Some(Self::ALL[at])
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -45,18 +50,6 @@ pub struct Hop {
     pub through: Option<Place>,
 }
 
-/// How to search. The product uses `default()`; the others are there to be compared with it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum Search {
-    /// From both ends, whichever is cheaper to widen next.
-    #[default]
-    Cheaper,
-    /// From both ends in turn.
-    Turns,
-    Forward,
-    Backward,
-}
-
 #[derive(Clone, Copy, Debug)]
 pub struct Bounds {
     /// Steps in a way.
@@ -65,7 +58,6 @@ pub struct Bounds {
     pub nodes: usize,
     /// Steps of inference, counted instead of time so that every machine gives the same answer.
     pub work: u64,
-    pub ways: usize,
 }
 
 /// A place that writes the target's name and could not be bound.
@@ -79,7 +71,7 @@ pub struct Lead {
 
 #[derive(Clone, Debug, Default)]
 pub struct Ways {
-    /// The best first. All of them are made of the surest kind of step that connects the two at all.
+    /// The shortest one to each target, made of the surest kinds of step that lead there at all.
     pub ways: Vec<Vec<Hop>>,
     pub leads: Vec<Lead>,
     /// A bound was reached or a file could not be read, so there may be more.
@@ -105,29 +97,27 @@ struct Users {
     unread: usize,
 }
 
-/// One end of a search: how each definition was reached.
-struct Side {
+/// What a search has got to, and by which last step.
+pub struct Reached {
     seen: HashMap<At, (usize, Option<Hop>)>,
-    edge: Vec<At>,
-    depth: usize,
+    pub capped: bool,
 }
 
-impl Side {
-    fn new(from: &[At]) -> Self {
-        Self {
-            seen: from.iter().map(|at| (*at, (0, None))).collect(),
-            edge: from.to_vec(),
-            depth: 0,
-        }
+impl Reached {
+    #[must_use]
+    pub fn holds(&self, at: At) -> bool {
+        self.seen.contains_key(&at)
     }
 
-    /// The hops between an end and `at`, nearest to `at` first.
-    fn trail(&self, mut at: At, forward: bool) -> Vec<Hop> {
+    /// The steps from a start to `at`, in order.
+    #[must_use]
+    pub fn way(&self, mut at: At) -> Vec<Hop> {
         let mut out = Vec::new();
         while let Some((_, Some(hop))) = self.seen.get(&at) {
-            at = if forward { hop.from } else { hop.to };
+            at = hop.from;
             out.push(hop.clone());
         }
+        out.reverse();
         out
     }
 }
@@ -361,189 +351,145 @@ impl<'a> Walker<'a> {
         self.visited >= bounds.nodes || self.program.worked >= self.program.patience
     }
 
-    /// Takes one end a step further. Returns the definitions where it meets the other one.
-    fn widen(
+    /// Everything the starts lead to, nearest first, until each of `until` is reached or a bound is. Going forward only
+    /// costs least: what a definition uses is written in it, while who uses it has to be looked for everywhere.
+    pub fn spread(
         &mut self,
-        side: &mut Side,
-        other: &Side,
-        forward: bool,
+        starts: &[At],
+        until: &[At],
         kinds: &[Via],
         bounds: &Bounds,
-        capped: &mut bool,
-    ) -> Vec<At> {
-        let mut next = Vec::new();
-        let mut met = Vec::new();
-        side.depth += 1;
-        for at in std::mem::take(&mut side.edge) {
+    ) -> Reached {
+        let mut out = Reached {
+            seen: starts.iter().map(|at| (*at, (0, None))).collect(),
+            capped: false,
+        };
+        let mut left = until.iter().filter(|at| !starts.contains(at)).count();
+        let sought = left > 0;
+        let mut queue: VecDeque<(At, usize)> = starts.iter().map(|at| (*at, 0)).collect();
+        while let Some((at, steps)) = queue.pop_front() {
+            if steps >= bounds.depth {
+                continue;
+            }
             if self.spent(bounds) {
-                *capped = true;
+                out.capped = true;
                 break;
             }
-            let (hops, whole) = match forward {
-                true => self.onward(at, kinds),
-                false => self.backward(at, kinds),
-            };
-            *capped |= !whole;
+            let (hops, whole) = self.onward(at, kinds);
+            out.capped |= !whole;
             for hop in hops {
-                let to = if forward { hop.to } else { hop.from };
-                if side.seen.contains_key(&to) {
+                let to = hop.to;
+                if out.seen.contains_key(&to) {
                     continue;
                 }
-                side.seen.insert(to, (side.depth, Some(hop)));
-                next.push(to);
-                if other.seen.contains_key(&to) {
-                    met.push(to);
-                }
+                out.seen.insert(to, (steps + 1, Some(hop)));
+                queue.push_back((to, steps + 1));
+                left -= usize::from(sought && until.contains(&to));
             }
-        }
-        side.edge = next;
-        met
-    }
-
-    /// What it costs to take one end a step further, in definitions to resolve.
-    fn price(&self, side: &Side, forward: bool) -> usize {
-        let one = |at: &At| match forward {
-            true if self.uses.contains_key(at) => 0,
-            true => 1,
-            false if self.users.contains_key(at) => 0,
-            false => {
-                let name = self.program.def(*at).name.map(|n| self.program.text(n));
-                1 + name.map_or(0, |n| self.program.source.containing(&n).len()) / PER_USER
-            }
-        };
-        side.edge.iter().map(one).sum()
-    }
-
-    fn meet(
-        &mut self,
-        sources: &[At],
-        targets: &[At],
-        kinds: &[Via],
-        search: Search,
-        bounds: &Bounds,
-        capped: &mut bool,
-    ) -> (Vec<Vec<Hop>>, Side) {
-        let mut ahead = Side::new(sources);
-        let mut behind = Side::new(targets);
-        let mut ways = Vec::new();
-        while ahead.depth + behind.depth < bounds.depth
-            && !ahead.edge.is_empty()
-            && !behind.edge.is_empty()
-        {
-            let forward = match search {
-                Search::Forward => true,
-                Search::Backward => false,
-                Search::Turns => ahead.depth <= behind.depth,
-                Search::Cheaper => self.price(&ahead, true) <= self.price(&behind, false),
-            };
-            let mut met = match forward {
-                true => self.widen(&mut ahead, &behind, true, kinds, bounds, capped),
-                false => self.widen(&mut behind, &ahead, false, kinds, bounds, capped),
-            };
-            if !met.is_empty() {
-                met.sort_by_key(|at| ahead.seen[at].0 + behind.seen[at].0);
-                for at in met.into_iter().take(bounds.ways) {
-                    let mut way = ahead.trail(at, true);
-                    way.reverse();
-                    way.extend(behind.trail(at, false));
-                    ways.push(way);
-                }
-                break;
-            }
-            if self.spent(bounds) {
-                *capped = true;
+            if sought && left == 0 {
                 break;
             }
         }
-        (ways, ahead)
+        out
     }
 
-    /// How one of `sources` leads to one of `targets`. The surest kinds of step are tried first, and less sure ones
-    /// only where those do not connect the two.
+    /// The node of what is declared at a line.
+    pub fn at_line(&mut self, path: &str, line: u32) -> Option<At> {
+        let at = self.program.definition_at(path, line)?;
+        Some(self.node(at))
+    }
+
+    /// The same definitions as nodes, each once.
+    pub fn nodes(&self, all: &[At]) -> Vec<At> {
+        let mut out: Vec<At> = Vec::new();
+        for at in all {
+            let at = self.node(*at);
+            if !out.contains(&at) {
+                out.push(at);
+            }
+        }
+        out
+    }
+
+    /// How one of `sources` leads to each of `targets`. The surest kinds of step are tried first, and less sure ones only
+    /// where those do not lead there.
     pub fn connect(
         &mut self,
         sources: &[At],
         targets: &[At],
         kinds: &[Via],
-        search: Search,
         bounds: &Bounds,
     ) -> Ways {
-        let nodes = |all: &[At], w: &Self| -> Vec<At> {
-            let mut out: Vec<At> = Vec::new();
-            for at in all {
-                let at = w.node(*at);
-                if !out.contains(&at) {
-                    out.push(at);
-                }
-            }
-            out
-        };
-        let (sources, targets) = (nodes(sources, self), nodes(targets, self));
+        let (sources, targets) = (self.nodes(sources), self.nodes(targets));
         let mut out = Ways::default();
-        let types = |all: &[At], w: &Self| {
-            let kind = |at: &At| w.program.def(*at).kind;
-            all.iter()
-                .all(|a| matches!(kind(a), DefKind::Class | DefKind::Interface))
+        let class = |at: &At| {
+            let kind = self.program.def(*at).kind;
+            matches!(kind, DefKind::Class | DefKind::Interface)
         };
-        let related = types(&sources, self) && types(&targets, self);
+        let related = sources.iter().chain(&targets).all(class);
         let mut stages: Vec<Vec<Via>> = Vec::new();
         for upto in [if related { 2 } else { 1 }, 3, Via::ALL.len()] {
-            let stage: Vec<Via> = Via::ALL[..upto]
-                .iter()
-                .filter(|v| kinds.contains(v))
-                .copied()
-                .collect();
+            let all = Via::ALL[..upto].iter().copied();
+            let stage: Vec<Via> = all.filter(|v| kinds.contains(v)).collect();
             if !stage.is_empty() && stages.last() != Some(&stage) {
                 stages.push(stage);
             }
         }
-        let mut reached = Side::new(&sources);
-        for stage in stages {
-            let mut capped = false;
-            let (ways, ahead) = self.meet(&sources, &targets, &stage, search, bounds, &mut capped);
-            out.capped = capped;
-            if ahead.seen.len() >= reached.seen.len() {
-                reached = ahead;
+        let mut last = None;
+        let mut spent = false;
+        for stage in &stages {
+            let reached = self.spread(&sources, &targets, stage, bounds);
+            for target in &targets {
+                let known = |way: &Vec<Hop>| way.last().map(|h| h.to) == Some(*target);
+                if reached.holds(*target) && !out.ways.iter().any(known) {
+                    out.ways.push(reached.way(*target));
+                }
             }
-            if !ways.is_empty() {
-                out.ways = ways;
-                break;
-            }
-            if self.spent(bounds) {
+            out.ways.retain(|w| !w.is_empty());
+            spent = reached.capped;
+            last = Some(reached);
+            if !out.ways.is_empty() || self.spent(bounds) {
                 break;
             }
         }
-        if out.ways.is_empty() {
-            self.leads(&targets, &reached, &mut out);
+        out.capped = spent && out.ways.is_empty();
+        if let (true, Some(reached)) = (out.ways.is_empty(), last) {
+            self.look_back(&targets, &reached, kinds, bounds, &mut out);
         }
         out.unread = self.users.values().map(|u| u.unread).sum();
         out.visited = self.visited;
         out
     }
 
-    /// All kinds of step at once, to measure what trying the surest first is worth.
-    pub fn connect_plain(
+    /// Before saying that nothing leads there: who uses the targets, and which calls by their names could not be bound?
+    fn look_back(
         &mut self,
-        sources: &[At],
         targets: &[At],
+        reached: &Reached,
         kinds: &[Via],
-        search: Search,
         bounds: &Bounds,
-    ) -> Ways {
-        let all = |ends: &[At], w: &Self| ends.iter().map(|at| w.node(*at)).collect::<Vec<_>>();
-        let (sources, targets) = (all(sources, self), all(targets, self));
-        let mut capped = false;
-        let (ways, _) = self.meet(&sources, &targets, kinds, search, bounds, &mut capped);
-        Ways {
-            ways,
-            capped,
-            visited: self.visited,
-            ..Ways::default()
+        out: &mut Ways,
+    ) {
+        for target in targets {
+            let (hops, whole) = self.backward(*target, kinds);
+            out.capped |= !whole;
+            let near = |h: &&Hop| {
+                let steps = reached.seen.get(&h.from).map(|(steps, _)| *steps);
+                steps.is_some_and(|s| s < bounds.depth)
+            };
+            if let Some(hop) = hops.iter().filter(near).min_by_key(|h| h.via) {
+                let mut way = reached.way(hop.from);
+                way.push(hop.clone());
+                out.ways.push(way);
+            }
+        }
+        if out.ways.is_empty() {
+            self.leads(targets, reached, out);
         }
     }
 
     /// Calls by the target's name that could not be bound, those the source gets to first.
-    fn leads(&mut self, targets: &[At], reached: &Side, out: &mut Ways) {
+    fn leads(&mut self, targets: &[At], reached: &Reached, out: &mut Ways) {
         let names: HashSet<String> = targets
             .iter()
             .filter_map(|t| self.program.def(*t).name)
@@ -569,10 +515,8 @@ impl<'a> Walker<'a> {
             }
         }
         for lead in &mut found {
-            if reached.seen.contains_key(&lead.from) {
-                let mut way = reached.trail(lead.from, true);
-                way.reverse();
-                lead.reached = Some(way);
+            if reached.holds(lead.from) {
+                lead.reached = Some(reached.way(lead.from));
             }
         }
         found.sort_by(|a, b| {

@@ -70,6 +70,45 @@ pub fn locate(project: &Path, report: &str, limit: usize) -> Result<Located> {
     located(project, &database, &conn, &ranking, report, limit, None)
 }
 
+/// A function that a question in plain words may be about, with the file's hash when it was indexed.
+#[derive(Debug, Clone)]
+pub struct Likely {
+    pub path: String,
+    pub name: String,
+    pub first: usize,
+    pub last: usize,
+    /// 0 for the first and lower for the others.
+    pub score: f32,
+}
+
+/// The likeliest functions for a question, from an index that is up to date. Their files are not read again here.
+pub fn likely(database: &Path, question: &str, limit: usize) -> Result<Vec<Likely>> {
+    let conn = crate::connect(database)?;
+    let ranking = ranker::rank_report(&conn, question)?;
+    let verdict = functions::ranked(&conn, &ranking, question)?;
+    let best = verdict.order.first().map_or(0.0, |i| verdict.scores[*i]);
+    let all = verdict.order.iter().take(limit).map(|i| {
+        let f = &verdict.functions[*i];
+        Likely {
+            path: f.path.clone(),
+            name: match &f.container {
+                Some(container) => format!("{container}.{}", f.name),
+                None => f.name.clone(),
+            },
+            first: f.first,
+            last: f.last,
+            score: verdict.scores[*i] - best,
+        }
+    });
+    Ok(all.collect())
+}
+
+/// What a text costs, by the same estimate every budget of Findex uses.
+#[must_use]
+pub fn estimated_tokens(text: &str) -> usize {
+    crate::context::estimate(text)
+}
+
 /// `room` is what the short form of the list may take, in tokens.
 pub(crate) fn located(
     project: &Path,

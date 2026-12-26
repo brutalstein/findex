@@ -269,6 +269,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             }
         }
         "locate" => locate(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
+        "investigate" => investigate(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
         "trace" => trace(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
         "graph-import-scip" => {
             let file = args
@@ -590,6 +591,54 @@ fn trace(
     Ok(())
 }
 
+const INVESTIGATE_USAGE: &str = "usage: findex investigate [--from <name|Owner.name|path:line>] [--to <…>] [--follow call,extends,dispatch,passes] [--depth N] [--budget N] [--json] [question...]\n       a question is needed unless both --from and --to are given";
+
+/// How definitions are connected over several steps.
+fn investigate(
+    project: &Path,
+    mut args: impl Iterator<Item = String>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use findex_relations::{Inquiry, Via, MAX_BUDGET, MAX_STEPS};
+    let (mut words, mut as_json) = (Vec::new(), false);
+    let mut inquiry = Inquiry {
+        question: String::new(),
+        from: None,
+        to: None,
+        follow: Vec::new(),
+        depth: 5,
+        budget: 1200,
+    };
+    while let Some(arg) = args.next() {
+        let mut value = || args.next().ok_or(INVESTIGATE_USAGE);
+        match arg.as_str() {
+            "--from" => inquiry.from = Some(value()?),
+            "--to" => inquiry.to = Some(value()?),
+            "--depth" => inquiry.depth = value()?.parse()?,
+            "--budget" => inquiry.budget = value()?.parse()?,
+            "--follow" => {
+                let kinds: Option<Vec<Via>> = value()?.split(',').map(Via::parse).collect();
+                inquiry.follow = kinds.ok_or(INVESTIGATE_USAGE)?;
+            }
+            "--json" => as_json = true,
+            _ => words.push(arg),
+        }
+    }
+    inquiry.question = words.join(" ");
+    let known = inquiry.from.is_some() && inquiry.to.is_some();
+    let in_range =
+        (1..=MAX_STEPS).contains(&inquiry.depth) && (100..=MAX_BUDGET).contains(&inquiry.budget);
+    if !in_range || !known && inquiry.question.trim().is_empty() {
+        return Err(INVESTIGATE_USAGE.into());
+    }
+    let found = findex_relations::investigate(project, &inquiry)?;
+    if as_json {
+        println!("{}", serde_json::to_string(&found)?);
+    } else {
+        print!("{}", found.render());
+    }
+    Ok(())
+}
+
 fn print_help() {
     println!(
         "Findex v{} - native, local-first code retrieval for Claude Code",
@@ -612,6 +661,7 @@ fn print_help() {
     );
     println!("  findex context <task> [--budget N] [--json]  Definitions, call sites or tests for a task");
     println!("  findex locate <report>|- [--limit N] [--json]  Functions a problem report most likely wants changed");
+    println!("  findex investigate --from <symbol> --to <symbol> | <question>  How definitions are connected over several steps (TS/JS/Python)");
     println!("  findex trace <relationship> <symbol>  Callers, callees, references, implementations, impact or path (TS/JS/Python)");
     println!("  findex symbols <relative-file>  Parse definitions with Tree-sitter");
     println!("  findex find-symbol <exact-name>  Search persistent project definitions");
