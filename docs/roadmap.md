@@ -209,3 +209,15 @@ Evidence: `validation/results/20261225-function-localization/NOTE.md`. Accuracy 
 - [ ] A median answer to a report as fast as before the list (9 ms, now 27 ms).
 - [ ] A fresh held-out set for the next change; `holdout` and `holdout2` are used up.
 - [ ] Accuracy and speed measured on Windows.
+
+## Multi-hop investigation milestone (2026-12-26)
+
+Evidence: `validation/results/20261226-multi-hop-investigation/NOTE.md`. Accuracy and speed were measured on Linux; Windows CI ran the tests.
+
+- [x] Ways of 2 to 5 steps between known definitions, ≥ 98% precise steps, ≥ 85% right on held-out code, ahead of the other tools' graphs.
+- [x] Evidence of every step, hash-checked, within a token budget, from the command line and over MCP.
+- [ ] Questions in plain words: the whole chain at 2,000 tokens in more than a third of them (32.5%).
+- [ ] Possible dispatch ≥ 90% (79.3%).
+- [ ] Mark an answer incomplete whenever a value of unknown type could hide the way (31 of 52 missed chains were not marked).
+- [ ] Questions in words below 500 ms in large projects (up to 1.8 s).
+- [ ] Whether agents answer or repair better with it.

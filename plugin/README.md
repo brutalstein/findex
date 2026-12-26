@@ -49,12 +49,13 @@ Codex session to load an updated plugin. The installer makes no model calls.
 
 ## Native tools
 
-All twelve tools are available as ordinary MCP tools:
+All tools are available as ordinary MCP tools:
 - `findex_context` — small task-focused source excerpts, always discoverable.
 - `findex_search` — lexical FTS5 code/file finding.
 - `findex_find_symbol` — exact definitions.
 - `findex_symbols` — syntax definitions for one file.
 - `findex_trace` — callers, callees, references, implementations, impact and call paths of one definition in TypeScript, JavaScript and Python, bound by static analysis and labelled inferred, possible or unresolved.
+- `findex_investigate` — how two definitions are connected over several steps, or which likely ones are for a question in plain words; same languages and labels.
 - `findex_impact` — *potential* file impact from imported SCIP/LSP references, or from bound relationships where none was imported.
 - `findex_graph_symbol` — source-verified typed observations by exact opaque symbol identity.
 - `findex_capabilities` — optional, zero-scan capability and safety-limit contract to help Claude decide when to fall back.

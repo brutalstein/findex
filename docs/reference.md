@@ -284,6 +284,28 @@ A symbol is a name, `Owner.name` or `path:line`. `--limit` (40 by default, at mo
 A missing row is not proof that nothing calls a function. Values of unknown type, installed packages, pytest fixtures and names built at run time
 stay unknown. Accuracy: [validation/results/20261225-semantic-relations](../validation/results/20261225-semantic-relations/NOTE.md).
 
+## Investigating: how is A connected to B
+
+```powershell
+findex investigate --from handle_request --to Store.save
+findex investigate --from Command --to BaseCommand --follow extends
+findex investigate --budget 2000 "How does saving a form end up sending an e-mail?"
+```
+
+With `--from` and `--to` the answer is a chain, each step with the line that shows it. Without them the ends are guessed from the words, several short chains are shown and the
+answer is marked `INCOMPLETE`. `--follow` limits the kinds of step (`call`, `extends`, `dispatch`, `passes`), `--depth` the steps (5, at most 8), `--budget` the size (1,200 tokens, 100 to 8,000);
+`--json` gives stable paths, lines, tiers, unresolved calls and file hashes. The MCP tool is `findex_investigate`.
+
+| Step | Meaning |
+|---|---|
+| `->` | calls, or creates an object |
+| `-extends->` | has as base class or interface |
+| `-possibly->` | the call names a method that this one replaces |
+| `-hands over->` | passes or stores the function; when it runs is not known |
+
+A path is a relationship in the source, not a record of what ran, and says nothing about data. A missing path is not proof that there is none: 52 of 604 real chains were not found on
+held-out code. To find code by name use `findex context`. Accuracy: [validation/results/20261226-multi-hop-investigation](../validation/results/20261226-multi-hop-investigation/NOTE.md).
+
 ## Semantic reference imports and impact graph (experimental)
 
 Findex supports explicit **SCIP protobuf** reference imports and a normalized

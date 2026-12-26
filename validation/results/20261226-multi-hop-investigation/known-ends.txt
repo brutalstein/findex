@@ -1,0 +1,96 @@
+                          right found unjudged n
+all           investigate    92.7  66.2   0.4  840
+all           trace          69.6  44.2   0.2  840
+all           codegraph      63.6  38.9   1.4  840
+all           repowise       62.9  36.3   0.5  840
+all           cbm            56.3  30.2   0.7  840
+all           locagent       45.8  32.0   3.1  840
+  positive    investigate    90.7  91.4   0.0  604
+  positive    trace          60.3  60.9   0.0  604
+  positive    codegraph      51.2  52.3   0.3  604
+  positive    repowise       49.0  49.8   0.0  604
+  positive    cbm            40.2  41.1   0.0  604
+  positive    locagent       31.3  37.9   0.2  604
+  call 2      investigate    94.1  95.1   0.0  102
+  call 2      trace          89.2  89.2   0.0  102
+  call 2      codegraph      71.6  72.5   0.0  102
+  call 2      repowise       66.7  66.7   0.0  102
+  call 2      cbm            49.0  49.0   0.0  102
+  call 2      locagent       37.3  41.2   0.0  102
+  call 3      investigate    94.4  94.4   0.0   89
+  call 3      trace          83.1  85.4   0.0   89
+  call 3      codegraph      76.4  76.4   0.0   89
+  call 3      repowise       69.7  69.7   0.0   89
+  call 3      cbm            56.2  56.2   0.0   89
+  call 3      locagent       44.9  48.3   0.0   89
+  call 4      investigate    91.2  92.5   0.0   80
+  call 4      trace          80.0  81.2   0.0   80
+  call 4      codegraph      67.5  71.2   1.2   80
+  call 4      repowise       65.0  67.5   0.0   80
+  call 4      cbm            60.0  61.3   0.0   80
+  call 4      locagent       35.0  47.5   0.0   80
+  call 5      investigate    96.2  96.2   0.0   79
+  call 5      trace          88.6  88.6   0.0   79
+  call 5      codegraph      69.6  70.9   0.0   79
+  call 5      repowise       70.9  73.4   0.0   79
+  call 5      cbm            50.6  53.2   0.0   79
+  call 5      locagent       39.2  49.4   0.0   79
+  dispatch    investigate    79.3  80.5   0.0   87
+  dispatch    trace          67.8  69.0   0.0   87
+  dispatch    codegraph       2.3   2.3   0.0   87
+  dispatch    repowise        0.0   0.0   0.0   87
+  dispatch    cbm             2.3   2.3   0.0   87
+  dispatch    locagent       16.1  23.0   0.0   87
+  pass        investigate    87.0  88.0   0.0  100
+  pass        trace           0.0   0.0   0.0  100
+  pass        codegraph       1.0   3.0   1.0  100
+  pass        repowise        3.0   3.0   0.0  100
+  pass        cbm             0.0   1.0   0.0  100
+  pass        locagent        0.0   9.0   1.0  100
+  inherit     investigate    94.0  94.0   0.0   67
+  inherit     trace           9.0   9.0   0.0   67
+  inherit     codegraph      83.6  83.6   0.0   67
+  inherit     repowise       82.1  83.6   0.0   67
+  inherit     cbm            79.1  80.6   0.0   67
+  inherit     locagent       56.7  56.7   0.0   67
+  none        investigate   100.0   0.0   0.0  153
+  none        trace          96.1   0.0   0.0  153
+  none        codegraph      99.3   0.7   0.0  153
+  none        repowise      100.0   0.0   0.0  153
+  none        cbm           100.0   0.0   0.0  153
+  none        locagent       95.4   4.6   0.0  153
+  unresolved  investigate    94.0   4.8   3.6   83
+  unresolved  trace          89.2   3.6   2.4   83
+  unresolved  codegraph      88.0  12.0  12.0   83
+  unresolved  repowise       95.2   4.8   4.8   83
+  unresolved  cbm            92.8   7.2   7.2   83
+  unresolved  locagent       60.2  39.8  30.1   83
+  python      investigate    91.7  66.9   0.2  468
+  python      trace          68.6  44.9   0.2  468
+  python      codegraph      62.8  40.8   1.7  468
+  python      repowise       66.7  41.2   0.4  468
+  python      cbm            58.5  34.0   0.6  468
+  python      locagent       58.3  57.5   5.6  468
+  typescript  investigate    94.9  67.3   0.6  312
+  typescript  trace          69.6  43.3   0.3  312
+  typescript  codegraph      67.9  40.7   1.0  312
+  typescript  repowise       56.1  28.2   0.6  312
+  typescript  cbm            53.5  26.3   0.6  312
+  typescript  locagent       29.2   0.0   0.0  312
+  javascript  investigate    90.0  55.0   0.0   60
+  javascript  trace          78.3  43.3   0.0   60
+  javascript  codegraph      46.7  15.0   1.7   60
+  javascript  repowise       68.3  40.0   0.0   60
+  javascript  cbm            53.3  21.7   1.7   60
+  javascript  locagent       35.0   0.0   0.0   60
+investigate {'steps_precision': 0.9971, 'judged': 1745, 'steps': 1749, 'steps_right': 1740, 'steps_open': 4, 'false_sure': 8, 'failed': 0, 'mid_hit': 1143, 'mid_want': 1257, 'mid_have': 1191, 'said_open_when_unresolved': 0.8589743589743589, 'ms': [3.87, 123.17, 499.8]}
+trace {'steps_precision': 0.0903, 'judged': 14436, 'steps': 14461, 'steps_right': 1303, 'steps_open': 25, 'false_sure': 11494, 'failed': 0, 'mid_hit': 848, 'mid_want': 973, 'mid_have': 13922, 'said_open_when_unresolved': 0.0, 'ms': [7.11, 285.66, 1065.12]}
+codegraph {'steps_precision': 0.9941, 'judged': 1017, 'steps': 1031, 'steps_right': 1011, 'steps_open': 14, 'false_sure': 8, 'failed': 0, 'mid_hit': 681, 'mid_want': 704, 'mid_have': 704, 'said_open_when_unresolved': 0.0, 'ms': [None, None, None]}
+repowise {'steps_precision': 0.9938, 'judged': 970, 'steps': 975, 'steps_right': 964, 'steps_open': 5, 'false_sure': 6, 'failed': 0, 'mid_hit': 658, 'mid_want': 678, 'mid_have': 670, 'said_open_when_unresolved': 0.0, 'ms': [None, None, None]}
+cbm {'steps_precision': 0.9924, 'judged': 793, 'steps': 800, 'steps_right': 787, 'steps_open': 7, 'false_sure': 8, 'failed': 0, 'mid_hit': 534, 'mid_want': 550, 'mid_have': 546, 'said_open_when_unresolved': 0.0, 'ms': [None, None, None]}
+locagent {'steps_precision': 0.9041, 'judged': 772, 'steps': 805, 'steps_right': 698, 'steps_open': 33, 'false_sure': 94, 'failed': 0, 'mid_hit': 442, 'mid_want': 530, 'mid_have': 536, 'said_open_when_unresolved': 0.0, 'ms': [None, None, None]}
+investigate - trace: all +23.1 [+19.1, +27.5]; positive +30.5 [+26.0, +35.1]; call 2 +4.9 [+0.0, +10.9]; call 3 +11.2 [+5.4, +18.0]; call 4 +11.2 [+2.5, +20.7]; call 5 +7.6 [+2.4, +14.5]; dispatch +11.5 [+3.3, +22.9]; pass +87.0 [+80.4, +93.3]; inherit +85.1 [+75.8, +94.4]; none +3.9 [+0.7, +7.8]; unresolved +4.8 [-2.2, +14.1]; python +23.1 [+19.4, +27.2]; typescript +25.3 [+16.7, +34.6]; javascript +11.7 [+0.0, +18.9]
+investigate - codegraph: all +29.2 [+24.9, +33.6]; positive +39.6 [+33.8, +45.8]; call 2 +22.5 [+13.7, +32.4]; call 3 +18.0 [+7.4, +29.5]; call 4 +23.8 [+13.8, +34.6]; call 5 +26.6 [+14.5, +40.3]; dispatch +77.0 [+65.1, +87.9]; pass +86.0 [+78.1, +93.1]; inherit +10.4 [+0.0, +23.6]; none +0.7 [+0.0, +2.0]; unresolved +6.0 [+0.0, +13.3]; python +28.8 [+24.2, +34.5]; typescript +26.9 [+18.9, +33.7]; javascript +43.3 [+3.4, +59.6]
+investigate - repowise: all +29.9 [+24.9, +35.1]; positive +41.7 [+35.1, +48.7]; call 2 +27.5 [+15.6, +39.4]; call 3 +24.7 [+12.9, +36.7]; call 4 +26.2 [+12.2, +41.5]; call 5 +25.3 [+13.0, +38.7]; dispatch +79.3 [+67.4, +90.0]; pass +84.0 [+76.6, +91.0]; inherit +11.9 [+2.7, +24.1]; none +0.0 [+0.0, +0.0]; unresolved -1.2 [-5.3, +2.6]; python +25.0 [+20.6, +30.1]; typescript +38.8 [+29.9, +46.5]; javascript +21.7 [-22.2, +45.3]
+investigate - cbm: all +36.4 [+31.7, +41.0]; positive +50.5 [+44.6, +56.4]; call 2 +45.1 [+34.0, +56.0]; call 3 +38.2 [+28.0, +48.8]; call 4 +31.2 [+17.9, +45.0]; call 5 +45.6 [+31.5, +59.7]; dispatch +77.0 [+65.1, +87.5]; pass +87.0 [+80.4, +93.3]; inherit +14.9 [+3.7, +27.5]; none +0.0 [+0.0, +0.0]; unresolved +1.2 [-4.9, +7.5]; python +33.1 [+29.4, +36.9]; typescript +41.3 [+30.5, +50.0]; javascript +36.7 [+5.3, +56.6]
+investigate - locagent: all +46.9 [+40.2, +53.4]; positive +59.4 [+48.9, +70.2]; call 2 +56.9 [+43.3, +69.7]; call 3 +49.4 [+32.9, +65.4]; call 4 +56.2 [+38.2, +73.8]; call 5 +57.0 [+41.6, +72.6]; dispatch +63.2 [+47.6, +78.0]; pass +87.0 [+80.4, +93.3]; inherit +37.3 [+21.1, +54.9]; none +4.6 [+1.3, +8.4]; unresolved +33.7 [+19.0, +48.8]; python +33.3 [+29.9, +36.5]; typescript +65.7 [+58.0, +71.0]; javascript +55.0 [+0.0, +74.5]

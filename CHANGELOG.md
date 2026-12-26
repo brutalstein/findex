@@ -10,6 +10,15 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 First release candidate. No earlier version was published.
 
+### How one definition leads to another (2026-12-26)
+- New: `findex investigate` and the MCP tool `findex_investigate` show how two definitions in TypeScript, JavaScript or Python are connected: calls, base classes, methods that may
+  replace the one called, and functions handed over, each step with its line. Without names it takes a question in plain words and guesses the ends.
+- 840 compiler-made questions, 39 fresh repositories: 92.7% right, `findex_trace path` 69.6%, Codegraph's graph 63.6%, Repowise's 62.9%. 99.7% of the steps are ones the compiler has.
+- 117 questions in plain words at 2,000 tokens: 68.3% of the functions on the chain are shown, 9.7% with `findex_context`; the whole chain in 32.5%.
+- On SWE-QA, whose questions name what they are about, `findex_context` stays better (48.9% to 38.2%). A missing path is not proof that there is none.
+- Fixed: `findex_trace path` printed unrelated callers as the path when its search hit a limit.
+- Fixed: a Python field declared as a base class was read as the subclass first assigned to it. [Method, tables and limits](validation/results/20261226-multi-hop-investigation/NOTE.md).
+
 ### Better order of suspect functions, for less (2026-12-26)
 - The 100 likeliest functions get a closer look: which part of the report meets their name, code, file and folders, and what kind of code they are. Callers and callees no longer
   change the order; they are still shown for the listed functions.

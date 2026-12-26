@@ -151,6 +151,18 @@ A plain question gets you a ranked list of files. A name gets you its definition
 gets you that spot. You can paste in a whole bug report, up to 8,000 bytes. Requests can be in English or Turkish, though the
 subject has to use words that appear in your code.
 
+In Python, TypeScript and JavaScript you can also ask how one thing leads to another:
+
+```powershell
+findex investigate --from handle_request --to Store.save
+findex investigate "how does saving a form end up sending an e-mail"
+```
+
+With both names you get the chain, each step with its line: calls, base classes, methods that may stand in for the one called,
+functions handed over. On 840 test questions from 39 projects it was right 93% of the time; the best other tool's graph, 64%.
+Without names it guesses the ends, and then the whole chain is in the answer only about one time in three. No chain found
+doesn't mean there is none. [How this was measured](validation/results/20261226-multi-hop-investigation/NOTE.md).
+
 It understands definitions in Rust, Python, JavaScript, TypeScript, C, C++, Go, Java and C#. Other text files are searched as
 text. The [reference](docs/reference.md) covers the remaining commands, including importing compiler data for exact
 symbol lookups.

@@ -120,7 +120,8 @@ pub struct Investigation {
     pub candidates: Vec<Entity>,
     pub unresolved: Vec<Unresolved>,
     pub evidence: Vec<Excerpt>,
-    /// Everything within the depth was followed and every call by the wanted name was bound. Never `true` for a question
+    /// Every known step within the depth was followed and every call by the wanted name was bound. That is no proof that
+    /// nothing connects them. Never `true` for a question
     /// in plain words, whose ends are a guess.
     pub complete: bool,
     pub definitions_followed: usize,
@@ -344,7 +345,7 @@ fn between(
         let steps = bounds.depth;
         out.notes.push(match (found.capped, found.leads.len()) {
             (true, _) => format!("no path found before a limit was reached ({} definitions followed); there may be one", found.visited),
-            (false, 0) => format!("no path of at most {steps} known steps, and no unresolved call by that name"),
+            (false, 0) => format!("no path of at most {steps} known steps and no unresolved call by that name; code this analysis does not follow may still connect them"),
             (false, n) => format!("no path of at most {steps} known steps; {n} calls by that name could not be bound"),
         });
     }
@@ -617,7 +618,7 @@ impl Investigation {
             writeln!(
             out,
             "{}; relationships in the source, not a record of what ran; checked against its hash",
-            if self.complete { "complete within the depth" } else { "INCOMPLETE" }
+            if self.complete { "every known step was followed" } else { "INCOMPLETE" }
         );
         out
     }

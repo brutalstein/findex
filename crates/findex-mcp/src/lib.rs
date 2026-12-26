@@ -569,7 +569,7 @@ where
                     }
                 },{
                     "name": "findex_investigate",
-                    "description": "How TypeScript, JavaScript or Python definitions are connected over several files: the chain of calls, base classes, replaceable methods and handed-over functions from one to another, each step with its source line. Give from and to when both are known, which can also show that no such chain exists; otherwise a question in plain words, whose ends are then guessed. Relationships in the source, not a record of what ran. For direct callers or callees use findex_trace; to find code, findex_context.",
+                    "description": "How TypeScript, JavaScript or Python definitions are connected over several files: the chain of calls, base classes, replaceable methods and handed-over functions from one to another, each step with its source line. Give from and to when both are known, which can also find no chain (not proof that there is none); otherwise a question in plain words, whose ends are then guessed. Relationships in the source, not a record of what ran. For direct callers or callees use findex_trace; to find code, findex_context.",
                     "inputSchema": {
                         "type":"object",
                         "properties":{

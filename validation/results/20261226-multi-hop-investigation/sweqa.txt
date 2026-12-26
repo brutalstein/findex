@@ -1,0 +1,12 @@
+ 1000 context        chunks  44.6  all  17.4  tokens   839  ms    49  failed 0  n 270
+ 1000 investigate    chunks  36.4  all  12.2  tokens   882  ms   564  failed 0  n 270
+      investigate - context: chunks -8.2 [-15.4, -2.5]; all -5.2 [-11.5, +0.4]
+ 2000 context        chunks  48.9  all  22.6  tokens  1667  ms    45  failed 0  n 270
+ 2000 investigate    chunks  38.2  all  14.1  tokens  1763  ms   556  failed 0  n 270
+      investigate - context: chunks -10.7 [-19.3, -3.8]; all -8.5 [-16.3, -2.2]
+ 4000 context        chunks  55.6  all  27.8  tokens  3426  ms    45  failed 0  n 270
+ 4000 investigate    chunks  39.4  all  14.8  tokens  3395  ms   555  failed 0  n 270
+      investigate - context: chunks -16.2 [-25.7, -8.6]; all -13.0 [-21.5, -5.9]
+ 1000 locagent       chunks   9.8  all   1.1  tokens   914  ms     2  failed 0  n 270
+ 2000 locagent       chunks   9.9  all   1.1  tokens  1677  ms     2  failed 0  n 270
+ 4000 locagent       chunks  10.1  all   1.1  tokens  2762  ms     2  failed 0  n 270

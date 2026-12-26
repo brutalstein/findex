@@ -166,6 +166,8 @@ types, worked out on demand and within a budget. It knows files only through its
 - `context.rs` uses it to label call sites `inferred` or `possible`, and leaves out lines bound to a namesake. It counts them.
 - `findex-relations/src/trace.rs` answers `findex_trace`: callers, callees, references, implementations, impact and call paths. Each row carries its
   tier, line and text; the answer carries the hash of every cited file. `findex_impact` uses the same engine where no SCIP or LSP data was imported.
+- `walk.rs` searches ways between definitions over several kinds of step; `findex-relations/src/investigate.rs` answers `findex_investigate` with it: finds the ends of a question in
+  words, collects the source of every step, checks hashes again and fits the answer to its budget. Choices: [ADR-0011](adr/0011-ways-between-definitions.md).
 
 Tiers, limits and rejected designs are in [ADR-0008](adr/0008-demand-driven-static-binding.md).
 

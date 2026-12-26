@@ -5,6 +5,16 @@ Living summary of what Findex has demonstrated, as of **2026-12-26**
 `validation/results/` or a campaign record; campaign records themselves are
 historical and are not rewritten. Machine: native Windows 11, NVMe.
 
+## How one definition leads to another — 2026-12-26
+
+840 questions made from the TypeScript checker and Pyright, 39 fresh repositories, scored once; right only if every step is. `findex_investigate` 92.7%, `findex_trace path` before 69.6%
+(+23.1 [+19.1, +27.5]), Codegraph's graph 63.6% (+29.2 [+24.9, +33.6]), Repowise's 62.9%, Codebase Memory's 56.3%; on Python LocAgent's graph 58.3%, Findex 91.7%. Step precision 99.7%.
+Targets met: 94.2% at 2–3 calls, 93.7% at 4–5, 90.7% of all that have a way. Weakest: possible dispatch 79.3%. Eight of 1,745 steps are called bound and the compiler disagrees.
+117 questions in plain words, written by a model, 2,000 tokens: 68.3% of the chain's functions shown, `findex_context` 9.7%; whole chain 32.5% against 0. Without its paths the tool shows as many
+functions: the ranking finds them, the graph shows how they are connected. SWE-QA oracle chunks: 38.2%, `findex_context` 48.9%, behind.
+Not shown: that a missing path means there is none (31 of 52 missed chains were called fully followed), that agents answer or repair better, LocAgent as an agent, data flow or run-time
+behaviour, accuracy or speed on Windows. [Protocol, tables and limits](../validation/results/20261226-multi-hop-investigation/NOTE.md).
+
 ## Functions a bug report points to, second round — 2026-12-26
 
 232 fresh reports, 93 repositories, scored once by both builds: a changed function first in 50.0%, 45.3% with the first round's build (+4.7 points [+1.2, +8.6]); MRR 63.5, 60.1
