@@ -5,6 +5,7 @@
 #![deny(clippy::expect_used)]
 #![warn(clippy::all)]
 
+pub mod architecture;
 mod context;
 mod dense;
 mod locate;
