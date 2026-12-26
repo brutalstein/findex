@@ -475,22 +475,7 @@ impl Program {
             if self.worked >= self.patience {
                 return out;
             }
-            let answer = self.answer(file, site);
-            let kind = match site.role {
-                Role::Call | Role::New | Role::Decorator => LinkKind::Call,
-                Role::Value | Role::Jsx => LinkKind::Reference,
-                Role::Export => LinkKind::Import,
-                Role::Type => LinkKind::Type,
-            };
-            let link = self.link(
-                kind,
-                file,
-                site.at,
-                site.name,
-                site.owner.map(|d| (file, d)),
-                &answer,
-            );
-            out.push((link, answer.targets));
+            out.push(self.site_link(file, site));
         }
         for import in &f.imports {
             if lines.is_some() {
@@ -535,6 +520,88 @@ impl Program {
         out.into_iter().map(|one| self.confirm(one)).collect()
     }
 
+    /// What one written name leads to.
+    fn site_link(&mut self, file: FileId, site: &Site) -> (Link, Vec<At>) {
+        let answer = self.answer(file, site);
+        let kind = match site.role {
+            Role::Call | Role::New | Role::Decorator => LinkKind::Call,
+            Role::Value | Role::Jsx => LinkKind::Reference,
+            Role::Export => LinkKind::Import,
+            Role::Type => LinkKind::Type,
+        };
+        let owner = site.owner.map(|d| (file, d));
+        let link = self.link(kind, file, site.at, site.name, owner, &answer);
+        (link, answer.targets)
+    }
+
+    /// The calls and values written inside a definition, without those of the methods and classes a class holds: creating
+    /// an object runs its constructor and fields only. The flag tells whether all of them were looked at.
+    pub(crate) fn uses_inside(&mut self, at: At) -> (Vec<(Link, Vec<At>)>, bool) {
+        let f = self.file(at.0);
+        let def = &f.defs[at.1 as usize];
+        let spans: Vec<(u32, u32)> = def
+            .also
+            .iter()
+            .chain([&at.1])
+            .map(|d| (f.defs[*d as usize].start, f.defs[*d as usize].end))
+            .collect();
+        let class = def.kind == DefKind::Class;
+        let holds = |d: &&Def| {
+            class && d.parent == Some(at.1) && !d.name.is_some_and(|n| constructs(&self.text(n)))
+        };
+        let apart: Vec<(u32, u32)> = f
+            .defs
+            .iter()
+            .filter(holds)
+            .map(|d| (d.start, d.end))
+            .collect();
+        let within = |all: &[(u32, u32)], at: u32| all.iter().any(|(a, b)| *a <= at && at < *b);
+        let mut out = Vec::new();
+        for site in &f.sites {
+            let asked = !matches!(site.role, Role::Type | Role::Export);
+            if !asked || !within(&spans, site.at) || within(&apart, site.at) {
+                continue;
+            }
+            if self.worked >= self.patience {
+                return (out, false);
+            }
+            let found = self.site_link(at.0, site);
+            out.push(self.confirm(found));
+        }
+        (out, true)
+    }
+
+    /// The bases a class names.
+    pub(crate) fn bases_of(&mut self, class: At) -> Vec<(Link, Vec<At>)> {
+        let mut out = Vec::new();
+        self.base_links(class, &|_| true, &mut out);
+        out.into_iter().map(|one| self.confirm(one)).collect()
+    }
+
+    fn base_links(
+        &mut self,
+        class: At,
+        keep: &dyn Fn(&str) -> bool,
+        out: &mut Vec<(Link, Vec<At>)>,
+    ) {
+        let f = self.file(class.0);
+        for base in &f.defs[class.1 as usize].bases {
+            if !keep(&self.names.text(base.name)) {
+                continue;
+            }
+            self.begin();
+            let hits = match (base.value, base.ty) {
+                (Some(value), _) => self.expr_hits(class.0, value),
+                (None, Some(ty)) => self.type_hits(class.0, ty),
+                _ => Vec::new(),
+            };
+            let answer = self.targets(&hits, false);
+            let kind = LinkKind::Base;
+            let link = self.link(kind, class.0, base.at, base.name, Some(class), &answer);
+            out.push((link, answer.targets));
+        }
+    }
+
     /// Bases of a class, and the methods of theirs that its own replace.
     fn class_links(
         &mut self,
@@ -548,29 +615,8 @@ impl Program {
         if !matches!(def.kind, DefKind::Class | DefKind::Interface) || def.bases.is_empty() {
             return;
         }
-        for base in &def.bases {
-            if lines.is_some() {
-                break;
-            }
-            if !keep(&self.names.text(base.name)) {
-                continue;
-            }
-            self.begin();
-            let hits = match (base.value, base.ty) {
-                (Some(value), _) => self.expr_hits(class.0, value),
-                (None, Some(ty)) => self.type_hits(class.0, ty),
-                _ => Vec::new(),
-            };
-            let answer = self.targets(&hits, false);
-            let link = self.link(
-                LinkKind::Base,
-                class.0,
-                base.at,
-                base.name,
-                Some(class),
-                &answer,
-            );
-            out.push((link, answer.targets));
+        if lines.is_none() {
+            self.base_links(class, keep, out);
         }
         for member in &def.members {
             let Some(name) = member.name else { continue };
@@ -632,6 +678,11 @@ impl Program {
 }
 
 impl Program {
+    /// For measurements: the steps of inference taken since the start.
+    pub fn spent_so_far(&self) -> u64 {
+        self.worked
+    }
+
     /// For diagnosis: what is known about the names written on a line.
     pub fn probe(&mut self, path: &str, line: u32) -> String {
         let Some(file) = self.load(path) else {
@@ -741,6 +792,11 @@ fn kind_of(f: &File, expr: ExprId) -> &'static str {
         Expr::Await(_) => "await",
         _ => "other",
     }
+}
+
+/// Is this the name of what runs when an object is created?
+pub(crate) fn constructs(name: &str) -> bool {
+    matches!(name, "constructor" | "__init__" | "__new__")
 }
 
 fn inside(lines: Option<(u32, u32)>, line: impl Fn() -> u32) -> bool {

@@ -16,6 +16,7 @@ pub mod query;
 mod resolve;
 mod typescript;
 mod values;
+pub mod walk;
 
 pub use infer::{At, Program, Without};
 pub use ir::Lang;

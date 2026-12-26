@@ -3,7 +3,7 @@
 
 use crate::infer::*;
 use crate::ir::*;
-use crate::resolve::{Link, LinkKind, Place, Status};
+use crate::resolve::{constructs, Link, LinkKind, Place, Status};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
@@ -575,15 +575,10 @@ impl Program {
 
     /// Definitions that stand or fall with this one: a class and its constructor, which `Store()` runs without naming it,
     /// and the functions around a nested one, which hold its code and are what others call.
-    fn together(&self, at: At) -> Vec<At> {
+    pub(crate) fn together(&self, at: At) -> Vec<At> {
         let f = &self.files[at.0 as usize];
         let constructs = |def: &Def| {
-            let name = def.name.map(|n| self.text(n));
-            def.kind == DefKind::Method
-                && matches!(
-                    name.as_deref(),
-                    Some("constructor" | "__init__" | "__new__")
-                )
+            def.kind == DefKind::Method && def.name.is_some_and(|n| constructs(&self.text(n)))
         };
         let mut out = Vec::new();
         let def = self.def(at);
@@ -667,6 +662,10 @@ impl Program {
             for (from, relation) in callers.into_values() {
                 if out.steps.len() >= limit {
                     out.capped = true;
+                    if source.is_some() {
+                        // Callers of the target, not a way from the source.
+                        out.steps.clear();
+                    }
                     return out;
                 }
                 let tier = tier.max(relation.tier);
