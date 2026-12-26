@@ -10,7 +10,7 @@ historical and are not rewritten. Machine: native Windows 11, NVMe.
 232 fresh reports, 93 repositories, scored once by both builds: a changed function first in 50.0%, 45.3% with the first round's build (+4.7 points [+1.2, +8.6]); MRR 63.5, 60.1
 (+3.4 [+1.2, +5.7]). In the first five 81.9%, 80.2% (within chance); recall@20 79.0%, 77.3% (within chance). This set is easier than the first, so compare only within it.
 Targets missed (60%, 85%, 90%). TypeScript hit@1 45.6%, still the lowest. Call relations no longer order anything; embeddings were tried and left out.
-Against SweRankEmbed-Small on the 194 of them with at most 1,500 functions: hit@1 +16.0 [+7.6, +24.3], hit@5 +12.9 [+5.6, +20.0], recall@20 +8.9 [+4.3, +14.0].
+Against SweRankEmbed-Small on all 232: hit@1 +16.8 [+9.5, +24.3], hit@5 +15.5 [+9.1, +22.3], recall@20 +11.6 [+7.0, +16.7]; also on the 38 larger projects alone.
 Line recall of `findex_context` at 500 / 1,000 / 2,000 / 4,000 tokens: 0.038 / 0.096 / 0.169 / 0.294, before the list existed 0.024 / 0.089 / 0.171 / 0.296, so the loss is gone.
 Peak memory p99 84 to 40 MiB, slowest warm answers 280 to 174 ms, median 21 to 27 ms, not better.
 Not shown: that agents fix more, accuracy or speed on Windows, other languages. The public benchmarks were not run again.

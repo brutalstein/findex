@@ -14,7 +14,7 @@ A function the fix changed is not proof of a cause, and nothing here shows that 
 | Do embeddings help? | Too little to ship: hit@5 +0.8 points in cross-validation, hit@1 and MRR unchanged |
 | Lines lost to the list of functions | Recovered at every budget |
 | Time and memory | Slow answers and memory down by a third to a half; the median answer is no faster |
-| Against SweRankEmbed-Small | **Ahead** on the 194 fresh reports from projects of up to 1,500 functions, on every primary measure; larger ones below |
+| Against SweRankEmbed-Small | **Ahead** on all 232 fresh reports, in small and in larger projects, on every primary measure |
 
 ## Fresh reports
 
@@ -52,7 +52,9 @@ On the 194 reports whose snapshot has at most 1,500 functions, as registered (`h
 | improved − SweRankEmbed-Small | +16.0 [7.6, 24.3] | +12.9 [5.6, 20.0] | +10.6 [4.8, 16.3] | +8.9 [4.3, 14.0] | +8.8 [2.0, 15.4] | +13.7 [7.6, 19.8] |
 | SpIDER with a perfect judge | 35.1 | 79.9 | 72.3 | 82.9 | 57.7 | 54.2 |
 
-Larger snapshots: the run is not finished in this commit.
+The other 38, up to 23,728 functions, all fitted into the 60 minutes, so every report was run. On those: hit@1 44.7 to 23.7 (+21.1 [5.3, 35.1]), hit@5 76.3 to 47.4
+(+28.9 [7.9, 48.6]), recall@20 65.6 to 40.5 (+25.1 [11.3, 39.1]). Both lose accuracy in larger projects, the retriever more. On all 232 together: hit@1 +16.8 [9.5, 24.3],
+hit@5 +15.5 [9.1, 22.3], recall@20 +11.6 [7.0, 16.7], MRR +14.9 [9.4, 20.6].
 
 SweRankEmbed-Large and the SweRankLLM rerankers were not run (no GPU); their published numbers are ahead of Findex on SWE-bench Lite, as are those of SweRankEmbed-Small.
 

@@ -14,6 +14,7 @@ First release candidate. No earlier version was published.
 - The 100 likeliest functions get a closer look: which part of the report meets their name, code, file and folders, and what kind of code they are. Callers and callees no longer
   change the order; they are still shown for the listed functions.
 - On 232 fresh reports from 93 repositories a changed function comes first in 50.0%, 45.3% before; among the first five in 81.9%, 80.2% before, which is within chance.
+  SweRankEmbed-Small, run on the same reports: 33.2% and 66.4%.
 - The list in `findex_context` ends where functions fall behind, and its header is shorter. Answers show as many needed lines as before the list was added, more at small budgets.
 - Peak memory of the largest answers halved (84 to 40 MiB) and the slowest take a third less time. The median answer is not faster.
   [Method, tables and limits](validation/results/20261226-function-localization-2/NOTE.md).
